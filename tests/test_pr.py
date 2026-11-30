@@ -113,7 +113,8 @@ def thai_text_checks():
 
 
 def numbered_pending_checks():
-    """ensure(): a request that already has a PR number but is still pending becomes approved."""
+    """ensure(): on the first start with e-sign, a request that already has a PR number but is
+    still pending becomes approved; after that it never runs again."""
     import sqlite3
     sys.path.insert(0, ROOT)
     from server import pr
@@ -121,6 +122,7 @@ def numbered_pending_checks():
     c.row_factory = sqlite3.Row
     c.execute("CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT)")
     pr.ensure(c)
+    c.execute("DROP TABLE pr_signs")          # as before e-sign
     for code, num, st, ps in (("A", "PR2611-0042", "pending_approval", "pending_approval"),
                               ("B", "", "pending_approval", "pending_approval"),
                               ("C", "PR2611-0043", "cancelled", "cancelled"),
@@ -132,6 +134,10 @@ def numbered_pending_checks():
     check("unnumbered request stays pending", got["B"][0] == "pending_approval", got["B"])
     check("cancelled requests untouched", got["C"][0] == "cancelled" and got["D"][0] == "pending_approval",
           (got["C"], got["D"]))
+    c.execute("UPDATE pr_requests SET status='pending_approval' WHERE doc_code='A'")
+    pr.ensure(c)
+    a = c.execute("SELECT status FROM pr_requests WHERE doc_code='A'").fetchone()["status"]
+    check("after e-sign a PR number no longer approves at start-up", a == "pending_approval", a)
 
 
 def backup_ocr_checks():
@@ -235,8 +241,8 @@ def esign_checks(adm, u, ap, body, b64, ids):
     check("removing the approver signature reopens it", st == 200 and x["status"] == "pending_approval"
           and "approver" not in x["signs"], x.get("status"))
     st, x = u.req("PUT", f"/api/pr/requests/{rid}", {**body, "reason": "e-sign test changed"})
-    check("editing a signed (not approved) request clears its signatures", st == 200 and x["signs"] == {},
-          x.get("signs"))
+    check("editing a signed (not approved) request clears its signatures (the requester's own save signs again)",
+          st == 200 and set(x["signs"]) == {"requester"}, list(x.get("signs", {})))
     st, x = u.req("POST", f"/api/pr/requests/{rid}/sign/requester")
     st, x = ap.req("POST", f"/api/pr/requests/{rid}/sign/checker")
     st, x = adm.req("POST", f"/api/pr/requests/{rid}/sign/approver")
@@ -248,6 +254,58 @@ def esign_checks(adm, u, ap, body, b64, ids):
     check("deleting a saved signature keeps signed documents", "requester" in x["signs"], list(x["signs"]))
     st, x = adm.req("DELETE", f"/api/pr/requests/{rid}")   # keep the later counts as they were
     check("e-sign test request deleted", st == 200, msg(x))
+
+
+def routing_checks(adm, u, ap, body, b64, ids):
+    """The form names the checker and approver (PR approvers / admins); saving signs for the
+    requester; each one sees the request in 'my tasks' when it is their turn, in order."""
+    st, me = u.req("GET", "/api/pr/me")
+    pool = {x["id"] for x in me.get("signers", [])}
+    check("/me lists approvers and admins as signers", {ids["manager1"], ids["admin1"]} <= pool
+          and ids["tech1"] not in pool, me.get("signers"))
+    st, x = u.req("POST", "/api/pr/requests", {**body, "checker_id": None})
+    check("request without a checker refused", st == 400, msg(x))
+    st, x = u.req("POST", "/api/pr/requests", {**body, "approver_id": ids["tech2"]})
+    check("approver not in the list refused", st == 400, msg(x))
+    st, x = u.req("POST", "/api/pr/requests", {**body, "approver_id": ids["manager1"]})
+    check("same person as checker and approver refused", st == 400, msg(x))
+    st, x = ap.req("POST", "/api/pr/requests", {**body, "requester_id": ids["manager1"]})
+    check("requester cannot be their own checker", st == 400, msg(x))
+
+    png = "data:image/png;base64," + base64.b64encode(tiny_png()).decode()
+    for cl in (u, ap, adm):
+        cl.req("PUT", "/api/pr/my-signature", {"image": png})
+    st, d = u.req("POST", "/api/pr/requests", {**body, "reason": "routing test"})
+    rid = d["id"]
+    check("saving as the requester signs the requester box", st == 200 and "requester" in d.get("signs", {})
+          and (d["checker_id"], d["approver_id"]) == (ids["manager1"], ids["admin1"]), msg(d) or d.get("signs"))
+    u.req("POST", f"/api/pr/requests/{rid}/files/quotation", {"name": "q.pdf", "data": b64})
+    task = lambda cl: [t["slot"] for t in cl.req("GET", "/api/pr/my-tasks")[1]["rows"] if t["id"] == rid]
+    check("checker sees it in my tasks", task(ap) == ["checker"], task(ap))
+    check("approver does not see it before the checker signs", task(adm) == [], task(adm))
+    st, x = adm.req("POST", f"/api/pr/requests/{rid}/sign/checker")
+    check("only the picked checker signs the checker box", st == 403, msg(x))
+    st, x = ap.req("POST", f"/api/pr/requests/{rid}/sign/checker")
+    check("picked checker signs", st == 200 and "checker" in x["signs"], msg(x))
+    check("then the approver sees it in my tasks", task(adm) == ["approver"] and task(ap) == [], (task(adm), task(ap)))
+    st, x = adm.req("POST", f"/api/pr/requests/{rid}/sign/approver")
+    check("picked approver signs -> approved", st == 200 and x["status"] == "approved", msg(x))
+    check("nothing left in my tasks", task(adm) == [], task(adm))
+    st, x = u.req("POST", "/api/pr/requests", {**body, "reason": "routing test 2", "checker_id": ids["admin1"],
+                                               "approver_id": ids["manager1"]})
+    r2 = x["id"]
+    st, x = adm.req("POST", f"/api/pr/requests/{r2}/sign/checker")
+    st, x = adm.req("POST", f"/api/pr/requests/{r2}/sign/approver")
+    check("the picked approver only (admin may not approve someone else's)", st == 403, msg(x))
+    for i in (rid, r2):
+        adm.req("DELETE", f"/api/pr/requests/{i}")      # keep the later counts as they were
+
+    sys.path.insert(0, ROOT)
+    from server import pr
+    d = {"status": "pending_approval", "checker_id": 5, "approver_id": 6}
+    check("next signer: nobody until the requester signs", pr._next_signer(d, {}) == (None, 0))
+    check("next signer: checker", pr._next_signer(d, {"requester": 1}) == ("checker", 5))
+    check("next signer: approver", pr._next_signer(d, {"requester": 1, "checker": 1}) == ("approver", 6))
 
 
 def run():
@@ -287,7 +345,8 @@ def run():
             "reason": "Mixer paddle spare", "supplier_id": sid, "vat_included": True,
             "items": [{"description": "Paddle", "quantity": "2", "unit_price": "1500.50"},
                       {"description": "Bolt set", "quantity": "1", "unit_price": "99.99", "note": "M12"},
-                      {"description": "", "quantity": "", "unit_price": ""}]}
+                      {"description": "", "quantity": "", "unit_price": ""}],
+            "checker_id": ids["manager1"], "approver_id": ids["admin1"]}
     st, d = u.req("POST", "/api/pr/requests", body)
     check("create request", st == 200, msg(d))
     rid = d.get("id")
@@ -343,20 +402,27 @@ def run():
     check("requester cannot approve (403)", st == 403)
 
     ap = Client(); ap.login("manager1")
-    st, x = ap.req("POST", f"/api/pr/requests/{d2['id']}/status", {"status": "approved"})
+    st, x = ap.req("POST", f"/api/pr/requests/{rid}/status", {"status": "approved"})
+    check("approver cannot approve without signing (403)", st == 403, msg(x))
+    st, x = adm.req("POST", f"/api/pr/requests/{d2['id']}/status", {"status": "approved"})
     check("approve without amount+quotation refused", st == 400)
     st, x = ap.req("POST", f"/api/pr/requests/{rid}/status", {"status": "cancelled"})
     check("cancel without reason refused", st == 400)
-    st, d = ap.req("POST", f"/api/pr/requests/{rid}/status", {"status": "approved"})
-    check("approver approves", st == 200 and d["status"] == "approved")
+    st, d = adm.req("POST", f"/api/pr/requests/{rid}/status", {"status": "approved"})
+    check("super admin may approve without signing", st == 200 and d["status"] == "approved")
     st, x = u.req("PUT", f"/api/pr/requests/{rid}", body)
     check("approved request locked for requester", st == 403)
     st, x = ap.req("PUT", f"/api/pr/requests/{rid}", {**body, "reason": "Mixer paddle spare (urgent)"})
-    check("approver may still edit an approved request", st == 200 and x["status"] == "approved", msg(x))
+    check("approver edits an approved request -> back to waiting for approval",
+          st == 200 and x["status"] == "pending_approval", msg(x) or x.get("status"))
+    st, d = adm.req("POST", f"/api/pr/requests/{rid}/status", {"status": "approved"})
 
     esign_checks(adm, u, ap, body, b64, ids)
+    routing_checks(adm, u, ap, body, b64, ids)
 
     pa = Client(); pa.login("planner1")
+    st, x = pa.req("POST", f"/api/pr/requests/{d2['id']}/tracking/pr", {"number": "2611-0099"})
+    check("PR number refused before the request is approved", st == 400, msg(x))
     st, x = pa.req("POST", f"/api/pr/requests/{rid}/tracking/pr", {"number": "2611-0012"})
     check("PR admin types YYMM-XXXX, stored PRYYMM-XXXX", st == 200 and x["pr_number"] == "PR2611-0012"
           and x["pr_status"] == "approved" and x["pr_date"], (x.get("pr_number"), x.get("pr_status")))
@@ -384,16 +450,34 @@ def run():
     st, x = u.req("PUT", f"/api/pr/suppliers/{sid}", {"company_name": "nope"})
     check("requester cannot edit supplier (403)", st == 403)
 
-    st, x = pa.req("POST", f"/api/pr/requests/{d2['id']}/tracking/pr", {"number": "pr2611-0034"})
-    check("PR number typed with PR prefix also accepted, request approved without quotation",
+    st, d3 = u.req("POST", "/api/pr/requests", {**body, "reason": "PR number rules",
+                                                 "items": [{"description": "Gear", "quantity": "1", "unit_price": "500"}]})
+    r3 = d3["id"]
+    u.req("POST", f"/api/pr/requests/{r3}/files/quotation", {"name": "q.pdf", "data": b64})
+    st, w = u.req("GET", "/api/pr/requests?stage=pr_wait")
+    check("PR waiting: an open request with no PR number", r3 in [r["id"] for r in w["rows"]]
+          and w["total"] == w["pr_waiting"], (w.get("total"), w.get("pr_waiting")))
+    adm.req("POST", f"/api/pr/requests/{r3}/status", {"status": "approved"})
+    st, x = pa.req("POST", f"/api/pr/requests/{r3}/tracking/pr", {"number": "pr2611-0034"})
+    st, w = u.req("GET", "/api/pr/requests?stage=po_wait")
+    check("PO waiting: a PR number but no PO number", r3 in [r["id"] for r in w["rows"]]
+          and w["total"] == w["po_waiting"], (w.get("total"), w.get("po_waiting")))
+    check("PR number typed with PR prefix accepted on an approved request",
           st == 200 and x["pr_number"] == "PR2611-0034" and x["status"] == "approved", (x.get("pr_number"), x.get("status")))
-    st, x = pa.req("POST", f"/api/pr/requests/{d2['id']}/tracking/pr", {"number": "2611-0034", "status": "pending_approval"})
+    st, x = pa.req("POST", f"/api/pr/requests/{r3}/tracking/pr", {"number": "2611-0034", "status": "pending_approval"})
     check("pending with a PR number refused", st == 400)
-    st, x = pa.req("POST", f"/api/pr/requests/{d2['id']}/tracking/pr", {"number": "", "status": "approved"})
+    st, x = pa.req("POST", f"/api/pr/requests/{r3}/tracking/pr", {"number": "", "status": "approved"})
     check("approved without a PR number refused", st == 400)
-    st, x = pa.req("POST", f"/api/pr/requests/{d2['id']}/tracking/pr", {"number": ""})
-    check("clearing the PR number -> pending_approval", st == 200 and x["status"] == "pending_approval"
+    st, x = adm.req("POST", f"/api/pr/requests/{r3}/status", {"status": "reopen"})
+    check("reopen refused while the request has a PR number", st == 400, msg(x))
+    st, x = ap.req("PUT", f"/api/pr/requests/{r3}", {**body, "reason": "PR number rules (edited)",
+                                                    "items": [{"description": "Gear", "quantity": "1", "unit_price": "500"}]})
+    check("editing an approved request with a PR number keeps it approved", st == 200 and x["status"] == "approved",
+          x.get("status"))
+    st, x = pa.req("POST", f"/api/pr/requests/{r3}/tracking/pr", {"number": ""})
+    check("clearing the PR number keeps the approval", st == 200 and x["status"] == "approved"
           and x["pr_status"] == "pending_approval" and not x["pr_date"], (x.get("status"), x.get("pr_status"), x.get("pr_date")))
+    adm.req("DELETE", f"/api/pr/requests/{r3}")    # keep the later counts as they were
     st, x = pa.req("POST", f"/api/pr/requests/{d2['id']}/tracking/pr", {"status": "cancelled", "cancel_reason": "duplicate"})
     check("cancelling PR number cancels the request", st == 200 and x["status"] == "cancelled", x.get("status"))
 
@@ -402,6 +486,14 @@ def run():
     st, ls = u.req("GET", f"/api/pr/requests?status=approved&company={company}&sort=total&dir=asc")
     check("filter by status + company", st == 200 and ls["total"] == 1)
     check("list carries PO status counts", ls.get("po_counts") == {"sent_to_supplier": 1}, ls.get("po_counts"))
+    check("list carries PR-approved and PO-issued counts", (ls.get("pr_approved"), ls.get("po_issued")) == (1, 1),
+          (ls.get("pr_approved"), ls.get("po_issued")))
+    check("PR/PO waiting counts (all have a PR number, the one with it has a PO)",
+          (ls.get("pr_waiting"), ls.get("po_waiting")) == (0, 0), (ls.get("pr_waiting"), ls.get("po_waiting")))
+    st, x = u.req("GET", "/api/pr/requests?has_po=1")
+    check("filter: has a PO number", st == 200 and x["total"] == 1, x.get("total"))
+    st, x = u.req("GET", "/api/pr/requests?pr_status=approved")
+    check("filter: PR approved", st == 200 and x["total"] == 1, x.get("total"))
     st, ls = u.req("GET", "/api/pr/requests?po_status=sent_to_supplier")
     check("PO count matches PO status filter", st == 200 and ls["total"] == 1, ls.get("total"))
     st, sm = u.req("GET", "/api/pr/summary?year=2026")
