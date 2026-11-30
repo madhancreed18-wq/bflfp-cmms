@@ -308,6 +308,30 @@ def routing_checks(adm, u, ap, body, b64, ids):
     check("next signer: approver", pr._next_signer(d, {"requester": 1, "checker": 1}) == ("approver", 6))
 
 
+def full_name_checks(adm, u, ap, ids):
+    """ชื่อ-นามสกุล: set on the PR users page, shown in the PR app instead of the CMMS name."""
+    mid = ids["manager1"]
+    st, x = adm.req("POST", f"/api/pr/users/{mid}", {"full_name": "  สมศรี   ใจดี "})
+    check("full name saved (spaces tidied)", st == 200 and x["full_name"] == "สมศรี ใจดี", x)
+    st, us = adm.req("GET", "/api/pr/users")
+    row = next(r for r in us["users"] if r["id"] == mid)
+    check("full name listed, PR role unchanged", row["full_name"] == "สมศรี ใจดี" and row["pr_role"] == "approver", row)
+    st, x = adm.req("POST", f"/api/pr/users/{mid}", {"pr_role": "approver"})
+    st, us = adm.req("GET", "/api/pr/users")
+    check("changing the role keeps the full name",
+          next(r for r in us["users"] if r["id"] == mid)["full_name"] == "สมศรี ใจดี")
+    st, me = u.req("GET", "/api/pr/me")
+    check("checker/approver list shows the full name", any(r["id"] == mid and r["name"] == "สมศรี ใจดี"
+                                                           for r in me["signers"]), me["signers"])
+    st, me = ap.req("GET", "/api/pr/me")
+    check("/me name is the full name", me["name"] == "สมศรี ใจดี", me["name"])
+    st, x = u.req("POST", f"/api/pr/users/{mid}", {"full_name": "x"})
+    check("only PR user admins set full names", st == 403)
+    adm.req("POST", f"/api/pr/users/{mid}", {"full_name": ""})
+    st, me = ap.req("GET", "/api/pr/me")
+    check("empty full name -> the CMMS name again", me["name"] != "สมศรี ใจดี" and me["name"], me["name"])
+
+
 def run():
     thai_text_checks()
     backup_ocr_checks()
@@ -419,6 +443,7 @@ def run():
 
     esign_checks(adm, u, ap, body, b64, ids)
     routing_checks(adm, u, ap, body, b64, ids)
+    full_name_checks(adm, u, ap, ids)
 
     pa = Client(); pa.login("planner1")
     st, x = pa.req("POST", f"/api/pr/requests/{d2['id']}/tracking/pr", {"number": "2611-0099"})

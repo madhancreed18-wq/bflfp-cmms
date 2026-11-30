@@ -902,12 +902,46 @@ async function pgUsers(){
   const roles=Object.keys(ME.roles);
   A.innerHTML=`<h1>${L('ผู้ใช้งาน PR','PR users')}</h1><p class="sub">${L('ใช้บัญชีเดียวกับ CMMS — เลือกบทบาท PR ให้แต่ละคน (ว่าง = ไม่เห็นเมนู PR). ตั้งได้ที่ CMMS › จัดการ › ผู้ใช้ ด้วย','Same accounts as the CMMS — pick a PR role per person (empty = no PR menu). Also set in CMMS › Manage › Users.')}</p>
   <div class="card" style="margin-bottom:12px;font-size:13.5px"><b>User</b> ${L('สร้าง/แก้ไขเอกสารที่ยังไม่อนุมัติ','create / edit requests not yet approved')} · <b>PR Admin</b> ${L('+ เลข PR / ไฟล์ PR','+ PR number / PR file')} · <b>PO Admin</b> ${L('+ เลข PO / ไฟล์ PO / ข้อมูล Supplier','+ PO number / PO file / suppliers')} · <b>${esc(T(ME.roles.approver))}</b> ${L('+ อนุมัติ/ยกเลิก + ประวัติ','+ approve / cancel + activity log')} · <b>Super Admin</b> ${L('ทุกสิทธิ์ + ลบ + ผู้ใช้','everything + delete + users')}</div>
-  <div class="bar"><label class="f" style="flex:1">${L('ค้นหา','Search')}<input class="in" style="width:100%" oninput="const q=this.value.toLowerCase();document.querySelectorAll('#ub tr').forEach(r=>r.classList.toggle('hidden',q&&!r.dataset.k.includes(q)))"></label></div>
-  <div class="tw"><table><thead><tr><th>${L('ชื่อ','Name')}</th><th>${L('ชื่อผู้ใช้','Username')}</th><th class="hide-m">CMMS</th><th class="hide-m">${L('แผนก','Dept')}</th><th>${L('บทบาท PR','PR role')}</th></tr></thead><tbody id="ub">
-   ${d.users.map(u=>`<tr data-k="${esc((u.name+' '+u.username+' '+u.department).toLowerCase())}"><td><b>${esc(u.name)}</b></td><td class="mono">${esc(u.username)}</td><td class="hide-m">${esc(u.role)}</td><td class="hide-m">${esc(u.department)}</td>
-    <td>${u.role==='admin'?`<span class="muted">Super Admin (CMMS admin)</span>`:`<select class="in sm" onchange="setRole(${u.id},this)"><option value="">— ${L('ไม่มีสิทธิ์','no access')} —</option>${roles.map(r=>`<option value="${r}" ${u.pr_role===r?'selected':''}>${esc(T(ME.roles[r]))}</option>`).join('')}</select>`}</td></tr>`).join('')}</tbody></table></div>`;
+  <div class="tw"><table class="ut"><thead><tr><th>${L('ชื่อ','Name')}</th><th>${L('ชื่อผู้ใช้','Username')}</th><th class="hide-m">${L('แผนก','Dept')}</th><th>${L('บทบาท PR','PR role')}</th><th>${L('ชื่อ-นามสกุล','Full name')}</th><th></th></tr>
+   <tr class="uf"><th><input class="in sm" data-f="name" placeholder="${L('ค้นหาชื่อ','Search name')}" oninput="userFilter()"></th>
+    <th><input class="in sm" data-f="username" placeholder="${L('ค้นหา','Search')}" oninput="userFilter()"></th>
+    <th class="hide-m">${uSel('department',d.users.map(u=>u.department))}</th>
+    <th><select class="in sm" data-f="pr_role" onchange="userFilter()"><option value="">${L('ทั้งหมด','All')}</option>${roles.map(r=>`<option value="${r}">${esc(T(ME.roles[r]))}</option>`).join('')}<option value="__none__">— ${L('ไม่มีสิทธิ์','no access')} —</option></select></th>
+    <th><input class="in sm" data-f="full" placeholder="${L('ค้นหา','Search')}" oninput="userFilter()"></th><th></th></tr></thead><tbody id="ub">
+   ${d.users.map(u=>`<tr data-name="${esc(u.name.toLowerCase())}" data-username="${esc(u.username.toLowerCase())}" data-department="${esc(u.department)}" data-pr_role="${esc(u.pr_role||'__none__')}" data-full="${esc((u.full_name||'').toLowerCase())}">
+    <td><b>${esc(u.name)}</b></td><td class="mono">${esc(u.username)}</td><td class="hide-m">${esc(u.department)||'<span class="muted">—</span>'}</td>
+    <td>${u.role==='admin'?`Super Admin <span class="muted">(CMMS admin)</span>`:u.pr_role?esc(T(ME.roles[u.pr_role])):`<span class="muted">— ${L('ไม่มีสิทธิ์','no access')} —</span>`}</td>
+    <td>${esc(u.full_name)||'<span class="muted">—</span>'}</td>
+    <td class="r"><button class="btn sm" onclick='userDlg(${JSON.stringify({id:u.id,name:u.name,username:u.username,full_name:u.full_name||"",pr_role:u.pr_role||"",admin:u.role==="admin"}).replace(/'/g,"&#39;")})'>✏️ ${L('แก้ไข','Edit')}</button></td></tr>`).join('')}
+   <tr id="unone" class="hidden"><td colspan="6" class="muted">${L('ไม่พบผู้ใช้','No users match')}</td></tr></tbody></table></div>
+  <p class="muted" style="margin-top:8px">${L('ชื่อ-นามสกุลใช้แสดงในระบบ PR (ผู้ขอซื้อ ผู้ตรวจสอบ ผู้อนุมัติ ชื่อใต้ลายเซ็น) ถ้าว่างจะใช้ชื่อบัญชี CMMS · ไม่เปลี่ยนชื่อใน CMMS · เอกสารที่บันทึกไว้แล้วยังใช้ชื่อเดิม','The full name is shown in the PR app (requester, checker, approver, signatures); empty = the CMMS name · the CMMS name is not changed · saved documents keep the name they had')}</p>`;
 }
-async function setRole(id,el){try{await post('/api/pr/users/'+id,{pr_role:el.value});toast(L('บันทึกแล้ว','Saved'));}catch(e){alert(e.message);pgUsers();}}
+/* edit one person's full name and PR role */
+function userDlg(u){
+  const roles=Object.keys(ME.roles);
+  modal(`<h2>${L('แก้ไขผู้ใช้','Edit user')} · ${esc(u.name)}</h2><div class="muted mono" style="margin-bottom:10px">${esc(u.username)}</div>
+   <label class="f">${L('ชื่อ-นามสกุล','Full name')}<input class="in" id="u_full" value="${esc(u.full_name)}" maxlength="120" placeholder="${L('เช่น สมชาย ใจดี','e.g. Somchai Jaidee')}"></label>
+   <div class="muted" style="margin:4px 0 10px">${L('ว่าง = ใช้ชื่อบัญชี CMMS','Empty = the CMMS account name')}</div>
+   <label class="f">${L('บทบาท PR','PR role')}${u.admin?`<input class="in" value="Super Admin (CMMS admin)" disabled>`
+     :`<select class="in" id="u_role"><option value="">— ${L('ไม่มีสิทธิ์','no access')} —</option>${roles.map(r=>`<option value="${r}" ${u.pr_role===r?'selected':''}>${esc(T(ME.roles[r]))}</option>`).join('')}</select>`}</label>
+   <div id="merr"></div><div class="btns" style="margin-top:14px"><button class="btn pri" onclick="saveUser(${u.id},${u.admin?1:0})">${L('บันทึก','Save')}</button><button class="btn" onclick="close_()">${L('ปิด','Close')}</button></div>`);
+}
+async function saveUser(id,admin){
+  const b={full_name:$('#u_full').value};if(!admin)b.pr_role=$('#u_role').value;
+  try{const r=await post('/api/pr/users/'+id,b);
+    if(id===ME.id){ME.name=r.full_name||(CORE&&CORE.name)||ME.name;hdr();}
+    close_();toast(L('บันทึกแล้ว','Saved'));pgUsers();}
+  catch(e){$('#merr').innerHTML=err(e);}
+}
+function uSel(f,vals){return `<select class="in sm" data-f="${f}" onchange="userFilter()"><option value="">${L('ทั้งหมด','All')}</option>${[...new Set(vals.filter(Boolean))].sort().map(v=>`<option>${esc(v)}</option>`).join('')}</select>`;}
+function userFilter(){
+  const fs=[...document.querySelectorAll('.ut [data-f]')].map(el=>[el.dataset.f,el.value.trim().toLowerCase(),el.tagName==='SELECT']).filter(x=>x[1]);
+  let shown=0;
+  document.querySelectorAll('#ub tr[data-name]').forEach(r=>{
+    const ok=fs.every(([f,v,exact])=>exact?(r.dataset[f]||'').toLowerCase()===v:(r.dataset[f]||'').includes(v));
+    r.classList.toggle('hidden',!ok);if(ok)shown++;});
+  $('#unone').classList.toggle('hidden',shown>0);
+}
 
 /* ════════ start ════════ */
 async function start(){

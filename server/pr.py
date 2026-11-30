@@ -136,8 +136,11 @@ def _bad(msg, code=400):
 
 # ---------------------------------------------------------------- schema
 def ensure(c):
-    if "pr_role" not in _table_cols(c, "users"):
+    ucols = _table_cols(c, "users")
+    if "pr_role" not in ucols:
         c.execute("ALTER TABLE users ADD COLUMN pr_role TEXT DEFAULT ''")
+    if "pr_full_name" not in ucols:                  # ชื่อ-นามสกุล shown in the PR app (CMMS name untouched)
+        c.execute("ALTER TABLE users ADD COLUMN pr_full_name TEXT DEFAULT ''")
     c.execute("""CREATE TABLE IF NOT EXISTS pr_requests(
         id INTEGER PRIMARY KEY AUTOINCREMENT, doc_code TEXT UNIQUE, company TEXT DEFAULT '',
         department TEXT DEFAULT '', requester_id INTEGER DEFAULT 0, requester_name TEXT DEFAULT '',
@@ -244,7 +247,21 @@ def ctx(req: Request, need="view"):
 
 
 def _who(u):
+    """The name the PR app shows (documents, signatures, log): the PR full name when one is
+    set, else the CMMS name."""
+    try:
+        with closing(db()) as c:
+            r = c.execute("SELECT COALESCE(pr_full_name,'') f FROM users WHERE id=?", (u["id"],)).fetchone()
+        if r and r["f"]:
+            return r["f"]
+    except Exception:
+        pass
     return u.get("name") or u.get("username") or ""
+
+
+def _shown(r):
+    """Display name from a users row read with pr_full_name, name and username."""
+    return r["pr_full_name"] or r["name"] or r["username"]
 
 
 def _log(c, rid, code, action, summary, who, details=None):
@@ -272,22 +289,23 @@ def companies(c):
 def requesters(c):
     """Active users who can be named as the requester on the form."""
     try:
-        rows = c.execute("SELECT id, name, username FROM users WHERE COALESCE(active,1)=1 "
-                         "ORDER BY name, username").fetchall()
+        rows = c.execute("SELECT id, name, username, COALESCE(pr_full_name,'') pr_full_name FROM users "
+                         "WHERE COALESCE(active,1)=1 ORDER BY name, username").fetchall()
     except Exception:
         return []
-    return [{"id": r["id"], "name": r["name"] or r["username"]} for r in rows]
+    return sorted(({"id": r["id"], "name": _shown(r)} for r in rows), key=lambda x: x["name"])
 
 
 def signers(c):
     """Active users who can be picked as checker or approver: PR approvers and CMMS admins
     (who are super admins in the PR app)."""
     try:
-        rows = c.execute("SELECT id, name, username FROM users WHERE COALESCE(active,1)=1 AND "
-                         "(COALESCE(pr_role,'')='approver' OR role='admin') ORDER BY name, username").fetchall()
+        rows = c.execute("SELECT id, name, username, COALESCE(pr_full_name,'') pr_full_name FROM users "
+                         "WHERE COALESCE(active,1)=1 AND (COALESCE(pr_role,'')='approver' OR role='admin') "
+                         "ORDER BY name, username").fetchall()
     except Exception:
         return []
-    return [{"id": r["id"], "name": r["name"] or r["username"]} for r in rows]
+    return sorted(({"id": r["id"], "name": _shown(r)} for r in rows), key=lambda x: x["name"])
 
 
 def departments(c):
@@ -470,7 +488,7 @@ async def me(req: Request):
         except Exception:
             pass
     plant = u.get("factory_code", "")
-    return {"id": u["id"], "name": u.get("name", ""), "username": u.get("username", ""),
+    return {"id": u["id"], "name": _who(u), "username": u.get("username", ""),
             "cmms_role": u.get("role", ""), "pr_role": role, "caps": sorted(caps_of(role)),
             "factory_id": u.get("active_factory", u.get("factory_id")), "factory_code": plant,
             "factory_name": u.get("factory_name", ""),
@@ -625,13 +643,13 @@ def _clean_head(c, b, u, requester=None):
     rq_id, rq_name = requester or (u["id"], _who(u))
     if b.get("requester_id") not in (None, "", 0, "0"):
         try:
-            r = c.execute("SELECT id, name, username FROM users WHERE id=? AND COALESCE(active,1)=1",
-                          (int(b["requester_id"]),)).fetchone()
+            r = c.execute("SELECT id, name, username, COALESCE(pr_full_name,'') pr_full_name FROM users "
+                          "WHERE id=? AND COALESCE(active,1)=1", (int(b["requester_id"]),)).fetchone()
         except (TypeError, ValueError):
             r = None
         if not r:
             raise _bad("กรุณาเลือกผู้ขอซื้อจากรายการ (requester)")
-        rq_id, rq_name = r["id"], r["name"] or r["username"]
+        rq_id, rq_name = r["id"], _shown(r)
     pool = {x["id"]: x["name"] for x in signers(c)}
     picked = {}
     for slot, label in (("checker", "ผู้ตรวจสอบ (checker)"), ("approver", "ผู้อนุมัติ (approver)")):
@@ -1419,7 +1437,7 @@ async def users(req: Request):
     with closing(db()) as c:
         rows = [dict(r) for r in c.execute(
             "SELECT id,username,name,role,COALESCE(department,'') department,COALESCE(pr_role,'') pr_role,"
-            "factory_id FROM users WHERE active=1 AND COALESCE(can_login,1)=1 ORDER BY (COALESCE(pr_role,'')=''), name")]
+            "COALESCE(pr_full_name,'') full_name,factory_id FROM users WHERE active=1 AND COALESCE(can_login,1)=1 ORDER BY (COALESCE(pr_role,'')=''), name")]
     for r in rows:
         if r["role"] == "admin":
             r["pr_role"] = "super_admin"
@@ -1450,14 +1468,20 @@ async def user_set(req: Request, uid: int):
         raise _bad("bad role")
     if pr_role == "super_admin" and u.get("role") != "admin" and role_of(u) != "super_admin":
         raise _bad("no permission", 403)
+    full = re.sub(r"\s+", " ", str(b.get("full_name") or "")).strip()[:120]
     with closing(db()) as c:
-        r = c.execute("SELECT name FROM users WHERE id=?", (uid,)).fetchone()
+        r = c.execute("SELECT name, COALESCE(pr_role,'') pr_role, COALESCE(pr_full_name,'') f FROM users WHERE id=?",
+                      (uid,)).fetchone()
         if not r:
             raise _bad("not found", 404)
-        c.execute("UPDATE users SET pr_role=? WHERE id=?", (pr_role, uid))
-        _log(c, 0, "", "USER", f"สิทธิ์ PR ของ {r['name']}: {pr_role or '-'}", _who(u))
+        if "pr_role" in b:
+            c.execute("UPDATE users SET pr_role=? WHERE id=?", (pr_role, uid))
+            _log(c, 0, "", "USER", f"สิทธิ์ PR ของ {r['name']}: {pr_role or '-'}", _who(u))
+        if "full_name" in b and full != r["f"]:
+            c.execute("UPDATE users SET pr_full_name=? WHERE id=?", (full, uid))
+            _log(c, 0, "", "USER", f"ชื่อ-นามสกุลของ {r['name']}: {full or '-'}", _who(u))
         c.commit()
-    return {"ok": True, "pr_role": pr_role}
+    return {"ok": True, "pr_role": pr_role if "pr_role" in b else r["pr_role"], "full_name": full if "full_name" in b else r["f"]}
 
 
 # ---------------------------------------------------------------- old app import
