@@ -123,7 +123,7 @@ FILE_TYPES = {
     ".png": ("image/png", b"\x89PNG\r\n\x1a\n"),
 }
 PR_SFX = re.compile(r"[0-9]{2}(0[1-9]|1[0-2])-[0-9]{4}")   # YYMM-XXXX, digits only
-PO_SFX = re.compile(r"[A-Z0-9]{4}-[A-Z0-9]{4}")
+PO_SFX = re.compile(r"[0-9]{2}(0[1-9]|1[0-2])-[0-9]{4}")   # YYMM-XXXX, digits only, like the PR number
 SORTS = {"code": "doc_code", "date": "request_date", "company": "company", "department": "department",
          "requester": "requester_name", "supplier": "supplier_name", "total": "CAST(net_total AS REAL)",
          "status": "status", "pr": "pr_number", "po": "po_number", "updated": "updated_at",
@@ -1062,7 +1062,7 @@ def clean_tracking(kind, b, company_prefix, old):
         if number.startswith("PO"):
             number = number[2:]
         if number and not PO_SFX.fullmatch(number):
-            raise _bad("เลข PO ต้องเป็น XX-POXXXX-XXXX (PO number)")
+            raise _bad("เลข PO ต้องเป็นตัวเลข (ชื่อย่อบริษัท)-POYYMM-XXXX เช่น FP-PO2611-0042 (PO number: <plant>-POYYMM-XXXX, digits)")
         number = f"{company_prefix}-PO{number}" if number and company_prefix else (f"PO{number}" if number else "")
         if status and status not in PO_STATUSES:
             raise _bad("สถานะเลข PO ไม่ถูกต้อง (PO status)")

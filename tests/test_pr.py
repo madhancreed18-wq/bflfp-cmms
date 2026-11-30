@@ -460,13 +460,19 @@ def run():
     check("letters in the PR number refused", st == 400, x)
     st, x = pa.req("POST", f"/api/pr/requests/{d2['id']}/tracking/pr", {"number": "PR2611-0012"})
     check("same PR number twice refused", st == 400)
-    st, x = pa.req("POST", f"/api/pr/requests/{rid}/tracking/po", {"number": "1234-5678"})
+    st, x = pa.req("POST", f"/api/pr/requests/{rid}/tracking/po", {"number": "2611-5678"})
     check("PR admin cannot set PO (403)", st == 403)
 
     po = Client(); po.login("tech2")
     prefix = next(c["po_prefix"] for c in m["companies"] if c["code"] == company)
-    st, x = po.req("POST", f"/api/pr/requests/{rid}/tracking/po", {"number": "1234-5678", "status": "sent_to_supplier"})
-    check("PO admin enters PO number with plant prefix", st == 200 and x["po_number"] == f"{prefix}-PO1234-5678",
+    st, x = po.req("POST", f"/api/pr/requests/{rid}/tracking/po", {"number": "1234-5678"})
+    check("PO number with a bad month refused", st == 400)
+    st, x = po.req("POST", f"/api/pr/requests/{rid}/tracking/po", {"number": "2611-AB12"})
+    check("letters in the PO number refused", st == 400)
+    st, x = po.req("POST", f"/api/pr/requests/{rid}/tracking/po", {"number": f"{prefix}-PO2611-5678"})
+    check("PO number typed in full accepted", st == 200 and x["po_number"] == f"{prefix}-PO2611-5678", x.get("po_number"))
+    st, x = po.req("POST", f"/api/pr/requests/{rid}/tracking/po", {"number": "2611-5678", "status": "sent_to_supplier"})
+    check("PO admin enters PO number with plant prefix", st == 200 and x["po_number"] == f"{prefix}-PO2611-5678",
           x.get("po_number"))
     st, x = po.req("POST", f"/api/pr/requests/{rid}/files/po", {"name": "po.pdf", "data": b64})
     check("PO admin attaches PO PDF", st == 200 and "po" in x["files"])
