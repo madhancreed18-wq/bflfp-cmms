@@ -4249,6 +4249,14 @@ async def shift_report_file(req: Request, rid: int):
     u, fac, _ = ctx(req, "view")
     with closing(conn()) as c:
         r = c.execute("SELECT * FROM fg_shift_reports WHERE id=? AND factory_id=?", (rid, fac)).fetchone()
+    if r:
+        # b605: rebuild from the slips as they are now, so the download always holds what the preview shows
+        try:
+            await asyncio.to_thread(_shift_file, fac, r["d"], r["shift"], r["made_by"] or "auto")
+            with closing(conn()) as c:
+                r = c.execute("SELECT * FROM fg_shift_reports WHERE factory_id=? AND d=? AND shift=?", (fac, r["d"], r["shift"])).fetchone()
+        except Exception as e:
+            print(f"[fg] shift report {rid}: refresh failed, sending the stored copy: {e}")
     if not r or not os.path.exists(r["file"] or ""):
         raise HTTPException(404, {"msg": "ไม่พบไฟล์ (file not found) — กดสร้างใหม่ (make it again)"})
     with open(r["file"], "rb") as fh:
@@ -4679,6 +4687,19 @@ async def report_file_get(fid: int, req: Request, dl: int = 0):
         r = c.execute("SELECT * FROM fg_report_files WHERE id=? AND factory_id=?", (fid, fac)).fetchone()
     if not r or not os.path.exists(r["path"]):
         raise HTTPException(404, {"msg": "ไม่พบไฟล์ (file not found)"})
+    if r["kind"] == "xlsx":
+        # b605: an Excel saved earlier (e.g. when the lot was PAUSED before lunch) only held the pallets
+        # passed up to then, so it did not match the preview. Rebuild it from the slips as they are now
+        # and refresh the stored copy. PDFs stay exactly as made (they are the printed / signed record).
+        try:
+            data, _fn, _st = await asyncio.to_thread(_shift_build, fac, r["d"], r["shift"], r["lot_no"] or "")
+            with open(r["path"], "wb") as fh:
+                fh.write(data)
+            with closing(conn()) as c:
+                c.execute("UPDATE fg_report_files SET size=? WHERE id=?", (len(data), fid))
+                c.commit()
+        except Exception as e:
+            print(f"[fg] report file {fid}: Excel refresh failed, sending the stored copy: {e}")
     mt = "application/pdf" if r["kind"] == "pdf" else XLSX_MT
     disp = "attachment" if dl or r["kind"] != "pdf" else "inline"
     return FileResponse(r["path"], media_type=mt, headers={"Content-Disposition": f'{disp}; filename="{r["name"]}"'})

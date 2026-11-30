@@ -2038,7 +2038,7 @@ const patch=(u,b,o)=>api(u,{method:'PATCH',body:JSON.stringify(b),...(o||{})});
 const isNetErr=e=>{const m=(e&&e.message)||'';return m==='offline'||m==='timeout';};
 const esc=s=>(s||'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
 const P=['','ปกติ','เร่ง','ด่วน!'];
-const UIBUILD='b604';
+const UIBUILD='b606';
 /* b391 — the sliding shape under the selected tab. Every screen redraws its tabs from
    scratch, so the shape is added after each draw: it starts where the previous tab was
    (remembered per tab set) and slides to the new one; the content after the tabs slides
@@ -14373,8 +14373,11 @@ async function renderBackup(){
       <label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" id="bkA" style="width:auto" ${S.auto?'checked':''}> ${TH?'สำรองอัตโนมัติทุกคืน':'Automatic backup every night'}</label>
       <label style="margin:0">${TH?'เวลา':'At'}<select id="bkH">${hrs}</select></label>
       <label style="margin:0">${TH?'เก็บไว้ (ไฟล์ล่าสุด)':'Keep the newest'}<input id="bkK" type="number" min="1" max="90" value="${S.keep}"></label>
+      <label style="margin:0">${TH?'สำรองอะไร':'What to back up'}<select id="bkW">
+        <option value="db" ${S.what!=='full'?'selected':''}>${TH?'ฐานข้อมูลเท่านั้น (แนะนำ)':'Database only (recommended)'}</option>
+        <option value="full" ${S.what==='full'?'selected':''}>${TH?'ฐานข้อมูล + รูปภาพ + รายงาน':'Database + photos + reports'}</option></select></label>
       <label style="margin:0;grid-column:1/-1">${TH?'คัดลอกไปอีกที่ (ไม่บังคับ) — USB / NAS / แชร์โฟลเดอร์ ตามที่เครื่องเซิร์ฟเวอร์มองเห็น':'Also copy to (optional) — a USB disk, NAS or shared folder, as the server PC sees it'}
-        <input id="bkC" value="${esc(S.copy_to)}" placeholder="D:\CMMS-Backup   ${TH?'หรือ':'or'}   \\NAS\backup\cmms"></label>
+        <input id="bkC" value="${esc(S.copy_to)}" placeholder="D:\\CMMS-Backup   ${TH?'หรือ':'or'}   \\\\NAS\\backup\\cmms"></label>
     </div>
     <div style="display:flex;gap:8px;margin-top:10px;align-items:center"><button class="btn primary" onclick="bkSave()">${TH?'บันทึกการตั้งค่า':'Save settings'}</button><span id="bkSm" class="muted" style="font-size:12.5px"></span></div>
     <div class="muted" style="font-size:12px;margin-top:8px">${TH?'เก็บไว้ที่เซิร์ฟเวอร์':'Kept on the server in'} <code>${esc(d.folder)}</code>. ${TH?'ควรมีสำเนาอีกชุดนอกเครื่องเซิร์ฟเวอร์ — ตั้ง "คัดลอกไปอีกที่" หรือกดดาวน์โหลดเก็บไว้':'Keep a copy off the server PC too — set "Also copy to", or download one now and then.'}</div></div>
@@ -14390,7 +14393,7 @@ async function renderBackup(){
 }
 async function bkNow(){const b=$('#bkGo');if(b)b.disabled=true;try{await post('/api/admin/backup',{});}catch(e){alert(e.message||e);}renderBackup();}
 async function bkSave(){
-  try{await post('/api/admin/backup/settings',{auto:$('#bkA').checked,hour:+$('#bkH').value,keep:+$('#bkK').value||14,copy_to:$('#bkC').value.trim()});
+  try{await post('/api/admin/backup/settings',{auto:$('#bkA').checked,hour:+$('#bkH').value,keep:+$('#bkK').value||14,what:($('#bkW')||{}).value||'db',copy_to:$('#bkC').value.trim()});
     $('#bkSm').textContent=LANG==='TH'?'บันทึกแล้ว':'Saved';setTimeout(renderBackup,700);}
   catch(e){$('#bkSm').innerHTML=`<span style="color:#B91C1C">${esc(e.message||e)}</span>`;}
 }

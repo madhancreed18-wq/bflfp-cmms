@@ -1,6 +1,25 @@
 # Changelog — BFLFP CMMS
 All notable changes. Format: version · date · changes. Newest on top.
 
+## FG Stock b605 — 2026-11-29 (Report files: Excel always matches the preview)
+- An Excel in Report files was a snapshot taken when it was saved. "Finish lot" saves one also when the lot is
+  PAUSED ("will come back"), so a lot paused before lunch kept an Excel with only the morning pallets
+  (e.g. 261123121-PC: file 20–30 / 330 bags, preview 20–37 / 540 bags · 6,480 kg).
+- Downloading an Excel from Report files now rebuilds it from the slips as they are now (same date, shift and lot)
+  and refreshes the stored copy. PDFs are not touched — they stay exactly as printed / signed.
+- Same for the shift Excel on Shift packing reports (made at shift end / Remake): the download is rebuilt first,
+  and the page's pallet / bag / kg numbers are refreshed with it. Preview and Excel read the same data
+  (_shift_rows), so a downloaded Excel now always holds what the preview shows.
+
+## CMMS b606 — 2026-11-29 (Backup: database only by default)
+- System settings › Backup › new setting "What to back up": Database only (default) or Database + photos
+  + reports. Database only = cmms.db (+ fg_access_archive.db when present) and the small settings files
+  (pm_plan.json, vapid_private.pem); data\uploads and data\Report are left for the plant's own copy job.
+  On the test copy: 190 MB database -> 23 MB zip in 2 s (the full zip was 3.11 GB).
+- A database-only zip is named cmms-backup-YYYYMMDD-HHMMSS-db.zip.
+- The "Also copy to" example now shows its backslashes (D:\CMMS-Backup, \\NAS\backup\cmms).
+- Files: server/backup.py, static/index.html, static/sw.js.
+
 ## CMMS b604 — 2026-11-25 (❄️ Air-con dashboard — AC team reviewed on its own, still counted in the plants)
 - Admin › ❄️ Air-con Planning › "Air-con dashboard": the normal dashboard (PM compliance, CM closed, BD %,
   availability, weekly PM/CM %, PM daily, downtime, report extras) counted over the Central Air

@@ -39,11 +39,13 @@ _log = logging.getLogger("cmms")
 
 BDIR = os.path.join(DATA, "backups")
 SETF = os.path.join(BDIR, "settings.json")
-NAME = re.compile(r"^cmms-backup-\d{8}-\d{6}(-auto)?\.zip$")
+NAME = re.compile(r"^cmms-backup-\d{8}-\d{6}(-db)?(-auto)?\.zip$")
 DBS = ("cmms.db", "fg_access_archive.db")
 FOLDERS = ("uploads", "Report")
 FILES = ("pm_plan.json", "vapid_private.pem")
-DEFAULTS = {"auto": False, "hour": 2, "keep": 14, "copy_to": ""}
+# b605: "db" = the databases + the small settings files only (photos and filed reports stay in
+# data/uploads and data/Report, which the plant copies to another drive itself); "full" = as before
+DEFAULTS = {"auto": False, "hour": 2, "keep": 14, "copy_to": "", "what": "db"}
 
 _lock = threading.Lock()
 STATE = {"running": False, "step": "", "started": "", "by": "", "last": "", "last_error": "", "last_ok": ""}
@@ -60,6 +62,7 @@ def _settings():
     s["keep"] = max(1, min(90, int(s.get("keep") or 14)))
     s["copy_to"] = str(s.get("copy_to") or "").strip()
     s["auto"] = bool(s.get("auto"))
+    s["what"] = "full" if s.get("what") == "full" else "db"
     return s
 
 
@@ -106,7 +109,8 @@ def make_backup(by="", auto=False):
         raise RuntimeError("A backup is already running")
     t0 = time.time()
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-    name = f"cmms-backup-{stamp}{'-auto' if auto else ''}.zip"
+    db_only = _settings()["what"] != "full"
+    name = f"cmms-backup-{stamp}{'-db' if db_only else ''}{'-auto' if auto else ''}.zip"
     os.makedirs(BDIR, exist_ok=True)
     tmpdir = os.path.join(BDIR, f".work-{stamp}")
     part = os.path.join(BDIR, name + ".part")
@@ -130,7 +134,7 @@ def make_backup(by="", auto=False):
                 z.write(snap, d)
                 os.remove(snap)
                 files.append(d)
-            for folder in FOLDERS:
+            for folder in (() if db_only else FOLDERS):
                 root = os.path.join(DATA, folder)
                 if not os.path.isdir(root):
                     continue
@@ -242,6 +246,8 @@ async def backup_settings(req: Request):
         s["hour"] = max(0, min(23, int(b.get("hour") or 0)))
     if "keep" in b:
         s["keep"] = max(1, min(90, int(b.get("keep") or 14)))
+    if "what" in b:
+        s["what"] = "full" if b.get("what") == "full" else "db"
     if "copy_to" in b:
         p = str(b.get("copy_to") or "").strip()
         if p:
