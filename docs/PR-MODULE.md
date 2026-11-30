@@ -57,12 +57,12 @@ Money is stored as text (`"1234.50"`) and added up with `Decimal`, never float.
 server. Install it to `C:\Program Files\Tesseract-OCR`, or set `TESSERACT_CMD`. Without Tesseract, text PDFs still read.
 Python packages: `pypdfium2` and `pytesseract` (in `requirements.txt`).
 
-**Main OCR: OpenThai OCR Text** (iApp, Apache-2.0, CPU only, about 15 MB), with Tesseract as its backup. OpenThai
-reads a scan first (the scan message says "OCR · OpenThai"). When its reading misses the items, the total or the
-date, Tesseract reads the page too and the better reading is used (OpenThai on a tie). A date line only the other
-reader found is added, because OpenThai skips hand-filled dotted lines. Set `PR_OCR_PRIMARY=tesseract` to put
-Tesseract first again. Without OpenThai installed, Tesseract reads alone, as before. To install, in the app folder
-with the app's `.venv`:
+**Main OCR: Tesseract**, with **OpenThai OCR Text** (iApp, Apache-2.0, CPU only, about 15 MB) as its backup.
+Tesseract reads a scan first. When its reading misses the items, the total or the date, or its lines do not add up
+to the total, OpenThai reads the page too and the better reading is used (Tesseract on a tie; the scan message then
+says "OCR · OpenThai"). A date line only the other reader found is added, because OpenThai skips hand-filled dotted
+lines. Set `PR_OCR_PRIMARY=openthai` to put OpenThai first. Without OpenThai installed, Tesseract reads alone.
+To install OpenThai, in the app folder with the app's `.venv`:
 
 ```
 pip install openvino opencv-python-headless pyclipper numpy huggingface_hub

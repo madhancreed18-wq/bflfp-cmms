@@ -30,8 +30,8 @@ MIN_TEXT_LAYER_CHARS = 40
 MAX_GARBAGE_RATIO = 0.15
 NORMAL_SYMBOLS = set("®©°±×÷µ²³")
 WINDOWS_TESSERACT = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
-# OpenThai OCR (iApp, Apache-2.0) reads scans first when installed; Tesseract is its backup.
-# PR_OCR_PRIMARY=tesseract swaps them. The model folder is OPENTHAI_OCR_DIR, or
+# Tesseract reads scans first; OpenThai OCR (iApp, Apache-2.0), when installed, is its backup.
+# PR_OCR_PRIMARY=openthai swaps them. The model folder is OPENTHAI_OCR_DIR, or
 # models/OpenThai-OCR-Text in the app.
 OPENTHAI_DEFAULT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                                     "models", "OpenThai-OCR-Text")
@@ -124,12 +124,19 @@ def _openthai_text(images):
 
 
 def _reading_quality(text):
-    """(items and total found, date found) for choosing between two readings of a page."""
+    """(items and total found, the lines add up to the total, date found) for choosing between
+    two readings of a page; a bigger tuple is the better reading.
+
+    "Add up" means the lines' sum is the total, or the total less 7% VAT. A reading that lost
+    some lines (OCR dropping a decimal point, so the row no longer parses) does not add up.
+    """
     lines = [line.strip() for line in normalize_text(text).splitlines() if line.strip()]
     items = find_items(lines, MAX_ITEMS_READ)
     subtotal = sum((Decimal(item["amount"]) for item in items), Decimal("0"))
     total = find_grand_total(lines, subtotal, find_vat_mode(lines))
-    return bool(items) + bool(total), bool(find_date(lines))
+    adds_up = bool(items and total) and any(
+        _close(value, Decimal(total)) for value in (subtotal, subtotal * Decimal("1.07")))
+    return bool(items) + bool(total), adds_up, bool(find_date(lines))
 
 
 def _read_openthai(images, tesseract_cmd):
@@ -144,11 +151,12 @@ def _read_openthai(images, tesseract_cmd):
 
 def _read_scan(images, tesseract_cmd):
     """Read scanned pages with the main OCR; when its reading misses the items, the total or
-    the date, the other OCR reads them too and the better reading wins (the main one on a tie).
+    the date, or its lines do not add up to the total, the other OCR reads them too and the
+    better reading wins (the main one on a tie).
     A date line only the other found is added, since OpenThai skips hand-filled dotted lines.
     Returns (text, method, warnings)."""
-    readers = [("ocr_openthai", _read_openthai), ("ocr", _ocr_with_retry)]
-    if os.environ.get("PR_OCR_PRIMARY", "").strip().lower() == "tesseract":
+    readers = [("ocr", _ocr_with_retry), ("ocr_openthai", _read_openthai)]
+    if os.environ.get("PR_OCR_PRIMARY", "").strip().lower() == "openthai":
         readers.reverse()
     readings, missing = [], None
     for method, read in readers:
@@ -159,7 +167,7 @@ def _read_scan(images, tesseract_cmd):
             continue
         quality = _reading_quality(text)
         readings.append((quality, method, text, warnings))
-        if quality == (2, True):
+        if quality == (2, True, True):
             break
     if not readings:
         raise missing
@@ -168,7 +176,7 @@ def _read_scan(images, tesseract_cmd):
         best = readings[1]
     quality, method, text, warnings = best
     other = next((reading for reading in readings if reading is not best), None)
-    if other and other[0][1] and not quality[1]:
+    if other and other[0][2] and not quality[2]:
         text += "\n" + "\n".join(line for line in other[2].splitlines() if DATE_LABEL.search(line))
     return text, method, warnings
 
@@ -675,20 +683,44 @@ def _item_from_line(line):
         candidates = range(price_i - 1, -1, -1)
         with_unit = [index for index in candidates
                      if UNIT_PREFIX.match(line[matches[index].end():].lstrip())]
-        for qty_i in [*with_unit, *(index for index in candidates if index not in with_unit)]:
-            quantity = values[qty_i]
-            if not quantity or quantity <= 0 or quantity > 100000:
-                continue
-            gross = quantity * price
-            if not (_close(gross, amount) or _discounted(gross, between, amount)):
-                continue
-            # Some templates print the price under "Qty" and the quantity under "@".
-            if price == price.to_integral() and quantity != quantity.to_integral():
-                quantity, price = price, quantity
-            return _description(line, matches, qty_i, price_i), quantity, price, amount
+        order = [*with_unit, *(index for index in candidates if index not in with_unit)]
+        # First as printed; then, for OCR that dropped a decimal point ("8.00" read "800",
+        # "75.00" read "7500"), a number with no point or comma read as hundredths.
+        for repair in (False, True):
+            for qty_i in order:
+                found = _row_numbers(values, matches, qty_i, price_i, between, amount, repair)
+                if not found:
+                    continue
+                quantity, price_used = found
+                # Some templates print the price under "Qty" and the quantity under "@".
+                if price_used == price_used.to_integral() and quantity != quantity.to_integral():
+                    quantity, price_used = price_used, quantity
+                return _description(line, matches, qty_i, price_i), quantity, price_used, amount
         # Lump-sum rows print no quantity: "งานติดตั้ง 1 งาน" is often just "งานติดตั้ง  40,000  40,000".
         if not between and _close(price, amount) and price_i == amount_i - 1:
             return _description(line, matches, None, price_i), Decimal("1"), price, amount
+    return None
+
+
+def _row_numbers(values, matches, qty_i, price_i, between, amount, repair):
+    """(quantity, unit price) when they give the amount, else None. With repair, a whole
+    number of 100 or more printed with no point or comma may be hundredths (a lost point)."""
+    quantity, price = values[qty_i], values[price_i]
+    if not quantity or quantity <= 0 or quantity > 100000:
+        return None
+    lost_point = lambda i: values[i] >= 100 and not any(ch in matches[i].group() for ch in ".,")
+    tries = [(quantity, price)]
+    if repair:
+        hundredths = Decimal("0.01")
+        tries = [(quantity, price * hundredths)] if lost_point(price_i) else []
+        if lost_point(qty_i):
+            tries.append((quantity * hundredths, price))
+            if lost_point(price_i):
+                tries.append((quantity * hundredths, price * hundredths))
+    for q, p in tries:
+        gross = q * p
+        if _close(gross, amount) or _discounted(gross, between, amount):
+            return q, p
     return None
 
 

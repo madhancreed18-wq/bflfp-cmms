@@ -48,7 +48,7 @@ from fastapi.responses import FileResponse, Response
 
 from .auth import user_from
 from .config import DATA
-from .db import db, now, _table_cols
+from .db import db, now, _table_cols, hash_pw
 
 router = APIRouter(prefix="/api/pr")
 
@@ -1469,11 +1469,25 @@ async def user_set(req: Request, uid: int):
     if pr_role == "super_admin" and u.get("role") != "admin" and role_of(u) != "super_admin":
         raise _bad("no permission", 403)
     full = re.sub(r"\s+", " ", str(b.get("full_name") or "")).strip()[:120]
+    password = b.get("password")
+    if password not in (None, ""):
+        # A new sign-in password (the CMMS account's). Super admin only; a CMMS admin account's
+        # password only by a CMMS admin, so a PR super admin cannot take over the CMMS.
+        password = str(password)
+        if role_of(u) != "super_admin":
+            raise _bad("เฉพาะ Super Admin เปลี่ยนรหัสผ่านได้ (super admin only)", 403)
+        if len(password) < 4 or len(password) > 100:
+            raise _bad("รหัสผ่านต้องยาว 4–100 ตัวอักษร (password: 4-100 characters)")
     with closing(db()) as c:
-        r = c.execute("SELECT name, COALESCE(pr_role,'') pr_role, COALESCE(pr_full_name,'') f FROM users WHERE id=?",
+        r = c.execute("SELECT name, role, COALESCE(pr_role,'') pr_role, COALESCE(pr_full_name,'') f FROM users WHERE id=?",
                       (uid,)).fetchone()
         if not r:
             raise _bad("not found", 404)
+        if password and r["role"] == "admin" and u.get("role") != "admin":
+            raise _bad("รหัสผ่านของ CMMS admin เปลี่ยนได้เฉพาะ CMMS admin (CMMS admin accounts: CMMS admin only)", 403)
+        if password:
+            c.execute("UPDATE users SET password=? WHERE id=?", (hash_pw(password), uid))
+            _log(c, 0, "", "USER", f"เปลี่ยนรหัสผ่านของ {r['name']} (password changed)", _who(u))
         if "pr_role" in b:
             c.execute("UPDATE users SET pr_role=? WHERE id=?", (pr_role, uid))
             _log(c, 0, "", "USER", f"สิทธิ์ PR ของ {r['name']}: {pr_role or '-'}", _who(u))
@@ -1481,7 +1495,17 @@ async def user_set(req: Request, uid: int):
             c.execute("UPDATE users SET pr_full_name=? WHERE id=?", (full, uid))
             _log(c, 0, "", "USER", f"ชื่อ-นามสกุลของ {r['name']}: {full or '-'}", _who(u))
         c.commit()
-    return {"ok": True, "pr_role": pr_role if "pr_role" in b else r["pr_role"], "full_name": full if "full_name" in b else r["f"]}
+    signed_out = 0
+    if password:
+        # the old password's sign-ins end (other devices); your own stays signed in
+        try:
+            from .auth import SESSIONS
+            signed_out = SESSIONS.drop_user(uid, keep=req.cookies.get("bflfp"))
+        except Exception:
+            pass
+    return {"ok": True, "pr_role": pr_role if "pr_role" in b else r["pr_role"],
+            "full_name": full if "full_name" in b else r["f"], "password_changed": bool(password),
+            "signed_out": signed_out}
 
 
 # ---------------------------------------------------------------- old app import

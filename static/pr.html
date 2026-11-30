@@ -198,6 +198,23 @@ input.in,select.in,textarea.in{width:100%}
 #printArea .pp-sign select,#printArea .pp-date{appearance:none;-webkit-appearance:none}
 #printArea .pp-no input::placeholder,#printArea .pp-line::placeholder,#printArea textarea::placeholder{color:transparent}
 #printArea .pp-items td input{color:#0F172A}
+/* printed sheets are tighter than the screen form, so a full sheet (9 lines) fits A5 by its
+   width and the page is filled edge to edge instead of shrinking to fit its height */
+#printArea .pp-top{padding-bottom:10px;gap:20px}
+#printArea .pp-row{padding:7px 0}
+#printArea .pp-items{margin-top:8px}
+#printArea .pp-items th{padding:4px}
+#printArea .pp-items td,#printArea .pp-items td input{height:27px}
+#printArea .pp-sum{margin-top:6px}
+#printArea .pp-tot>div{padding:1px 0;font-size:15px}
+#printArea .pp-tot .net{margin-top:4px;padding-top:6px;font-size:19px}
+#printArea .pp-rea{margin-top:8px}#printArea .pp-rea b{margin-bottom:4px}
+#printArea .pp-rea textarea{min-height:0;padding:5px 10px;resize:none}
+#printArea .pp-sign{margin-top:14px}
+#printArea .pp-sign .pn{margin-top:10px}
+#printArea .paper+.paper{break-before:page;page-break-before:always}
+.pp-items tr.pp-break td{background:#EFF6FF;color:#1D4ED8;font-size:12.5px;font-weight:600;text-align:center;padding:5px;border-left:0;border-right:0}
+.pp-page{float:right;font-size:12px;font-weight:600;color:#1D4ED8;margin:-4px 0 4px 12px}
 @media print{
   @page{size:A5 landscape;margin:5mm}
   header.top,nav.side,nav.bot,.noprint,.toast,#ferr{display:none!important}
@@ -514,7 +531,11 @@ async function pgForm(id){
   if(!d){const dr=$('#drop');['dragover','dragenter'].forEach(e=>dr.addEventListener(e,ev=>{ev.preventDefault();dr.classList.add('on');}));
     ['dragleave','drop'].forEach(e=>dr.addEventListener(e,ev=>{ev.preventDefault();dr.classList.remove('on');}));dr.addEventListener('drop',ev=>{const f=ev.dataTransfer.files[0];if(f)pickQuote(f);});}
 }
-const MAXL=10;
+const MAXL=50,PER_SHEET=9;   // a paper sheet holds 9 lines; more lines go on the next sheet
+/* the sheet number (เลขที่) of sheet k (0 = the first): the trailing number goes up by k */
+function sheetNo(base,k){base=String(base||'').trim();if(!base||!k)return base;
+  const m=/^(.*?)(\d+)$/.exec(base);if(!m)return `${base}/${k+1}`;
+  return m[1]+String(+m[2]+k).padStart(m[2].length,'0');}
 const CK=(name,val,on,label,extra)=>`<label class="ck"><input type="checkbox" name="${name}" value="${esc(val)}" ${on?'checked':''} onchange="${extra||'oneOf(this)'}"><span>${label}</span></label>`;
 /* the form's values, from a saved request (d) or new */
 function formFrom(d,id){
@@ -541,7 +562,7 @@ function paperHTML(F){
   return `<div class="paper">
    <div class="pp-top">
     <div class="pp-no"><label>${L('เล่มที่','Book')}<input id="f_book" maxlength="20" value="${esc(F.book_no)}" placeholder="—"></label>
-     <label>${L('เลขที่','No.')}<input id="f_sheet" maxlength="20" value="${esc(F.sheet_no)}" placeholder="—"></label></div>
+     <label>${L('เลขที่','No.')}<input id="f_sheet" data-k="sheet" maxlength="20" value="${esc(F.sheet_no)}" placeholder="—" oninput="if($('#items')&&FORM.items)drawItems()"></label></div>
     <div class="pp-logo"><img src="/logo.png?v=2" alt="Bluefalo"></div>
     <div><div class="pp-title">ใบขออนุมัติซื้อ <small>(PURCHASE REQUEST)</small></div>
      <div class="pp-cos">${ME.companies.map(c=>ck('co',c.code,F.company===c.code,esc(TH()?(c.name_th||c.name):c.name))).join('')}</div></div>
@@ -568,7 +589,8 @@ function paperHTML(F){
     <div><div class="ln">${L('ผู้อนุมัติ','Approved by')}<i></i>${sgImg('approver')}</div><div class="pn">( ${pick('apr','approver')} )</div>${sgDate('approver')}</div></div></div>`;
 }
 function itemRows(items,live){
-  return items.map((it,i)=>`<tr><td class="n">${i+1}</td>
+  const base=live&&$('#f_sheet')?$('#f_sheet').value:'';
+  return items.map((it,i)=>`${i&&i%PER_SHEET===0?`<tr class="pp-break"><td colspan="6">— ${L('แผ่นที่','Sheet')} ${i/PER_SHEET+1}${base?` · ${L('เลขที่','No.')} ${esc(sheetNo(base,i/PER_SHEET))}`:''} —</td></tr>`:''}<tr><td class="n">${i+1}</td>
    <td><input value="${esc(it.description)}" maxlength="500" ${live?`oninput="FORM.items[${i}].description=this.value"`:''}></td>
    <td><input class="r" inputmode="decimal" value="${esc(it.quantity)}" ${live?`oninput="FORM.items[${i}].quantity=this.value;calc()"`:''}></td>
    <td><input class="r" inputmode="decimal" value="${esc(it.unit_price)}" ${live?`oninput="FORM.items[${i}].unit_price=this.value;calc()"`:''}></td>
@@ -580,19 +602,39 @@ function itemRows(items,live){
 function printPaper(src){
   if(!src)return;
   let box=$('#printArea');if(!box){box=document.createElement('div');box.id='printArea';document.body.appendChild(box);}
-  const cp=src.cloneNode(true);
-  const a=src.querySelectorAll('input,select,textarea'),b=cp.querySelectorAll('input,select,textarea');
-  a.forEach((el,i)=>{const c=b[i];
-    if(el.type==='checkbox'){c.checked=el.checked;c.toggleAttribute('checked',el.checked);}
-    else if(el.tagName==='SELECT'){[...c.options].forEach((o,j)=>o.toggleAttribute('selected',j===el.selectedIndex));c.selectedIndex=el.selectedIndex;}
-    else if(el.tagName==='TEXTAREA'){c.textContent=el.value;c.value=el.value;c.rows=Math.max(2,el.value.split('\n').length);}
-    else{c.setAttribute('value',el.value);c.value=el.value;}
-    c.removeAttribute('id');c.removeAttribute('name');c.tabIndex=-1;});
-  cp.querySelectorAll('[id]').forEach(x=>x.removeAttribute('id'));
-  box.innerHTML='';box.appendChild(cp);box.style.setProperty('--pz',1);
+  /* a copy of the paper that keeps what was typed (values, ticks, choices) */
+  const copy=()=>{const cp=src.cloneNode(true);
+    const a=src.querySelectorAll('input,select,textarea'),b=cp.querySelectorAll('input,select,textarea');
+    a.forEach((el,i)=>{const c=b[i];
+      if(el.type==='checkbox'){c.checked=el.checked;c.toggleAttribute('checked',el.checked);}
+      else if(el.tagName==='SELECT'){[...c.options].forEach((o,j)=>o.toggleAttribute('selected',j===el.selectedIndex));c.selectedIndex=el.selectedIndex;}
+      else if(el.tagName==='TEXTAREA'){c.textContent=el.value;c.value=el.value;c.rows=Math.max(2,el.value.split('\n').length);}
+      else{c.setAttribute('value',el.value);c.value=el.value;}
+      c.removeAttribute('id');c.removeAttribute('name');c.tabIndex=-1;});
+    cp.querySelectorAll('[id]').forEach(x=>x.removeAttribute('id'));return cp;};
+  const lines=[...src.querySelectorAll('.pp-items tbody tr')].filter(r=>!r.classList.contains('pp-break')&&r.querySelector('input'));
+  const pages=Math.max(1,Math.ceil(lines.length/PER_SHEET));
+  const base=(src.querySelector('[data-k="sheet"]')||{}).value||'';
+  const amount=r=>{const v=[...r.querySelectorAll('input')].map(x=>x.value);return r2(num(v[1])*num(v[2]));};
+  box.innerHTML='';let carry=0;
+  for(let p=0;p<pages;p++){
+    const cp=copy();let i=0;
+    cp.querySelectorAll('.pp-items tbody tr').forEach(r=>{
+      if(r.classList.contains('pp-break')){r.remove();return;}
+      if(!r.querySelector('input'))return;                      // "no lines" row
+      if(Math.floor(i++/PER_SHEET)!==p)r.remove();else carry+=amount(r);});
+    if(pages>1){
+      const sn=cp.querySelector('[data-k="sheet"]');if(sn&&base){sn.value=sheetNo(base,p);sn.setAttribute('value',sn.value);}
+      cp.insertAdjacentHTML('afterbegin',`<div class="pp-page">${L('แผ่นที่','Sheet')} ${p+1} / ${pages}</div>`);
+      if(p<pages-1){const t=cp.querySelector('.pp-tot');
+        if(t)t.innerHTML=`<div class="net"><span>${L('ยอดยกไป','Carried forward')}</span><span>฿ ${money(carry)}</span></div>`;}
+    }
+    box.appendChild(cp);
+  }
+  box.style.setProperty('--pz',1);
   const pw=200/25.4*96,ph=138/25.4*96;        // A5 landscape less 5 mm margins, in CSS px
-  const z=Math.min(pw/cp.offsetWidth,ph/cp.offsetHeight)*0.98;
-  box.style.setProperty('--pz',z.toFixed(4));
+  const big=[...box.children].reduce((m,x)=>({w:Math.max(m.w,x.offsetWidth),h:Math.max(m.h,x.offsetHeight)}),{w:1,h:1});
+  box.style.setProperty('--pz',(Math.min(pw/big.w,ph/big.h)*0.98).toFixed(4));
   document.body.classList.add('pp-printing');
   const done=()=>{document.body.classList.remove('pp-printing');box.innerHTML='';window.removeEventListener('afterprint',done);};
   window.addEventListener('afterprint',done);
@@ -616,7 +658,8 @@ function drawItems(){
   const b=$('#items');if(!b)return;
   b.innerHTML=itemRows(FORM.items,true)
    ||`<tr><td colspan="5" class="muted" style="padding:10px;text-align:center">${L('ไม่มีรายการ','No lines')}</td><td class="x"></td></tr>`;
-  const n=FORM.items.length,c=$('#lcount');if(c){c.textContent=`${n} / ${MAXL}`;c.style.color=n>MAXL?'var(--badc)':'';}
+  const n=FORM.items.length,c=$('#lcount'),pg=Math.max(1,Math.ceil(n/PER_SHEET));
+  if(c){c.textContent=`${n} / ${MAXL}`+(pg>1?` · ${pg} ${L('แผ่น','sheets')}`:'');c.style.color=n>MAXL?'var(--badc)':'';}
   const a=$('#addBtn');if(a)a.disabled=n>=MAXL;
   const w=$('#amtw');if(w)w.classList.toggle('hidden',n>0);
   calc();
@@ -926,13 +969,30 @@ function userDlg(u){
    <div class="muted" style="margin:4px 0 10px">${L('ว่าง = ใช้ชื่อบัญชี CMMS','Empty = the CMMS account name')}</div>
    <label class="f">${L('บทบาท PR','PR role')}${u.admin?`<input class="in" value="Super Admin (CMMS admin)" disabled>`
      :`<select class="in" id="u_role"><option value="">— ${L('ไม่มีสิทธิ์','no access')} —</option>${roles.map(r=>`<option value="${r}" ${u.pr_role===r?'selected':''}>${esc(T(ME.roles[r]))}</option>`).join('')}</select>`}</label>
+   ${pwBox(u)}
    <div id="merr"></div><div class="btns" style="margin-top:14px"><button class="btn pri" onclick="saveUser(${u.id},${u.admin?1:0})">${L('บันทึก','Save')}</button><button class="btn" onclick="close_()">${L('ปิด','Close')}</button></div>`);
+}
+/* super admin: a new sign-in password (the CMMS account's); a CMMS admin's only by a CMMS admin */
+function pwBox(u){
+  if(ME.pr_role!=='super_admin')return '';
+  if(u.admin&&ME.cmms_role!=='admin')return `<div class="muted" style="margin-top:12px">${L('รหัสผ่านของ CMMS admin เปลี่ยนได้เฉพาะ CMMS admin','Only a CMMS admin can change a CMMS admin password')}</div>`;
+  return `<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)"><b>${L('เปลี่ยนรหัสผ่าน','Change password')}</b>
+    <div class="muted" style="margin:2px 0 8px">${L('ว่าง = ไม่เปลี่ยน · ใช้เข้าสู่ระบบ CMMS และ PR · เครื่องอื่นที่ผู้ใช้นี้เข้าสู่ระบบไว้จะถูกออกจากระบบ','Empty = no change · used to sign in to CMMS and PR · this user is signed out on other devices')}</div>
+    <label class="f">${L('รหัสผ่านใหม่','New password')}<input class="in" id="u_pw" type="password" autocomplete="new-password" maxlength="100"></label>
+    <label class="f" style="margin-top:8px">${L('ยืนยันรหัสผ่านใหม่','Confirm new password')}<input class="in" id="u_pw2" type="password" autocomplete="new-password" maxlength="100"></label>
+    <label class="ck" style="margin-top:8px"><input type="checkbox" onchange="['u_pw','u_pw2'].forEach(i=>$('#'+i).type=this.checked?'text':'password')"><span>${L('แสดงรหัสผ่าน','Show password')}</span></label></div>`;
 }
 async function saveUser(id,admin){
   const b={full_name:$('#u_full').value};if(!admin)b.pr_role=$('#u_role').value;
+  const pw=$('#u_pw');
+  if(pw&&(pw.value||$('#u_pw2').value)){
+    if(pw.value!==$('#u_pw2').value){$('#merr').innerHTML=err(L('รหัสผ่านใหม่ทั้งสองช่องไม่ตรงกัน','The two new passwords do not match'));return;}
+    if(pw.value.length<4){$('#merr').innerHTML=err(L('รหัสผ่านต้องยาวอย่างน้อย 4 ตัวอักษร','The password needs at least 4 characters'));return;}
+    b.password=pw.value;
+  }
   try{const r=await post('/api/pr/users/'+id,b);
     if(id===ME.id){ME.name=r.full_name||(CORE&&CORE.name)||ME.name;hdr();}
-    close_();toast(L('บันทึกแล้ว','Saved'));pgUsers();}
+    close_();toast(r.password_changed?L('บันทึกแล้ว · เปลี่ยนรหัสผ่านแล้ว','Saved · password changed'):L('บันทึกแล้ว','Saved'));pgUsers();}
   catch(e){$('#merr').innerHTML=err(e);}
 }
 function uSel(f,vals){return `<select class="in sm" data-f="${f}" onchange="userFilter()"><option value="">${L('ทั้งหมด','All')}</option>${[...new Set(vals.filter(Boolean))].sort().map(v=>`<option>${esc(v)}</option>`).join('')}</select>`;}
