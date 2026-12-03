@@ -160,6 +160,13 @@ input.in,select.in,textarea.in{width:100%}
 .pp-dl{flex:0 0 180px;min-width:0;color:#334155}
 .pp-line:focus{border-bottom-color:var(--blue)}
 .pp-date{border:1.5px solid #1E293B;border-radius:2px;padding:0 6px;font-size:14px;font-weight:600;height:28px;background:#fff}
+/* date box shown as DD/MM/YYYY: a text box over the hidden native one (see dmyBox) */
+.dbox{position:relative;display:inline-flex;align-items:center;min-width:0}
+.dbox>input[type=date]{position:absolute;left:0;bottom:0;width:100%;height:100%;opacity:0;pointer-events:none;padding:0;border:0}
+.dbox>.dtx{padding-right:28px}.dbox>.pp-date.dtx{width:140px}.dbox>.pp-dl.dtx{flex:1;width:100%}
+.dbox:has(>.pp-dl){flex:0 0 180px}label.f .dbox,.dbox:has(>.in){display:flex;width:100%}.bar label.f .dbox{width:auto}
+.dbox>.dtx.bad{border-color:#DC2626;color:#DC2626}
+.dbtn{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:none;cursor:pointer;padding:2px 4px;font-size:14px;line-height:1;color:#475569}
 .pp-items{width:100%;border-collapse:collapse;margin-top:16px;font-size:13.5px}
 .pp-items th{position:static;background:#F8FAFC;border:1px solid #1E293B;text-align:center;font-weight:500;font-size:11.5px;color:#475569;padding:7px}
 .pp-items td{border:1px solid #1E293B;padding:0;height:36px}
@@ -213,6 +220,13 @@ input.in,select.in,textarea.in{width:100%}
 #printArea .pp-sign{margin-top:14px}
 #printArea .pp-sign .pn{margin-top:10px}
 #printArea .paper+.paper{break-before:page;page-break-before:always}
+#printArea .paper{display:flex;flex-direction:column;position:relative}
+#printArea span.pp-dtxt{display:inline-flex;align-items:center;min-width:130px;min-height:26px;box-sizing:border-box}
+#printArea span.pp-dtxt.pp-dl{min-width:150px}
+#printArea .pp-sign{margin-top:auto;padding-top:16px}
+#printArea .pp-page{position:absolute;top:4px;right:16px;margin:0;float:none}
+#printArea .pp-items tr.pp-why td{height:auto;min-height:27px;padding:5px 8px;font-size:13.5px;line-height:1.35;white-space:pre-wrap;word-break:break-word}
+#printArea .pp-items tr.pp-why td b{font-weight:600;color:#334155}
 .pp-items tr.pp-break td{background:#EFF6FF;color:#1D4ED8;font-size:12.5px;font-weight:600;text-align:center;padding:5px;border-left:0;border-right:0}
 .pp-page{float:right;font-size:12px;font-weight:600;color:#1D4ED8;margin:-4px 0 4px 12px}
 @media print{
@@ -269,6 +283,42 @@ const can=c=>!!(ME&&ME.caps.includes(c));
 const money=v=>{const n=Number(v||0);return n.toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2});};
 const dmy=s=>{if(!s)return '';const m=String(s).match(/^(\d{4})-(\d{2})-(\d{2})(.*)$/);return m?`${m[3]}/${m[2]}/${m[1]}${m[4]?' '+m[4].trim().slice(0,5):''}`:s;};
 const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+/* Date boxes show and take DD/MM/YYYY whatever the browser's language. The native date box stays
+   (hidden): it keeps its id, its handlers and its YYYY-MM-DD value, so the rest of the page is unchanged.
+   A text box on top shows DD/MM/YYYY, and 📅 opens the native calendar. Every date box is upgraded
+   when it appears on the page. */
+const VALUE=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');
+const isoOf=s=>{s=String(s||'').trim();let m=s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2}|\d{4})$/)||s.match(/^(\d{2})(\d{2})(\d{4})$/);
+  if(!m)return null;let y=+m[3];if(y<100)y+=2000;if(y>2400)y-=543;          // 2569 (พ.ศ.) → 2026
+  const d=new Date(Date.UTC(y,m[2]-1,m[1]));
+  return y>=1900&&d.getUTCDate()===+m[1]&&d.getUTCMonth()===m[2]-1?d.toISOString().slice(0,10):null;};
+function dmyBox(inp){
+  if(inp.dataset.dmy)return;inp.dataset.dmy='1';
+  const w=document.createElement('span');w.className='dbox';
+  const t=document.createElement('input');t.type='text';t.className=inp.className+' dtx';t.placeholder='DD/MM/YYYY';
+  t.inputMode='numeric';t.maxLength=10;t.autocomplete='off';t.disabled=inp.disabled;t.value=dmy(VALUE.get.call(inp));
+  const b=document.createElement('button');b.type='button';b.className='dbtn';b.tabIndex=-1;b.textContent='📅';
+  b.title=L('เลือกจากปฏิทิน','Pick from the calendar');
+  inp.replaceWith(w);w.append(t,inp,b);inp.tabIndex=-1;
+  Object.defineProperty(inp,'value',{configurable:true,get(){return VALUE.get.call(this);},
+    set(v){VALUE.set.call(this,v);t.value=dmy(VALUE.get.call(this));t.classList.remove('bad');}});
+  const put=iso=>{if(VALUE.get.call(inp)===iso)return;VALUE.set.call(inp,iso);
+    inp.dispatchEvent(new Event('input',{bubbles:true}));inp.dispatchEvent(new Event('change',{bubbles:true}));};
+  t.addEventListener('input',e=>{
+    if(e.inputType&&e.inputType.startsWith('insert')&&/^(\d{2}|\d{2}\/\d{2})$/.test(t.value))t.value+='/';   // 02 → 02/
+    const v=t.value.trim(),iso=v?isoOf(v):'';
+    if(iso!==null){t.classList.remove('bad');put(iso);}});
+  t.addEventListener('blur',()=>{const v=t.value.trim(),iso=v?isoOf(v):'';
+    if(iso===null){t.classList.add('bad');toast(L('วันที่ไม่ถูกต้อง ใช้รูปแบบ DD/MM/YYYY','Invalid date: use DD/MM/YYYY'));t.value=dmy(VALUE.get.call(inp));t.classList.remove('bad');}
+    else{put(iso);t.value=dmy(iso);}});
+  inp.addEventListener('input',()=>{t.value=dmy(VALUE.get.call(inp));});
+  inp.addEventListener('change',()=>{t.value=dmy(VALUE.get.call(inp));});
+  b.addEventListener('click',()=>{if(t.disabled)return;try{inp.showPicker();}catch(e){inp.focus();inp.click();}});
+}
+const dmyAll=root=>{if(root.matches&&root.matches('input[type="date"]'))dmyBox(root);
+  if(root.querySelectorAll)root.querySelectorAll('input[type="date"]').forEach(dmyBox);};
+new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType===1)dmyAll(n);})))
+  .observe(document.documentElement,{childList:true,subtree:true});
 const pill=(k,map)=>k?`<span class="pill s-${esc(k)}">${esc(T((map||ME.statuses)[k])||k)}</span>`:'<span class="muted">—</span>';
 const coName=c=>{const x=(ME.companies||[]).find(o=>o.code===c);return x?x.name:c;};
 const depName=d=>{const x=(ME.departments||[]).find(o=>o.code===d);return x?(TH()?x.name_th:x.name_en)||d:d;};
@@ -611,7 +661,12 @@ function printPaper(src){
       else if(el.tagName==='TEXTAREA'){c.textContent=el.value;c.value=el.value;c.rows=Math.max(2,el.value.split('\n').length);}
       else{c.setAttribute('value',el.value);c.value=el.value;}
       c.removeAttribute('id');c.removeAttribute('name');c.tabIndex=-1;});
-    cp.querySelectorAll('[id]').forEach(x=>x.removeAttribute('id'));return cp;};
+    cp.querySelectorAll('[id]').forEach(x=>x.removeAttribute('id'));
+    cp.querySelectorAll('.dtx,.dbtn').forEach(x=>x.remove());      // the on-screen DD/MM/YYYY box and 📅
+    // a date box prints in the browser's own format (often MM/DD/YYYY): print it as DD/MM/YYYY text
+    cp.querySelectorAll('input[type="date"]').forEach(x=>{const t=document.createElement('span');
+      t.className=x.className+' pp-dtxt';t.textContent=x.value?dmy(x.value):'';x.replaceWith(t);});
+    return cp;};
   const lines=[...src.querySelectorAll('.pp-items tbody tr')].filter(r=>!r.classList.contains('pp-break')&&r.querySelector('input'));
   const pages=Math.max(1,Math.ceil(lines.length/PER_SHEET));
   const base=(src.querySelector('[data-k="sheet"]')||{}).value||'';
@@ -623,6 +678,16 @@ function printPaper(src){
       if(r.classList.contains('pp-break')){r.remove();return;}
       if(!r.querySelector('input'))return;                      // "no lines" row
       if(Math.floor(i++/PER_SHEET)!==p)r.remove();else carry+=amount(r);});
+    /* the job / reason goes in one line of the item table (as written on the paper form);
+       the reason box under the table is not printed */
+    const rea=cp.querySelector('.pp-rea'),why=rea?(rea.querySelector('textarea')||{}).value||'':'';
+    if(rea)rea.remove();
+    const tb=cp.querySelector('.pp-items tbody');
+    if(tb){[...tb.querySelectorAll('tr')].filter(r=>!r.querySelector('input')).forEach(r=>r.remove());   // "no lines" row
+      // empty ruled lines up to 9, as on the printed form, so every sheet looks the same
+      tb.insertAdjacentHTML('beforeend','<tr class="pp-blank"><td class="n"></td><td></td><td></td><td></td><td></td><td class="x"></td></tr>'
+        .repeat(Math.max(0,PER_SHEET-tb.querySelectorAll('tr').length)));
+      tb.insertAdjacentHTML('beforeend',`<tr class="pp-why"><td class="n"></td><td colspan="4"><b>${L('งาน/เหตุผล','Job / reason')}:</b> ${esc(why.trim())}</td></tr>`);}
     if(pages>1){
       const sn=cp.querySelector('[data-k="sheet"]');if(sn&&base){sn.value=sheetNo(base,p);sn.setAttribute('value',sn.value);}
       cp.insertAdjacentHTML('afterbegin',`<div class="pp-page">${L('แผ่นที่','Sheet')} ${p+1} / ${pages}</div>`);
@@ -634,7 +699,10 @@ function printPaper(src){
   box.style.setProperty('--pz',1);
   const pw=200/25.4*96,ph=138/25.4*96;        // A5 landscape less 5 mm margins, in CSS px
   const big=[...box.children].reduce((m,x)=>({w:Math.max(m.w,x.offsetWidth),h:Math.max(m.h,x.offsetHeight)}),{w:1,h:1});
-  box.style.setProperty('--pz',(Math.min(pw/big.w,ph/big.h)*0.98).toFixed(4));
+  const z=Math.min(pw/big.w,ph/big.h)*0.98;
+  box.style.setProperty('--pz',z.toFixed(4));
+  // every sheet as tall as the page: the signatures go to the foot of the A5 sheet
+  [...box.children].forEach(x=>{x.style.minHeight=Math.floor(ph*0.98/z)+'px';});
   document.body.classList.add('pp-printing');
   const done=()=>{document.body.classList.remove('pp-printing');box.innerHTML='';window.removeEventListener('afterprint',done);};
   window.addEventListener('afterprint',done);
