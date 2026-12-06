@@ -23,6 +23,8 @@ header.top .brand{font-weight:700;font-size:17px;display:flex;align-items:center
 header.top .sp{flex:1}
 header.top .who{font-size:13px;color:#CBD5E1;text-align:right;line-height:1.2}
 .rchip{font-size:12px;font-weight:700;padding:4px 10px;border-radius:99px;color:#fff;white-space:nowrap}
+.tbtn.bell{position:relative}.tbtn.bell b{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:9px;background:#EF4444;color:#fff;font-size:11px;line-height:18px;padding:0 4px}
+.task{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.task:last-child{border-bottom:0}.task .t{flex:1;min-width:0}
 .tbtn{background:#333;border:0;color:#fff;border-radius:8px;padding:8px 10px;min-height:40px;cursor:pointer;font-size:13px}
 .layout{display:flex;min-height:calc(100vh - 56px)}
 nav.side{width:220px;flex:none;background:#202020;color:#E2E8F0;padding:10px;display:flex;flex-direction:column;gap:2px;
@@ -42,6 +44,7 @@ h1{font-size:22px;font-weight:600;margin:0 0 4px;line-height:1.3}
 h2{font-size:16px;margin:0 0 10px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+@media (min-width:1300px){.tiles{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}.tiles .tile{padding-left:12px;padding-right:12px;gap:10px}}
 .tile{display:flex;align-items:center;gap:14px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--c);
   border-radius:12px;padding:14px 16px;cursor:pointer;text-align:left;font:inherit;color:var(--ink);transition:box-shadow .15s,transform .15s}
 .tile:hover{box-shadow:0 4px 14px rgba(15,23,42,.08);transform:translateY(-1px)}
@@ -157,6 +160,13 @@ input.in,select.in,textarea.in{width:100%}
 .pp-dl{flex:0 0 180px;min-width:0;color:#334155}
 .pp-line:focus{border-bottom-color:var(--blue)}
 .pp-date{border:1.5px solid #1E293B;border-radius:2px;padding:0 6px;font-size:14px;font-weight:600;height:28px;background:#fff}
+/* date box shown as DD/MM/YYYY: a text box over the hidden native one (see dmyBox) */
+.dbox{position:relative;display:inline-flex;align-items:center;min-width:0}
+.dbox>input[type=date]{position:absolute;left:0;bottom:0;width:100%;height:100%;opacity:0;pointer-events:none;padding:0;border:0}
+.dbox>.dtx{padding-right:28px}.dbox>.pp-date.dtx{width:140px}.dbox>.pp-dl.dtx{flex:1;width:100%}
+.dbox:has(>.pp-dl){flex:0 0 180px}label.f .dbox,.dbox:has(>.in){display:flex;width:100%}.bar label.f .dbox{width:auto}
+.dbox>.dtx.bad{border-color:#DC2626;color:#DC2626}
+.dbtn{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:none;cursor:pointer;padding:2px 4px;font-size:14px;line-height:1;color:#475569}
 .pp-items{width:100%;border-collapse:collapse;margin-top:16px;font-size:13.5px}
 .pp-items th{position:static;background:#F8FAFC;border:1px solid #1E293B;text-align:center;font-weight:500;font-size:11.5px;color:#475569;padding:7px}
 .pp-items td{border:1px solid #1E293B;padding:0;height:36px}
@@ -195,6 +205,30 @@ input.in,select.in,textarea.in{width:100%}
 #printArea .pp-sign select,#printArea .pp-date{appearance:none;-webkit-appearance:none}
 #printArea .pp-no input::placeholder,#printArea .pp-line::placeholder,#printArea textarea::placeholder{color:transparent}
 #printArea .pp-items td input{color:#0F172A}
+/* printed sheets are tighter than the screen form, so a full sheet (9 lines) fits A5 by its
+   width and the page is filled edge to edge instead of shrinking to fit its height */
+#printArea .pp-top{padding-bottom:10px;gap:20px}
+#printArea .pp-row{padding:7px 0}
+#printArea .pp-items{margin-top:8px}
+#printArea .pp-items th{padding:4px}
+#printArea .pp-items td,#printArea .pp-items td input{height:27px}
+#printArea .pp-sum{margin-top:6px}
+#printArea .pp-tot>div{padding:1px 0;font-size:15px}
+#printArea .pp-tot .net{margin-top:4px;padding-top:6px;font-size:19px}
+#printArea .pp-rea{margin-top:8px}#printArea .pp-rea b{margin-bottom:4px}
+#printArea .pp-rea textarea{min-height:0;padding:5px 10px;resize:none}
+#printArea .pp-sign{margin-top:14px}
+#printArea .pp-sign .pn{margin-top:10px}
+#printArea .paper+.paper{break-before:page;page-break-before:always}
+#printArea .paper{display:flex;flex-direction:column;position:relative}
+#printArea span.pp-dtxt{display:inline-flex;align-items:center;min-width:130px;min-height:26px;box-sizing:border-box}
+#printArea span.pp-dtxt.pp-dl{min-width:150px}
+#printArea .pp-sign{margin-top:auto;padding-top:16px}
+#printArea .pp-page{position:absolute;top:4px;right:16px;margin:0;float:none}
+#printArea .pp-items tr.pp-why td{height:auto;min-height:27px;padding:5px 8px;font-size:13.5px;line-height:1.35;white-space:pre-wrap;word-break:break-word}
+#printArea .pp-items tr.pp-why td b{font-weight:600;color:#334155}
+.pp-items tr.pp-break td{background:#EFF6FF;color:#1D4ED8;font-size:12.5px;font-weight:600;text-align:center;padding:5px;border-left:0;border-right:0}
+.pp-page{float:right;font-size:12px;font-weight:600;color:#1D4ED8;margin:-4px 0 4px 12px}
 @media print{
   @page{size:A5 landscape;margin:5mm}
   header.top,nav.side,nav.bot,.noprint,.toast,#ferr{display:none!important}
@@ -223,6 +257,7 @@ input.in,select.in,textarea.in{width:100%}
   <div class="sp"></div>
   <span class="rchip hidden" id="rchip"></span>
   <div class="who" id="who"></div>
+  <button class="tbtn bell hidden" id="bellBtn" onclick="tasksDlg()" aria-label="Waiting for my signature">🔔<b id="bellN" class="hidden"></b></button>
   <button class="tbtn" id="langBtn" onclick="toggleLang()">EN</button>
   <button class="tbtn" id="appsBtn" onclick="location.href='/?apps=1'" aria-label="Apps"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
   <button class="tbtn" id="outBtn" onclick="logout()" aria-label="Sign out"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button>
@@ -248,6 +283,42 @@ const can=c=>!!(ME&&ME.caps.includes(c));
 const money=v=>{const n=Number(v||0);return n.toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2});};
 const dmy=s=>{if(!s)return '';const m=String(s).match(/^(\d{4})-(\d{2})-(\d{2})(.*)$/);return m?`${m[3]}/${m[2]}/${m[1]}${m[4]?' '+m[4].trim().slice(0,5):''}`:s;};
 const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+/* Date boxes show and take DD/MM/YYYY whatever the browser's language. The native date box stays
+   (hidden): it keeps its id, its handlers and its YYYY-MM-DD value, so the rest of the page is unchanged.
+   A text box on top shows DD/MM/YYYY, and 📅 opens the native calendar. Every date box is upgraded
+   when it appears on the page. */
+const VALUE=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');
+const isoOf=s=>{s=String(s||'').trim();let m=s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2}|\d{4})$/)||s.match(/^(\d{2})(\d{2})(\d{4})$/);
+  if(!m)return null;let y=+m[3];if(y<100)y+=2000;if(y>2400)y-=543;          // 2569 (พ.ศ.) → 2026
+  const d=new Date(Date.UTC(y,m[2]-1,m[1]));
+  return y>=1900&&d.getUTCDate()===+m[1]&&d.getUTCMonth()===m[2]-1?d.toISOString().slice(0,10):null;};
+function dmyBox(inp){
+  if(inp.dataset.dmy)return;inp.dataset.dmy='1';
+  const w=document.createElement('span');w.className='dbox';
+  const t=document.createElement('input');t.type='text';t.className=inp.className+' dtx';t.placeholder='DD/MM/YYYY';
+  t.inputMode='numeric';t.maxLength=10;t.autocomplete='off';t.disabled=inp.disabled;t.value=dmy(VALUE.get.call(inp));
+  const b=document.createElement('button');b.type='button';b.className='dbtn';b.tabIndex=-1;b.textContent='📅';
+  b.title=L('เลือกจากปฏิทิน','Pick from the calendar');
+  inp.replaceWith(w);w.append(t,inp,b);inp.tabIndex=-1;
+  Object.defineProperty(inp,'value',{configurable:true,get(){return VALUE.get.call(this);},
+    set(v){VALUE.set.call(this,v);t.value=dmy(VALUE.get.call(this));t.classList.remove('bad');}});
+  const put=iso=>{if(VALUE.get.call(inp)===iso)return;VALUE.set.call(inp,iso);
+    inp.dispatchEvent(new Event('input',{bubbles:true}));inp.dispatchEvent(new Event('change',{bubbles:true}));};
+  t.addEventListener('input',e=>{
+    if(e.inputType&&e.inputType.startsWith('insert')&&/^(\d{2}|\d{2}\/\d{2})$/.test(t.value))t.value+='/';   // 02 → 02/
+    const v=t.value.trim(),iso=v?isoOf(v):'';
+    if(iso!==null){t.classList.remove('bad');put(iso);}});
+  t.addEventListener('blur',()=>{const v=t.value.trim(),iso=v?isoOf(v):'';
+    if(iso===null){t.classList.add('bad');toast(L('วันที่ไม่ถูกต้อง ใช้รูปแบบ DD/MM/YYYY','Invalid date: use DD/MM/YYYY'));t.value=dmy(VALUE.get.call(inp));t.classList.remove('bad');}
+    else{put(iso);t.value=dmy(iso);}});
+  inp.addEventListener('input',()=>{t.value=dmy(VALUE.get.call(inp));});
+  inp.addEventListener('change',()=>{t.value=dmy(VALUE.get.call(inp));});
+  b.addEventListener('click',()=>{if(t.disabled)return;try{inp.showPicker();}catch(e){inp.focus();inp.click();}});
+}
+const dmyAll=root=>{if(root.matches&&root.matches('input[type="date"]'))dmyBox(root);
+  if(root.querySelectorAll)root.querySelectorAll('input[type="date"]').forEach(dmyBox);};
+new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType===1)dmyAll(n);})))
+  .observe(document.documentElement,{childList:true,subtree:true});
 const pill=(k,map)=>k?`<span class="pill s-${esc(k)}">${esc(T((map||ME.statuses)[k])||k)}</span>`:'<span class="muted">—</span>';
 const coName=c=>{const x=(ME.companies||[]).find(o=>o.code===c);return x?x.name:c;};
 const depName=d=>{const x=(ME.departments||[]).find(o=>o.code===d);return x?(TH()?x.name_th:x.name_en)||d:d;};
@@ -331,7 +402,41 @@ function hdr(){
   if(r){c.textContent=T(r);c.style.background={user:'#64748B',pr_admin:'#0D9488',po_admin:'#7C3AED',approver:'#B45309',super_admin:'#F97316'}[ME.pr_role];c.classList.remove('hidden');}
   $('#appsBtn').classList.toggle('hidden',!(CORE&&window.FnBar&&FnBar.list(CORE).length>1));
 }
-async function counts(){try{const d=await api('/api/pr/requests?status=pending_approval&size=5');QN=d.total;mark();}catch(e){}}
+async function counts(){try{const d=await api('/api/pr/requests?status=pending_approval&size=5');QN=d.total;mark();}catch(e){}tasks();}
+/* 🔔 requests waiting for my signature (as checker or approver), refreshed every minute */
+let TASKS=[];
+async function tasks(){
+  try{TASKS=(await api('/api/pr/my-tasks')).rows;}catch(e){return;}
+  $('#bellBtn').classList.remove('hidden');
+  const n=$('#bellN');n.textContent=TASKS.length;n.classList.toggle('hidden',!TASKS.length);
+}
+setInterval(()=>{if(ME&&ME.pr_role&&document.visibilityState==='visible')tasks();},60000);
+function tasksDlg(){
+  modal(`<h2>🔔 ${L('รอฉันลงนาม','Waiting for my signature')}</h2>
+   ${TASKS.length?TASKS.map(t=>`<div class="task"><div class="t"><b>${esc(t.doc_code)}</b> · ${t.slot==='checker'?L('ตรวจสอบ','check'):L('อนุมัติ','approve')}
+     <div class="muted">${esc(t.requester_name)} · ${dmy(t.request_date)}${t.amount_entered?' · ฿'+money(t.net_total):''}</div></div>
+     <button class="btn sm pri" onclick="close_();go('detail',${t.id})">${L('เปิด','Open')}</button></div>`).join('')
+    :`<div class="muted" style="padding:10px 0">${L('ไม่มีเอกสารรอลงนาม','Nothing waiting for you')}</div>`}
+   <div class="btns" style="margin-top:12px"><button class="btn" onclick="pushOn()">📱 ${L('เปิดการแจ้งเตือนบนเครื่องนี้','Turn on notifications on this device')}</button><button class="btn" onclick="close_()">${L('ปิด','Close')}</button></div><div id="merr"></div>`);
+}
+/* the same phone notifications as the CMMS app (one subscription per device) */
+function urlB64(s){const p='='.repeat((4-s.length%4)%4);const r=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from([...r].map(c=>c.charCodeAt(0)));}
+async function pushOn(){
+  const say=t=>{$('#merr').innerHTML=`<div class="msg m-info">${t}</div>`;};
+  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))return say(L('อุปกรณ์นี้ไม่รองรับการแจ้งเตือน (บน iPhone ให้เพิ่มแอปไปที่หน้าจอโฮมก่อน)','This device does not support notifications (on iPhone, add the app to the Home Screen first)'));
+  try{
+    const k=await api('/api/push/key');if(!k.enabled||!k.key)return say(L('เซิร์ฟเวอร์ยังไม่ได้เปิดระบบแจ้งเตือน','Push is not enabled on the server'));
+    const reg=await navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).then(()=>navigator.serviceWorker.ready);
+    if(Notification.permission!=='granted'&&await Notification.requestPermission()!=='granted')return say(L('ไม่ได้รับอนุญาต — เปิดสิทธิ์การแจ้งเตือนในตั้งค่าของ browser','Not allowed — allow notifications in the browser settings'));
+    let sub=await reg.pushManager.getSubscription();
+    if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlB64(k.key)});
+    await post('/api/push/subscribe',{subscription:sub.toJSON()});
+    say(L('เปิดการแจ้งเตือนแล้ว ✓','Notifications are on ✓'));
+  }catch(e){say(esc(e.message||e));}
+}
+/* a tapped notification opens its document when this page is the open window */
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{const d=e.data||{};
+  const m=d.type==='open-url'&&/pr\.html#detail\/(\d+)/.exec(d.url||'');if(m)go('detail',+m[1]);});
 
 /* ════════ dashboard ════════ */
 let YEAR=new Date().getFullYear(),DCO='';
@@ -350,8 +455,12 @@ async function pgHome(){
   const card=(f,k,label,n,c,i)=>`<button class="tile" style="--c:${c}" title="${L('ทุกปี · กดเพื่อดู','all years · tap to open')}" onclick="LISTQ={page:1,size:20,sort:'date',dir:'desc',${f}:'${k}'};go('list')"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICO[i]}</svg></span><span><div class="l">${esc(label)}</div><div class="v">${n||0}</div></span></button>`;
   const tile=(k,c,i)=>card('status',k,T(ME.statuses[k]),st[k],c,i);
   const poTile=(k,c,i)=>card('po_status',k,'PO · '+T(ME.po_statuses[k]),po[k],c,i);
+  const done=card('stage','pr_wait',L('PR รออนุมัติ','PR waiting'),ls.pr_waiting,'#1B75BC','clock')
+    +card('pr_status','approved',L('PR อนุมัติ','PR approved'),ls.pr_approved,'#0D9488','ok')
+    +card('stage','po_wait',L('PO รออนุมัติ','PO waiting'),ls.po_waiting,'#D97706','clock')
+    +card('has_po','1',L('PO อนุมัติ','PO issued'),ls.po_issued,'#4F46E5','box');
   A.innerHTML=`<h1>${L('ใบขอซื้อ (PR)','Purchase requests (PR)')}</h1><p class="sub">${L('ติดตามเอกสารขอซื้อ ตั้งแต่ใบเสนอราคาจนถึงเลข PO','From quotation to PO number')}</p>
-  <div class="tiles"><button class="tile" style="--c:#475569" title="${L('ทุกปี · กดเพื่อดู','all years · tap to open')}" onclick="LISTQ={page:1,size:20,sort:'date',dir:'desc'};go('list')"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICO.doc}</svg></span><span><div class="l">${L('เอกสารทั้งหมด','All requests')}</div><div class="v">${Object.values(st).reduce((a,n)=>a+(+n||0),0)}</div></span></button>${tile('pending_approval','#1B75BC','clock')}${tile('approved','#15803D','ok')}${tile('cancelled','#B91C1C','x')}${poTile('not_sent_to_supplier','#B45309','box')}${poTile('sent_to_supplier','#7C3AED','send')}</div>
+  <div class="tiles"><button class="tile" style="--c:#475569" title="${L('ทุกปี · กดเพื่อดู','all years · tap to open')}" onclick="LISTQ={page:1,size:20,sort:'date',dir:'desc'};go('list')"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICO.doc}</svg></span><span><div class="l">${L('เอกสารทั้งหมด','All requests')}</div><div class="v">${Object.values(st).reduce((a,n)=>a+(+n||0),0)}</div></span></button>${tile('cancelled','#B91C1C','x')}${done}${poTile('not_sent_to_supplier','#B45309','box')}${poTile('sent_to_supplier','#7C3AED','send')}</div>
   <div class="bar"><label class="f">${L('ปี','Year')}<select class="in" onchange="YEAR=+this.value;pgHome()">${s.years.map(y=>`<option ${y===s.year?'selected':''}>${y}</option>`).join('')}</select></label>
    <label class="f">${L('บริษัท','Company')}<select class="in" onchange="DCO=this.value;pgHome()"><option value="">${L('ทุกบริษัท','All companies')}</option>${ME.companies.map(c=>`<option value="${c.code}" ${c.code===DCO?'selected':''}>${esc(c.code)}</option>`).join('')}</select></label>
    <div class="sp" style="flex:1"></div>${showMenu('new')?`<button class="btn pri" onclick="go('new')">＋ ${L('สร้าง PR','New PR')}</button>`:''}</div>
@@ -390,6 +499,11 @@ function table(rows,sortable){
     <td class="nw">${pill(r.status)}<div class="mono" style="margin-top:4px">${esc(r.pr_number)||no}</div></td>
     <td class="hide-m nw">${r.po_status?pill(r.po_status,ME.po_statuses):no}<div class="mono" style="margin-top:4px">${esc(r.po_number)||no}</div></td></tr>`).join('')}</tbody></table></div>`;
 }
+/* a list tab replaces the status / PR / PO filters with its own; the filter bar is redrawn so
+   its PO status box shows the same choice */
+const LIST_TABF=['status','pr_status','has_po','po_status','stage'];
+function listTab(f,v){LIST_TABF.forEach(k=>delete LISTQ[k]);if(f)LISTQ[f]=v;
+  LISTQ.page=1;const b=$('#lbar');if(b)b.remove();pgList();}
 function sortBy(k){if(LISTQ.sort===k)LISTQ.dir=LISTQ.dir==='asc'?'desc':'asc';else{LISTQ.sort=k;LISTQ.dir=k==='date'||k==='total'?'desc':'asc';}LISTQ.page=1;pgList();}
 function qs(o){return Object.entries(o).filter(([k,v])=>v!==''&&v!=null).map(([k,v])=>`${k}=${encodeURIComponent(v)}`).join('&');}
 let LT=null;
@@ -413,8 +527,19 @@ async function pgList(){
   }
   let d;try{d=await api('/api/pr/requests?'+qs(LISTQ));}catch(e){$('#lres').innerHTML=err(e);return;}
   const c=d.counts||{},all=Object.values(c).reduce((a,b)=>a+b,0);QN=c.pending_approval||0;mark();
-  $('#stabs').innerHTML=[['',L('ทั้งหมด','All'),all]].concat(Object.keys(ME.statuses).filter(k=>k!=='waiting_quotation').map(k=>[k,T(ME.statuses[k]),c[k]||0]))
-    .map(([k,t,n])=>`<button class="tab ${(LISTQ.status||'')===k?'on':''}" onclick="LISTQ.status='${k}';LISTQ.page=1;pgList()">${esc(t)} <b>${n}</b></button>`).join('');
+  /* the same groups as the dashboard cards: [filter key, value, label, count] */
+  const po=d.po_counts||{},TABF=LIST_TABF;
+  const tabs=[['','',L('ทั้งหมด','All'),all],
+    ['status','cancelled',T(ME.statuses.cancelled),c.cancelled||0],
+    ['stage','pr_wait',L('PR รออนุมัติ','PR waiting'),d.pr_waiting||0],
+    ['pr_status','approved',L('PR อนุมัติ','PR approved'),d.pr_approved||0],
+    ['stage','po_wait',L('PO รออนุมัติ','PO waiting'),d.po_waiting||0],
+    ['has_po','1',L('PO อนุมัติ','PO issued'),d.po_issued||0],
+    ['po_status','not_sent_to_supplier','PO · '+T(ME.po_statuses.not_sent_to_supplier),po.not_sent_to_supplier||0],
+    ['po_status','sent_to_supplier','PO · '+T(ME.po_statuses.sent_to_supplier),po.sent_to_supplier||0]];
+  const on=TABF.filter(f=>LISTQ[f]);
+  $('#stabs').innerHTML=tabs.map(([f,v,t,n])=>{const sel=f?on.length===1&&String(LISTQ[f])===v:!on.length;
+    return `<button class="tab ${sel?'on':''}" onclick="listTab('${f}','${v}')">${esc(t)} <b>${n}</b></button>`;}).join('');
   $('#csv').href='/api/pr/export.csv?'+qs(Object.assign({},LISTQ,{page:'',size:''}));
   const pages=Math.max(1,Math.ceil(d.total/d.size));
   $('#lres').innerHTML=table(d.rows,true)+`<div class="pager"><span class="muted">${d.total} ${L('เอกสาร','documents')} · ${L('หน้า','page')} ${d.page}/${pages}</span>
@@ -459,7 +584,11 @@ async function pgForm(id){
   if(!d){const dr=$('#drop');['dragover','dragenter'].forEach(e=>dr.addEventListener(e,ev=>{ev.preventDefault();dr.classList.add('on');}));
     ['dragleave','drop'].forEach(e=>dr.addEventListener(e,ev=>{ev.preventDefault();dr.classList.remove('on');}));dr.addEventListener('drop',ev=>{const f=ev.dataTransfer.files[0];if(f)pickQuote(f);});}
 }
-const MAXL=10;
+const MAXL=50,PER_SHEET=9;   // a paper sheet holds 9 lines; more lines go on the next sheet
+/* the sheet number (เลขที่) of sheet k (0 = the first): the trailing number goes up by k */
+function sheetNo(base,k){base=String(base||'').trim();if(!base||!k)return base;
+  const m=/^(.*?)(\d+)$/.exec(base);if(!m)return `${base}/${k+1}`;
+  return m[1]+String(+m[2]+k).padStart(m[2].length,'0');}
 const CK=(name,val,on,label,extra)=>`<label class="ck"><input type="checkbox" name="${name}" value="${esc(val)}" ${on?'checked':''} onchange="${extra||'oneOf(this)'}"><span>${label}</span></label>`;
 /* the form's values, from a saved request (d) or new */
 function formFrom(d,id){
@@ -467,7 +596,8 @@ function formFrom(d,id){
     company:d?d.company:(ME.company||ME.companies[0].code),department:d?d.department:(ME.departments.some(x=>x.code===ME.department)?ME.department:'ENG'),
     request_date:d?d.request_date:today(),purpose:d?d.purpose:'Repair',purpose_other:d?d.purpose_other:'',reason:d?d.reason:'',
     supplier_id:d?(d.supplier_id||''):'',vat_included:d?!!d.vat_included:true,payment_method:d?(d.payment_method||''):'',pay_by:d?(d.pay_by||''):'',book_no:d?(d.book_no||''):'',sheet_no:d?(d.sheet_no||''):'',
-    requester_id:d?(d.requester_id||''):ME.id,requester_name:d?d.requester_name:ME.name,signs:d?(d.signs||{}):{},amount:d&&!d.items.length&&d.amount_entered?d.subtotal:''};
+    status:d?d.status:'',pr_number:d?(d.pr_number||''):'',checker_id:d?(d.checker_id||''):'',checker_name:d?(d.checker_name||''):'',
+    approver_id:d?(d.approver_id||''):'',approver_name:d?(d.approver_name||''):'',requester_id:d?(d.requester_id||''):ME.id,requester_name:d?d.requester_name:ME.name,signs:d?(d.signs||{}):{},amount:d&&!d.items.length&&d.amount_entered?d.subtotal:''};
 }
 /* the paper part of the form (ใบขออนุมัติซื้อ), shared by the form and the printout */
 function paperHTML(F){
@@ -475,13 +605,17 @@ function paperHTML(F){
   const sgImg=k=>sg(k)?`<img class="sg" src="${esc(sg(k).image)}" alt="">`:'';
   const sgName=k=>sg(k)?`<b>${esc(sg(k).name)}</b>`:'<i></i>';
   const sgDate=k=>sg(k)?`<div class="sd">${L('วันที่','Date')} ${dmy(sg(k).at)}</div>`:'';
+  /* the checker / approver picked from PR approvers; one no longer in the list still shows */
+  const pick=(id,k)=>{const list=(ME.signers||[]).slice(),cur=F[k+'_id'];
+    if(cur&&!list.some(x=>String(x.id)===String(cur)))list.unshift({id:cur,name:F[k+'_name']||sg(k)&&sg(k).name||''});
+    return `<select id="f_${id}"><option value="">${L('— เลือก —','— choose —')}</option>${list.map(x=>`<option value="${x.id}" ${String(x.id)===String(cur)?'selected':''}>${esc(x.name)}</option>`).join('')}</select>`;};
   const pur=k=>ME.purposes[k]?ck('pur',k,F.purpose===k,esc(T(ME.purposes[k]))):'';
   const reqs=(ME.requesters||[]).slice();
   if(F.requester_name&&!reqs.some(x=>String(x.id)===String(F.requester_id)))reqs.unshift({id:'',name:F.requester_name});
   return `<div class="paper">
    <div class="pp-top">
     <div class="pp-no"><label>${L('เล่มที่','Book')}<input id="f_book" maxlength="20" value="${esc(F.book_no)}" placeholder="—"></label>
-     <label>${L('เลขที่','No.')}<input id="f_sheet" maxlength="20" value="${esc(F.sheet_no)}" placeholder="—"></label></div>
+     <label>${L('เลขที่','No.')}<input id="f_sheet" data-k="sheet" maxlength="20" value="${esc(F.sheet_no)}" placeholder="—" oninput="if($('#items')&&FORM.items)drawItems()"></label></div>
     <div class="pp-logo"><img src="/logo.png?v=2" alt="Bluefalo"></div>
     <div><div class="pp-title">ใบขออนุมัติซื้อ <small>(PURCHASE REQUEST)</small></div>
      <div class="pp-cos">${ME.companies.map(c=>ck('co',c.code,F.company===c.code,esc(TH()?(c.name_th||c.name):c.name))).join('')}</div></div>
@@ -504,11 +638,12 @@ function paperHTML(F){
    <div class="pp-sign">
     <div><div class="ln">${L('ผู้ขอซื้อ','Requested by')}<i></i>${sgImg('requester')}</div><div class="pn">( <select id="f_req">${reqs.map(x=>`<option value="${x.id}" ${String(x.id)===String(F.requester_id)?'selected':''}>${esc(x.name)}</option>`).join('')}</select> )</div>
      <div class="ln" style="margin-top:14px">${L('ฝ่าย/แผนก','Department')}<select id="f_dep">${ME.departments.map(x=>`<option value="${x.code}" ${F.department===x.code?'selected':''}>${esc(TH()?x.name_th:x.name_en)} (${esc(x.code)})</option>`).join('')}</select></div></div>
-    <div><div class="ln">${L('ผู้ตรวจสอบ','Checked by')}<i></i>${sgImg('checker')}</div><div class="pn">( ${sgName('checker')} )</div>${sgDate('checker')}</div>
-    <div><div class="ln">${L('ผู้อนุมัติ','Approved by')}<i></i>${sgImg('approver')}</div><div class="pn">( ${sgName('approver')} )</div>${sgDate('approver')}</div></div></div>`;
+    <div><div class="ln">${L('ผู้ตรวจสอบ','Checked by')}<i></i>${sgImg('checker')}</div><div class="pn">( ${pick('chk','checker')} )</div>${sgDate('checker')}</div>
+    <div><div class="ln">${L('ผู้อนุมัติ','Approved by')}<i></i>${sgImg('approver')}</div><div class="pn">( ${pick('apr','approver')} )</div>${sgDate('approver')}</div></div></div>`;
 }
 function itemRows(items,live){
-  return items.map((it,i)=>`<tr><td class="n">${i+1}</td>
+  const base=live&&$('#f_sheet')?$('#f_sheet').value:'';
+  return items.map((it,i)=>`${i&&i%PER_SHEET===0?`<tr class="pp-break"><td colspan="6">— ${L('แผ่นที่','Sheet')} ${i/PER_SHEET+1}${base?` · ${L('เลขที่','No.')} ${esc(sheetNo(base,i/PER_SHEET))}`:''} —</td></tr>`:''}<tr><td class="n">${i+1}</td>
    <td><input value="${esc(it.description)}" maxlength="500" ${live?`oninput="FORM.items[${i}].description=this.value"`:''}></td>
    <td><input class="r" inputmode="decimal" value="${esc(it.quantity)}" ${live?`oninput="FORM.items[${i}].quantity=this.value;calc()"`:''}></td>
    <td><input class="r" inputmode="decimal" value="${esc(it.unit_price)}" ${live?`oninput="FORM.items[${i}].unit_price=this.value;calc()"`:''}></td>
@@ -520,19 +655,57 @@ function itemRows(items,live){
 function printPaper(src){
   if(!src)return;
   let box=$('#printArea');if(!box){box=document.createElement('div');box.id='printArea';document.body.appendChild(box);}
-  const cp=src.cloneNode(true);
-  const a=src.querySelectorAll('input,select,textarea'),b=cp.querySelectorAll('input,select,textarea');
-  a.forEach((el,i)=>{const c=b[i];
-    if(el.type==='checkbox'){c.checked=el.checked;c.toggleAttribute('checked',el.checked);}
-    else if(el.tagName==='SELECT'){[...c.options].forEach((o,j)=>o.toggleAttribute('selected',j===el.selectedIndex));c.selectedIndex=el.selectedIndex;}
-    else if(el.tagName==='TEXTAREA'){c.textContent=el.value;c.value=el.value;c.rows=Math.max(2,el.value.split('\n').length);}
-    else{c.setAttribute('value',el.value);c.value=el.value;}
-    c.removeAttribute('id');c.removeAttribute('name');c.tabIndex=-1;});
-  cp.querySelectorAll('[id]').forEach(x=>x.removeAttribute('id'));
-  box.innerHTML='';box.appendChild(cp);box.style.setProperty('--pz',1);
+  /* a copy of the paper that keeps what was typed (values, ticks, choices) */
+  const copy=()=>{const cp=src.cloneNode(true);
+    const a=src.querySelectorAll('input,select,textarea'),b=cp.querySelectorAll('input,select,textarea');
+    a.forEach((el,i)=>{const c=b[i];
+      if(el.type==='checkbox'){c.checked=el.checked;c.toggleAttribute('checked',el.checked);}
+      else if(el.tagName==='SELECT'){[...c.options].forEach((o,j)=>o.toggleAttribute('selected',j===el.selectedIndex));c.selectedIndex=el.selectedIndex;}
+      else if(el.tagName==='TEXTAREA'){c.textContent=el.value;c.value=el.value;c.rows=Math.max(2,el.value.split('\n').length);}
+      else{c.setAttribute('value',el.value);c.value=el.value;}
+      c.removeAttribute('id');c.removeAttribute('name');c.tabIndex=-1;});
+    cp.querySelectorAll('[id]').forEach(x=>x.removeAttribute('id'));
+    cp.querySelectorAll('.dtx,.dbtn').forEach(x=>x.remove());      // the on-screen DD/MM/YYYY box and 📅
+    // a date box prints in the browser's own format (often MM/DD/YYYY): print it as DD/MM/YYYY text
+    cp.querySelectorAll('input[type="date"]').forEach(x=>{const t=document.createElement('span');
+      t.className=x.className+' pp-dtxt';t.textContent=x.value?dmy(x.value):'';x.replaceWith(t);});
+    return cp;};
+  const lines=[...src.querySelectorAll('.pp-items tbody tr')].filter(r=>!r.classList.contains('pp-break')&&r.querySelector('input'));
+  const pages=Math.max(1,Math.ceil(lines.length/PER_SHEET));
+  const base=(src.querySelector('[data-k="sheet"]')||{}).value||'';
+  const amount=r=>{const v=[...r.querySelectorAll('input')].map(x=>x.value);return r2(num(v[1])*num(v[2]));};
+  box.innerHTML='';let carry=0;
+  for(let p=0;p<pages;p++){
+    const cp=copy();let i=0;
+    cp.querySelectorAll('.pp-items tbody tr').forEach(r=>{
+      if(r.classList.contains('pp-break')){r.remove();return;}
+      if(!r.querySelector('input'))return;                      // "no lines" row
+      if(Math.floor(i++/PER_SHEET)!==p)r.remove();else carry+=amount(r);});
+    /* the job / reason goes in one line of the item table (as written on the paper form);
+       the reason box under the table is not printed */
+    const rea=cp.querySelector('.pp-rea'),why=rea?(rea.querySelector('textarea')||{}).value||'':'';
+    if(rea)rea.remove();
+    const tb=cp.querySelector('.pp-items tbody');
+    if(tb){[...tb.querySelectorAll('tr')].filter(r=>!r.querySelector('input')).forEach(r=>r.remove());   // "no lines" row
+      // empty ruled lines up to 9, as on the printed form, so every sheet looks the same
+      tb.insertAdjacentHTML('beforeend','<tr class="pp-blank"><td class="n"></td><td></td><td></td><td></td><td></td><td class="x"></td></tr>'
+        .repeat(Math.max(0,PER_SHEET-tb.querySelectorAll('tr').length)));
+      tb.insertAdjacentHTML('beforeend',`<tr class="pp-why"><td class="n"></td><td colspan="4"><b>${L('งาน/เหตุผล','Job / reason')}:</b> ${esc(why.trim())}</td></tr>`);}
+    if(pages>1){
+      const sn=cp.querySelector('[data-k="sheet"]');if(sn&&base){sn.value=sheetNo(base,p);sn.setAttribute('value',sn.value);}
+      cp.insertAdjacentHTML('afterbegin',`<div class="pp-page">${L('แผ่นที่','Sheet')} ${p+1} / ${pages}</div>`);
+      if(p<pages-1){const t=cp.querySelector('.pp-tot');
+        if(t)t.innerHTML=`<div class="net"><span>${L('ยอดยกไป','Carried forward')}</span><span>฿ ${money(carry)}</span></div>`;}
+    }
+    box.appendChild(cp);
+  }
+  box.style.setProperty('--pz',1);
   const pw=200/25.4*96,ph=138/25.4*96;        // A5 landscape less 5 mm margins, in CSS px
-  const z=Math.min(pw/cp.offsetWidth,ph/cp.offsetHeight)*0.98;
+  const big=[...box.children].reduce((m,x)=>({w:Math.max(m.w,x.offsetWidth),h:Math.max(m.h,x.offsetHeight)}),{w:1,h:1});
+  const z=Math.min(pw/big.w,ph/big.h)*0.98;
   box.style.setProperty('--pz',z.toFixed(4));
+  // every sheet as tall as the page: the signatures go to the foot of the A5 sheet
+  [...box.children].forEach(x=>{x.style.minHeight=Math.floor(ph*0.98/z)+'px';});
   document.body.classList.add('pp-printing');
   const done=()=>{document.body.classList.remove('pp-printing');box.innerHTML='';window.removeEventListener('afterprint',done);};
   window.addEventListener('afterprint',done);
@@ -556,7 +729,8 @@ function drawItems(){
   const b=$('#items');if(!b)return;
   b.innerHTML=itemRows(FORM.items,true)
    ||`<tr><td colspan="5" class="muted" style="padding:10px;text-align:center">${L('ไม่มีรายการ','No lines')}</td><td class="x"></td></tr>`;
-  const n=FORM.items.length,c=$('#lcount');if(c){c.textContent=`${n} / ${MAXL}`;c.style.color=n>MAXL?'var(--badc)':'';}
+  const n=FORM.items.length,c=$('#lcount'),pg=Math.max(1,Math.ceil(n/PER_SHEET));
+  if(c){c.textContent=`${n} / ${MAXL}`+(pg>1?` · ${pg} ${L('แผ่น','sheets')}`:'');c.style.color=n>MAXL?'var(--badc)':'';}
   const a=$('#addBtn');if(a)a.disabled=n>=MAXL;
   const w=$('#amtw');if(w)w.classList.toggle('hidden',n>0);
   calc();
@@ -595,7 +769,12 @@ async function saveForm(){
   const b={company:picked('co'),department:$('#f_dep').value,request_date:$('#f_date').value,purpose:picked('pur'),purpose_other:picked('pur')==='Project'?$('#f_prj').value:picked('pur')==='Other'?$('#f_oth').value:'',
     reason:$('#f_rea').value,supplier_id:$('#f_sup').value||null,vat_included:FORM.vat_included,items:FORM.items,amount:FORM.items.length?'':(FORM.amount||''),
     payment_method:picked('pay'),pay_by:picked('pbk')?$('#f_pby').value:'',book_no:$('#f_book').value,sheet_no:$('#f_sheet').value,
-    requester_id:$('#f_req')?$('#f_req').value:''};
+    requester_id:$('#f_req')?$('#f_req').value:'',checker_id:$('#f_chk').value,approver_id:$('#f_apr').value};
+  if(!b.checker_id||!b.approver_id){$('#ferr').innerHTML=err(L('กรุณาเลือกผู้ตรวจสอบและผู้อนุมัติ','Choose the checker and the approver'));return;}
+  if(b.checker_id===b.approver_id){$('#ferr').innerHTML=err(L('ผู้ตรวจสอบและผู้อนุมัติต้องเป็นคนละคน','The checker and the approver must be different people'));return;}
+  if(FORM.id&&FORM.status==='approved'&&!FORM.pr_number&&
+     !confirm(L('เอกสารนี้อนุมัติแล้ว ถ้าบันทึกการแก้ไข ลายเซ็นทั้งหมดจะถูกล้าง และเอกสารจะกลับเป็น "รออนุมัติ" ต้องลงนามใหม่ ดำเนินการต่อ?',
+                'This request is approved. Saving changes clears all signatures and sends it back for approval. Continue?')))return;
   const btn=$('#saveBtn');btn.disabled=true;$('#ferr').innerHTML='';
   try{
     let d=FORM.id?await put('/api/pr/requests/'+FORM.id,b):await post('/api/pr/requests',b);
@@ -621,9 +800,9 @@ function drawDetail(){
   const act=[];
   if(d.can_edit&&can('create'))act.push(`<button class="btn" onclick="go('edit',${d.id})">✏️ ${L('แก้ไข','Edit')}</button>`);
   if(can('approve')){
-    if(d.status!=='approved')act.push(`<button class="btn ok" ${d.ready?'':'disabled title="'+L('ต้องมียอดรวมและใบเสนอราคา','needs amount + quotation')+'"'} onclick="signDoc('approver')">✓ ${L('ลงนามอนุมัติ','Sign to approve')}</button>`);
+    if(d.status!=='approved'&&(!d.approver_id||d.approver_id===ME.id))act.push(`<button class="btn ok" ${d.ready?'':'disabled title="'+L('ต้องมียอดรวมและใบเสนอราคา','needs amount + quotation')+'"'} onclick="signDoc('approver')">✓ ${L('ลงนามอนุมัติ','Sign to approve')}</button>`);
     if(d.status!=='cancelled')act.push(`<button class="btn badl" onclick="cancelDlg()">✕ ${L('ยกเลิกเอกสาร','Cancel request')}</button>`);
-    if(d.status==='approved'||d.status==='cancelled')act.push(`<button class="btn" onclick="setStatus('reopen')">↺ ${L('เปิดใหม่','Reopen')}</button>`);
+    if((d.status==='approved'||d.status==='cancelled')&&!d.pr_number)act.push(`<button class="btn" onclick="setStatus('reopen')">↺ ${L('เปิดใหม่','Reopen')}</button>`);
   }
   if(can('manage_pr'))act.push(`<button class="btn" onclick="trackDlg('pr')"># ${L('เลข PR','PR number')}</button>`);
   if(can('manage_po'))act.push(`<button class="btn" onclick="trackDlg('po')"># ${L('เลข PO','PO number')}</button>`);
@@ -664,16 +843,16 @@ function maySign(d,k){
   const sg=d.signs||{},ord=['requester','checker','approver'],i=ord.indexOf(k);
   if(d.status==='cancelled'||sg[k]||ord.slice(0,i).some(x=>!sg[x]))return false;
   if(k==='requester')return ME.id===d.requester_id;
-  if(k==='checker')return CHECKER_ROLES.includes(ME.pr_role)&&sg.requester.user_id!==ME.id;
-  return can('approve')&&sg.checker.user_id!==ME.id;
+  if(k==='checker')return d.checker_id?ME.id===d.checker_id:CHECKER_ROLES.includes(ME.pr_role)&&sg.requester.user_id!==ME.id;
+  return can('approve')&&(d.approver_id?ME.id===d.approver_id:sg.checker.user_id!==ME.id);
 }
 function signCard(d){
   const sg=d.signs||{},ord=['requester','checker','approver'];
   const box=k=>{const s=sg[k],nx=ord[ord.indexOf(k)+1];
-    const mine=s&&(s.user_id===ME.id||ME.pr_role==='super_admin')&&!(nx&&sg[nx]);
+    const mine=s&&(s.user_id===ME.id||ME.pr_role==='super_admin')&&!(nx&&sg[nx])&&!(k==='approver'&&d.pr_number);
     return `<div class="sgbox"><h3>${esc(T(ME.sign_slots[k]))}</h3>
      <div class="im">${s?`<img src="${esc(s.image)}" alt="">`:`<span class="muted">${L('ยังไม่ลงนาม','Not signed')}</span>`}</div>
-     <div class="who">${s?esc(s.name):(k==='requester'?esc(d.requester_name):'&nbsp;')}</div>
+     <div class="who">${s?esc(s.name):esc({requester:d.requester_name,checker:d.checker_name,approver:d.approver_name}[k]||'')||'&nbsp;'}</div>
      <div class="when">${s?dmy(s.at):'&nbsp;'}</div>
      <div class="btns" style="justify-content:center;margin-top:8px">
       ${maySign(d,k)?`<button class="btn sm ${k==='approver'?'ok':'pri'}" onclick="signDoc('${k}')">✍ ${k==='approver'?L('ลงนามอนุมัติ','Sign to approve'):L('ลงนาม','Sign')}</button>`:''}
@@ -764,21 +943,24 @@ function cancelDlg(){modal(`<h2>${L('ยกเลิกเอกสาร','Canc
   <div class="btns" style="margin-top:12px"><button class="btn bad" onclick="setStatus('cancelled',$('#cnote').value)">${L('ยืนยันยกเลิก','Cancel it')}</button><button class="btn" onclick="close_()">${L('ปิด','Close')}</button></div>`);}
 function trackDlg(k){
   const d=CUR,pfx=k==='po'?((ME.companies.find(c=>c.code===d.company)||{}).po_prefix||''):'';
-  const num=d[k+'_number']||'',short=k==='pr'?num.replace(/^PR/,''):num.replace(/^[A-Z]+-PO/,'');
+  const num=d[k+'_number']||'',short=k==='pr'?num.replace(/^PR/,''):num.replace(/^[A-Z]+-PO/,'').replace(/^PO/,'');
   const sts=k==='pr'?ME.pr_statuses:ME.po_statuses;
   const cur=k==='pr'?(d.pr_status==='cancelled'?'cancelled':(short?'approved':'pending_approval')):(d.po_status||'');
   modal(`<h2>${k==='pr'?L('เลข PR','PR number'):L('เลข PO','PO number')} · ${esc(d.doc_code)}</h2>
-   <label class="f">${k==='pr'?L('เลข PR','PR number'):L('เลขที่','Number')} ${k==='pr'?`<div class="pfx"><b>PR</b><input id="tnum" value="${esc(short||yymm()+'-')}" placeholder="YYMM-XXXX" maxlength="9" inputmode="numeric" autocomplete="off" oninput="prFix(this);prSync()" onblur="prFix(this)"></div>`
-      :`<div style="display:flex;align-items:center;gap:6px"><b class="mono">${esc(pfx)}-PO</b><input class="in mono" id="tnum" value="${esc(short)}" placeholder="XXXX-XXXX" style="text-transform:uppercase"></div>`}</label>
-   ${k==='pr'?`<div class="muted" style="margin:6px 0">${L('YYMM (ปี ค.ศ. 2 หลัก + เดือน) เติมให้ตามวันที่ปัจจุบัน กรอกเฉพาะ XXXX เช่น PR2611-0001','YYMM (2-digit year + month) is filled in from today; type only XXXX, e.g. PR2611-0001')}${d.pr_date?`<br>${L('บันทึกเมื่อ','Recorded on')} ${dmy(d.pr_date)}`:''}</div>`:''}
-   <label class="f" style="margin-top:8px">${k==='pr'?L('สถานะเลข PR','PR status'):L('สถานะ','Status')}<select class="in" id="tst" onchange="$('#tcw').classList.toggle('hidden',this.value!=='cancelled')">${k==='po'?'<option value="">—</option>':''}${Object.entries(sts).map(([v,t])=>`<option value="${v}" ${cur===v?'selected':''}>${esc(T(t))}</option>`).join('')}</select></label>
+   <label class="f">${k==='pr'?L('เลข PR','PR number'):L('เลข PO','PO number')} ${k==='pr'?`<div class="pfx"><b>PR</b><input id="tnum" value="${esc(short||yymm()+'-')}" ${d.status!=='approved'&&!num?'disabled':''} placeholder="YYMM-XXXX" maxlength="9" inputmode="numeric" autocomplete="off" oninput="prFix(this);prSync()" onblur="prFix(this)"></div>`
+      :`<div class="pfx"><b>${esc(pfx?pfx+'-':'')}PO</b><input id="tnum" value="${esc(short||yymm()+'-')}" placeholder="YYMM-XXXX" maxlength="9" inputmode="numeric" autocomplete="off" oninput="prFix(this)" onblur="prFix(this)"></div>`}</label>
+   ${k==='pr'&&d.status!=='approved'&&!num?`<div class="msg m-info" style="margin:6px 0">${L('ใส่เลข PR ได้หลังผู้อนุมัติลงนามอนุมัติแล้ว (ยังยกเลิกเลข PR ได้)','A PR number can be entered once the approver has signed (cancelling still works)')}</div>`:''}
+   ${k==='pr'?`<div class="muted" style="margin:6px 0">${L('YYMM (ปี ค.ศ. 2 หลัก + เดือน) เติมให้ตามวันที่ปัจจุบัน กรอกเฉพาะ XXXX เช่น PR2611-0001','YYMM (2-digit year + month) is filled in from today; type only XXXX, e.g. PR2611-0001')}${d.pr_date?`<br>${L('บันทึกเมื่อ','Recorded on')} ${dmy(d.pr_date)}`:''}</div>`
+     :`<div class="muted" style="margin:6px 0">${L(`YYMM (ปี ค.ศ. 2 หลัก + เดือน) เติมให้ตามวันที่ปัจจุบัน กรอกเฉพาะ XXXX เช่น ${esc(pfx?pfx+'-':'')}PO2611-0001`,`YYMM (2-digit year + month) is filled in from today; type only XXXX, e.g. ${esc(pfx?pfx+'-':'')}PO2611-0001`)}</div>`}
+   <label class="f" style="margin-top:8px">${k==='pr'?L('สถานะเลข PR','PR status'):L('สถานะเลข PO','PO status')}<select class="in" id="tst" onchange="$('#tcw').classList.toggle('hidden',this.value!=='cancelled')">${k==='po'?'<option value="">—</option>':''}${Object.entries(sts).map(([v,t])=>`<option value="${v}" ${cur===v?'selected':''}>${esc(T(t))}</option>`).join('')}</select></label>
    ${k==='po'?`<label class="f" style="margin-top:8px">${L('วันที่','Date')}<input type="date" class="in" id="tdt" value="${esc(d[k+'_date']||'')}"></label>`:''}
    <label class="f ${cur==='cancelled'?'':'hidden'}" id="tcw" style="margin-top:8px">${L('เหตุผลที่ยกเลิก','Cancel reason')}<textarea class="in" id="tcr" rows="2" maxlength="500">${esc(d[k+'_cancel_reason']||'')}</textarea></label>
    <div id="merr"></div><div class="btns" style="margin-top:12px"><button class="btn pri" onclick="saveTrack('${k}')">${L('บันทึก','Save')}</button><button class="btn" onclick="close_()">${L('ปิด','Close')}</button></div>`);
-  if(k==='pr'){const i=$('#tnum');i.focus();i.setSelectionRange(i.value.length,i.value.length);}
+  {const i=$('#tnum');if(!i.disabled){i.focus();i.setSelectionRange(i.value.length,i.value.length);}}
 }
-/* only digits go after the fixed "PR": keeps 8 digits and puts the dash in (YYMM-XXXX) */
-function prFix(el){const d=el.value.replace(/^\s*PR/i,'').replace(/\D/g,'').slice(0,8);
+/* only digits go after the fixed "PR" / "FP-PO": keeps 8 digits and puts the dash in (YYMM-XXXX);
+   a pasted full number ("PR2611-0042", "FP-PO2611-0042") loses its letters */
+function prFix(el){const d=el.value.replace(/^[^0-9]*/,'').replace(/\D/g,'').slice(0,8);
   const v=d.length>4||(d.length===4&&el.value.includes('-'))?d.slice(0,4)+'-'+d.slice(4):d;if(el.value!==v)el.value=v;}
 /* this month as YYMM (2-digit A.D. year + month), from the computer's date */
 const yymm=()=>today().slice(2,4)+today().slice(5,7);
@@ -786,7 +968,7 @@ const yymm=()=>today().slice(2,4)+today().slice(5,7);
 const prNum=()=>{const v=$('#tnum').value.trim();return /^\d{4}-?$/.test(v)?'':v;};
 /* the PR status follows the number: typing one = approved, clearing it = waiting (cancelled stays) */
 function prSync(){const t=$('#tst');if(t.value==='cancelled')return;t.value=prNum()?'approved':'pending_approval';}
-async function saveTrack(k){try{CUR=await post(`/api/pr/requests/${CUR.id}/tracking/${k}`,{number:k==='pr'?prNum():$('#tnum').value,status:$('#tst').value,date:k==='po'?$('#tdt').value:'',cancel_reason:$('#tcr').value});close_();drawDetail();counts();toast(L('บันทึกแล้ว','Saved'));}catch(e){$('#merr').innerHTML=err(e);}}
+async function saveTrack(k){try{CUR=await post(`/api/pr/requests/${CUR.id}/tracking/${k}`,{number:prNum(),status:$('#tst').value,date:k==='po'?$('#tdt').value:'',cancel_reason:$('#tcr').value});close_();drawDetail();counts();toast(L('บันทึกแล้ว','Saved'));}catch(e){$('#merr').innerHTML=err(e);}}
 async function delReq(){if(!confirm(L(`ลบเอกสาร ${CUR.doc_code} และไฟล์แนบทั้งหมด? ย้อนกลับไม่ได้`,`Delete ${CUR.doc_code} and all its files? This cannot be undone.`)))return;
   try{await del('/api/pr/requests/'+CUR.id);toast(L('ลบแล้ว','Deleted'));counts();go('list');}catch(e){$('#derr').innerHTML=err(e);}}
 
@@ -836,12 +1018,63 @@ async function pgUsers(){
   const roles=Object.keys(ME.roles);
   A.innerHTML=`<h1>${L('ผู้ใช้งาน PR','PR users')}</h1><p class="sub">${L('ใช้บัญชีเดียวกับ CMMS — เลือกบทบาท PR ให้แต่ละคน (ว่าง = ไม่เห็นเมนู PR). ตั้งได้ที่ CMMS › จัดการ › ผู้ใช้ ด้วย','Same accounts as the CMMS — pick a PR role per person (empty = no PR menu). Also set in CMMS › Manage › Users.')}</p>
   <div class="card" style="margin-bottom:12px;font-size:13.5px"><b>User</b> ${L('สร้าง/แก้ไขเอกสารที่ยังไม่อนุมัติ','create / edit requests not yet approved')} · <b>PR Admin</b> ${L('+ เลข PR / ไฟล์ PR','+ PR number / PR file')} · <b>PO Admin</b> ${L('+ เลข PO / ไฟล์ PO / ข้อมูล Supplier','+ PO number / PO file / suppliers')} · <b>${esc(T(ME.roles.approver))}</b> ${L('+ อนุมัติ/ยกเลิก + ประวัติ','+ approve / cancel + activity log')} · <b>Super Admin</b> ${L('ทุกสิทธิ์ + ลบ + ผู้ใช้','everything + delete + users')}</div>
-  <div class="bar"><label class="f" style="flex:1">${L('ค้นหา','Search')}<input class="in" style="width:100%" oninput="const q=this.value.toLowerCase();document.querySelectorAll('#ub tr').forEach(r=>r.classList.toggle('hidden',q&&!r.dataset.k.includes(q)))"></label></div>
-  <div class="tw"><table><thead><tr><th>${L('ชื่อ','Name')}</th><th>${L('ชื่อผู้ใช้','Username')}</th><th class="hide-m">CMMS</th><th class="hide-m">${L('แผนก','Dept')}</th><th>${L('บทบาท PR','PR role')}</th></tr></thead><tbody id="ub">
-   ${d.users.map(u=>`<tr data-k="${esc((u.name+' '+u.username+' '+u.department).toLowerCase())}"><td><b>${esc(u.name)}</b></td><td class="mono">${esc(u.username)}</td><td class="hide-m">${esc(u.role)}</td><td class="hide-m">${esc(u.department)}</td>
-    <td>${u.role==='admin'?`<span class="muted">Super Admin (CMMS admin)</span>`:`<select class="in sm" onchange="setRole(${u.id},this)"><option value="">— ${L('ไม่มีสิทธิ์','no access')} —</option>${roles.map(r=>`<option value="${r}" ${u.pr_role===r?'selected':''}>${esc(T(ME.roles[r]))}</option>`).join('')}</select>`}</td></tr>`).join('')}</tbody></table></div>`;
+  <div class="tw"><table class="ut"><thead><tr><th>${L('ชื่อ','Name')}</th><th>${L('ชื่อผู้ใช้','Username')}</th><th class="hide-m">${L('แผนก','Dept')}</th><th>${L('บทบาท PR','PR role')}</th><th>${L('ชื่อ-นามสกุล','Full name')}</th><th></th></tr>
+   <tr class="uf"><th><input class="in sm" data-f="name" placeholder="${L('ค้นหาชื่อ','Search name')}" oninput="userFilter()"></th>
+    <th><input class="in sm" data-f="username" placeholder="${L('ค้นหา','Search')}" oninput="userFilter()"></th>
+    <th class="hide-m">${uSel('department',d.users.map(u=>u.department))}</th>
+    <th><select class="in sm" data-f="pr_role" onchange="userFilter()"><option value="">${L('ทั้งหมด','All')}</option>${roles.map(r=>`<option value="${r}">${esc(T(ME.roles[r]))}</option>`).join('')}<option value="__none__">— ${L('ไม่มีสิทธิ์','no access')} —</option></select></th>
+    <th><input class="in sm" data-f="full" placeholder="${L('ค้นหา','Search')}" oninput="userFilter()"></th><th></th></tr></thead><tbody id="ub">
+   ${d.users.map(u=>`<tr data-name="${esc(u.name.toLowerCase())}" data-username="${esc(u.username.toLowerCase())}" data-department="${esc(u.department)}" data-pr_role="${esc(u.pr_role||'__none__')}" data-full="${esc((u.full_name||'').toLowerCase())}">
+    <td><b>${esc(u.name)}</b></td><td class="mono">${esc(u.username)}</td><td class="hide-m">${esc(u.department)||'<span class="muted">—</span>'}</td>
+    <td>${u.role==='admin'?`Super Admin <span class="muted">(CMMS admin)</span>`:u.pr_role?esc(T(ME.roles[u.pr_role])):`<span class="muted">— ${L('ไม่มีสิทธิ์','no access')} —</span>`}</td>
+    <td>${esc(u.full_name)||'<span class="muted">—</span>'}</td>
+    <td class="r"><button class="btn sm" onclick='userDlg(${JSON.stringify({id:u.id,name:u.name,username:u.username,full_name:u.full_name||"",pr_role:u.pr_role||"",admin:u.role==="admin"}).replace(/'/g,"&#39;")})'>✏️ ${L('แก้ไข','Edit')}</button></td></tr>`).join('')}
+   <tr id="unone" class="hidden"><td colspan="6" class="muted">${L('ไม่พบผู้ใช้','No users match')}</td></tr></tbody></table></div>
+  <p class="muted" style="margin-top:8px">${L('ชื่อ-นามสกุลใช้แสดงในระบบ PR (ผู้ขอซื้อ ผู้ตรวจสอบ ผู้อนุมัติ ชื่อใต้ลายเซ็น) ถ้าว่างจะใช้ชื่อบัญชี CMMS · ไม่เปลี่ยนชื่อใน CMMS · เอกสารที่บันทึกไว้แล้วยังใช้ชื่อเดิม','The full name is shown in the PR app (requester, checker, approver, signatures); empty = the CMMS name · the CMMS name is not changed · saved documents keep the name they had')}</p>`;
 }
-async function setRole(id,el){try{await post('/api/pr/users/'+id,{pr_role:el.value});toast(L('บันทึกแล้ว','Saved'));}catch(e){alert(e.message);pgUsers();}}
+/* edit one person's full name and PR role */
+function userDlg(u){
+  const roles=Object.keys(ME.roles);
+  modal(`<h2>${L('แก้ไขผู้ใช้','Edit user')} · ${esc(u.name)}</h2><div class="muted mono" style="margin-bottom:10px">${esc(u.username)}</div>
+   <label class="f">${L('ชื่อ-นามสกุล','Full name')}<input class="in" id="u_full" value="${esc(u.full_name)}" maxlength="120" placeholder="${L('เช่น สมชาย ใจดี','e.g. Somchai Jaidee')}"></label>
+   <div class="muted" style="margin:4px 0 10px">${L('ว่าง = ใช้ชื่อบัญชี CMMS','Empty = the CMMS account name')}</div>
+   <label class="f">${L('บทบาท PR','PR role')}${u.admin?`<input class="in" value="Super Admin (CMMS admin)" disabled>`
+     :`<select class="in" id="u_role"><option value="">— ${L('ไม่มีสิทธิ์','no access')} —</option>${roles.map(r=>`<option value="${r}" ${u.pr_role===r?'selected':''}>${esc(T(ME.roles[r]))}</option>`).join('')}</select>`}</label>
+   ${pwBox(u)}
+   <div id="merr"></div><div class="btns" style="margin-top:14px"><button class="btn pri" onclick="saveUser(${u.id},${u.admin?1:0})">${L('บันทึก','Save')}</button><button class="btn" onclick="close_()">${L('ปิด','Close')}</button></div>`);
+}
+/* super admin: a new sign-in password (the CMMS account's); a CMMS admin's only by a CMMS admin */
+function pwBox(u){
+  if(ME.pr_role!=='super_admin')return '';
+  if(u.admin&&ME.cmms_role!=='admin')return `<div class="muted" style="margin-top:12px">${L('รหัสผ่านของ CMMS admin เปลี่ยนได้เฉพาะ CMMS admin','Only a CMMS admin can change a CMMS admin password')}</div>`;
+  return `<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)"><b>${L('เปลี่ยนรหัสผ่าน','Change password')}</b>
+    <div class="muted" style="margin:2px 0 8px">${L('ว่าง = ไม่เปลี่ยน · ใช้เข้าสู่ระบบ CMMS และ PR · เครื่องอื่นที่ผู้ใช้นี้เข้าสู่ระบบไว้จะถูกออกจากระบบ','Empty = no change · used to sign in to CMMS and PR · this user is signed out on other devices')}</div>
+    <label class="f">${L('รหัสผ่านใหม่','New password')}<input class="in" id="u_pw" type="password" autocomplete="new-password" maxlength="100"></label>
+    <label class="f" style="margin-top:8px">${L('ยืนยันรหัสผ่านใหม่','Confirm new password')}<input class="in" id="u_pw2" type="password" autocomplete="new-password" maxlength="100"></label>
+    <label class="ck" style="margin-top:8px"><input type="checkbox" onchange="['u_pw','u_pw2'].forEach(i=>$('#'+i).type=this.checked?'text':'password')"><span>${L('แสดงรหัสผ่าน','Show password')}</span></label></div>`;
+}
+async function saveUser(id,admin){
+  const b={full_name:$('#u_full').value};if(!admin)b.pr_role=$('#u_role').value;
+  const pw=$('#u_pw');
+  if(pw&&(pw.value||$('#u_pw2').value)){
+    if(pw.value!==$('#u_pw2').value){$('#merr').innerHTML=err(L('รหัสผ่านใหม่ทั้งสองช่องไม่ตรงกัน','The two new passwords do not match'));return;}
+    if(pw.value.length<4){$('#merr').innerHTML=err(L('รหัสผ่านต้องยาวอย่างน้อย 4 ตัวอักษร','The password needs at least 4 characters'));return;}
+    b.password=pw.value;
+  }
+  try{const r=await post('/api/pr/users/'+id,b);
+    if(id===ME.id){ME.name=r.full_name||(CORE&&CORE.name)||ME.name;hdr();}
+    close_();toast(r.password_changed?L('บันทึกแล้ว · เปลี่ยนรหัสผ่านแล้ว','Saved · password changed'):L('บันทึกแล้ว','Saved'));pgUsers();}
+  catch(e){$('#merr').innerHTML=err(e);}
+}
+function uSel(f,vals){return `<select class="in sm" data-f="${f}" onchange="userFilter()"><option value="">${L('ทั้งหมด','All')}</option>${[...new Set(vals.filter(Boolean))].sort().map(v=>`<option>${esc(v)}</option>`).join('')}</select>`;}
+function userFilter(){
+  const fs=[...document.querySelectorAll('.ut [data-f]')].map(el=>[el.dataset.f,el.value.trim().toLowerCase(),el.tagName==='SELECT']).filter(x=>x[1]);
+  let shown=0;
+  document.querySelectorAll('#ub tr[data-name]').forEach(r=>{
+    const ok=fs.every(([f,v,exact])=>exact?(r.dataset[f]||'').toLowerCase()===v:(r.dataset[f]||'').includes(v));
+    r.classList.toggle('hidden',!ok);if(ok)shown++;});
+  $('#unone').classList.toggle('hidden',shown>0);
+}
 
 /* ════════ start ════════ */
 async function start(){
