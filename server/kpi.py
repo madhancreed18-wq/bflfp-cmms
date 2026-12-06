@@ -104,8 +104,15 @@ def _minutes(a, b):
 
 
 @router.get("/kpi")
-async def kpi(req: Request, d_from: str = "", d_to: str = ""):
+async def kpi(req: Request, d_from: str = "", d_to: str = "", crit: str = "A"):
     u = user_from(req)
+    # b621: breakdown figures (MTTR, MTBF, down per BD, availability, BD downtime and
+    # count, BD loss) are counted on Rank A machines only, on all three plants — the
+    # machines whose stop stops production. crit=all shows every machine, for comparison.
+    # Job totals, PM compliance, OEE and the per-machine list keep every machine.
+    _crit = "all" if str(crit).strip().lower() == "all" else "A"
+    _cok = (lambda m: True) if _crit == "all" else \
+        (lambda m: str((m or {}).get("criticality") or "").strip().upper() == "A")
     d_to = d_to or today()
     d_from = d_from or (date.fromisoformat(d_to) - timedelta(days=6)).isoformat()
     _nowts = now()                       # an open breakdown is still down, right now
@@ -339,13 +346,15 @@ async def kpi(req: Request, d_from: str = "", d_to: str = ""):
     # machine, and quietly wrong the first time one is decommissioned.
     _inscope = [j for j in bd_jobs if j.get("machine_id") in machines]
     _offreg = len(bd_jobs) - len(_inscope)      # raised on no asset, or on a dead one
+    # b621: and only the breakdowns on machines inside the criticality scope
+    _inscope = [j for j in _inscope if _cok(machines.get(j["machine_id"]))]
     _eng = sum(_sp[j["id"]]["eng_min"] for j in _inscope)
     _prod = sum(_sp[j["id"]]["prod_min"] for j in _inscope)
 
     out, plant = [], {"planned": 0.0, "required": 0.0, "run": 0.0, "ideal_good_min": 0.0,
                       "bd": 0, "repair": 0.0, "downtime": 0.0, "req_plan": 0, "req_hours": 0,
                       # the MTBF numerator, and it is NOT plant["run"] — see below
-                      "fail_run": 0.0, "fail_n": 0}
+                      "fail_run": 0.0, "fail_n": 0, "n": 0}
     for mid, m in machines.items():
         p = prod.get(mid, {})
         planned = float(p.get("pm") or 0)          # the production plan, from the shift logs
@@ -429,6 +438,11 @@ async def kpi(req: Request, d_from: str = "", d_to: str = ""):
             "output": round(output), "good": round(good),
         })
         plant["planned"] += planned
+        if rate:
+            plant["ideal_good_min"] += good / rate
+        if not _cok(m):
+            continue                 # b621: outside the criticality scope — OEE only
+        plant["n"] += 1
         plant["required"] += required
         plant["run"] += run
         plant["downtime"] += downtime
@@ -440,8 +454,6 @@ async def kpi(req: Request, d_from: str = "", d_to: str = ""):
         if n_bd:
             plant["fail_run"] += run
             plant["fail_n"] += 1
-        if rate:
-            plant["ideal_good_min"] += good / rate
 
     # Availability to the standard: (required time − downtime) ÷ required time × 100.
     #
@@ -457,8 +469,8 @@ async def kpi(req: Request, d_from: str = "", d_to: str = ""):
     # count answers "how many machines let us down", and the second is the one that
     # changes week to week and points at something a planner can do.
     pa = plant["run"] / plant["required"] * 100 if plant["required"] else None
-    _AV_T = 90
-    _av = [m for m in out if m["availability"] is not None]
+    _AV_T = 98                         # b622: ENG report target
+    _av = [m for m in out if m["availability"] is not None and _cok(m)]
     avail_below = sum(1 for m in _av if m["availability"] < _AV_T)
     avail_worst = sorted([m for m in _av if m["bd_count"]],
                          key=lambda m: m["availability"])[:5]
@@ -703,7 +715,7 @@ async def kpi(req: Request, d_from: str = "", d_to: str = ""):
             # planner can act on is which asset is failing most often
             "mtbf_worst": [{"code": m["code"], "name": m["name"], "bd_count": m["bd_count"],
                             "mtbf_min": m["mtbf_min"], "downtime_min": m["downtime_min"]}
-                           for m in sorted([m for m in out if m["bd_count"]],
+                           for m in sorted([m for m in out if m["bd_count"] and _cok(m)],
                                            key=lambda m: m["mtbf_min"])[:5]],
             "fleet_mttr_min": round(plant["repair"] / plant["bd"]) if plant["bd"] else None,
             # `fleet_wrench_min` used to hold this same figure under a second name, from
@@ -743,7 +755,9 @@ async def kpi(req: Request, d_from: str = "", d_to: str = ""):
             # availability, but the page should say so rather than imply a plan exists.
             "required_min": round(plant["required"]),
             "required_from_plan": plant["req_plan"], "required_from_hours": plant["req_hours"],
-            "machines_in_scope": len(out),
+            "machines_in_scope": plant["n"],
+            # b621: which machines the breakdown figures above stand on
+            "crit_scope": _crit, "machines_all": len(out),
             # b435: BD loss % = BD hours (report → Stop, wall clock) ÷ (machines × 24 h ×
             # working days in the window) × 100 — the plant's own definition
             "bd_wall_min": round(_bd_wall), "work_days": _wdays,
@@ -765,8 +779,11 @@ async def kpi(req: Request, d_from: str = "", d_to: str = ""):
             "backlog": dict(bl) if bl else {},
             "top_failures": top_fail,
         },
-        "targets": {"oee": 65, "pm_compliance": 90, "planned_ratio": 70,
-                    "ftfr": 85, "mttr_min": 240, "availability": 90},
+        # b622: the ENG monthly KPI report's targets — availability ≥98%, PM compliance
+        # ≥95%, MTBF ≥140 h, MTTR ≤45 min, utility ≤425 kWh/t (the last is not measured here)
+        "targets": {"oee": 65, "pm_compliance": 95, "planned_ratio": 70,
+                    "ftfr": 85, "mttr_min": 45, "availability": 98,
+                    "mtbf_min": 140 * 60, "utility_kwh_t": 425},
     }
 
 
@@ -2144,7 +2161,7 @@ async def kpi_issues(req: Request, d_from: str = "", d_to: str = "",
 
 
 @router.get("/kpi/downtime")
-async def kpi_downtime(req: Request, d_from: str = "", d_to: str = "", fac: str = ""):
+async def kpi_downtime(req: Request, d_from: str = "", d_to: str = "", fac: str = "", crit: str = "A"):
     """Downtime on breakdowns, split between the two departments that own it.
 
     ENGINEERING runs from the report — the operator confirming the machine is
@@ -2167,6 +2184,7 @@ async def kpi_downtime(req: Request, d_from: str = "", d_to: str = "", fac: str 
     # Always the plant chosen at login (or switched to). A `fac` on the URL used to be
     # obeyed for anyone, so the downtime panel could show another plant's numbers.
     _fac = u.get("active_factory") or u.get("factory_id")
+    _crit = "all" if str(crit).strip().lower() == "all" else "A"
     f0, t1 = d_from + " 00:00:00", d_to + " 23:59:59"
     _now = now()
     with closing(db()) as c:
@@ -2187,7 +2205,10 @@ async def kpi_downtime(req: Request, d_from: str = "", d_to: str = "", fac: str 
               AND j.machine_id IS NOT NULL
               AND (COALESCE(m.factory_id,j.factory_id)=? OR COALESCE(m.factory_id,j.factory_id) IS NULL)
               AND COALESCE(j.kpi_exclude,0)=0
-              AND j.status NOT IN """ + VOID_SQL + " ORDER BY j.created_at",
+              AND j.status NOT IN """ + VOID_SQL
+            # b621: Rank A machines only unless crit=all — same scope as the cards above
+            + ("" if _crit == "all" else " AND UPPER(TRIM(COALESCE(m.criticality,'')))='A'")
+            + " ORDER BY j.created_at",
             (f0, t1, _fac))]
         evmap = {}
         if jobs:
@@ -2326,7 +2347,7 @@ async def kpi_downtime(req: Request, d_from: str = "", d_to: str = "", fac: str 
     plant["mttr_min"] = round(plant["eng_min"] / plant["bd_count"]) if plant["bd_count"] else None
     for _k, _p in (("wait_min", "wait_pct"), ("work_min", "work_pct")):
         plant[_p] = round(plant[_k] / plant["total_min"] * 100, 1) if plant["total_min"] else None
-    return {"from": d_from, "to": d_to, "hours": {"start": hours[0], "end": hours[1],
+    return {"from": d_from, "to": d_to, "crit_scope": _crit, "hours": {"start": hours[0], "end": hours[1],
             "offdays": list(hours[2]), "holidays": list(hours[3])},
             "plant": plant, "mix": mix, "mix_done": mix_done,
             "bars": bars, "bar_unit": _unit,

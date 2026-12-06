@@ -1,6 +1,173 @@
 # Changelog — BFLFP CMMS
 All notable changes. Format: version · date · changes. Newest on top.
 
+## CMMS b628 — 2026-12-06 (LINE packing card sent twice)
+- The daily LINE packing card could arrive twice. Its once-a-day flag (`auto_day` in line.json) is checked by every copy of the server on its own, so when two copies run at once — the Windows service plus one started by hand or from VS Code — both found "not sent yet" in the same minute and both pushed it. The day is now claimed with a file created atomically on disk (`data/line-report-<day>.claim`); only the first copy sends, the other skips. Claims older than 14 days are removed.
+- "Send now" on the LINE page is not affected — it always sends when pressed.
+- `server/linebot.py`.
+
+## CMMS b627 — 2026-12-04 (One language switch, everywhere)
+- **CMMS header** now has the language button (EN / ไทย) next to Apps, like the FG, PR and Warehouse apps. Before, the CMMS only had it in the footer and the More menu, so people went back to the Apps screen to change it.
+- **Every app follows the same choice.** The language is kept in the browser and shared by CMMS, FG Stock, PR and Warehouse; an app already open in another tab switches as soon as it is changed in any of them.
+- The header title and the Sign out button follow the language too; the Warehouse button now reads EN / ไทย like the others.
+- `static/index.html`, `static/fg.html`, `static/pr.html`, `static/wms.html`, `static/sw.js`.
+
+## CMMS b626 — 2026-12-04 (Apps screen fits the screen; Users and System settings on it)
+- **Apps screen on a notebook / PC:** the plants share the screen height and each plant's apps sit in one row across the full width, so all three plants show without scrolling (checked at 1280×650, 1366×768, 1920×1080). Icons and labels scale with the window height. Phones keep the 3-column scrolling layout.
+- **Users** and **System settings** buttons in the Apps top bar (admin only). They are set up once for every app and plant, so they no longer need a trip through the CMMS menu: each opens the CMMS straight on that page.
+- `static/index.html`, `static/sw.js`.
+
+## CMMS b625 — 2026-12-04 (Logos: BFLPC uses the BFL logo, BFLFP mark only)
+- **CMMS, now and for every report (old ones too):** BFLPC shows the **BFL logo** (header, app-choice screen, login plant tile). Reports on **BFLFP** print the BFLFP mark only, with no "Bluefalo" text: daily report, maintenance form, job form, PM sheet, daily work plan, PM checklist sheet and the QR labels. BFL is unchanged.
+- **FG and Packing on BFLPC:** the BFL logo from **5 Dec 2026 08:00**: pallet slips packed from then, packing reports from production day 5 Dec, and stock cards, receive/issue records and printed lists printed from then. Older slips and reports keep the BFLPC logo (`PC_BFL_LOGO_FROM` in `server/fg.py`, `PCBFL` in `static/fg.html`). BFLFP keeps its mark (no text).
+- `server/fg.py`, `server/reports.py`, `server/pmreport.py`, `server/jobform.py`, `server/planreport.py`, `static/fg.html`, `static/index.html`, `static/sw.js`. Backups of the previous files in `Claude outputs/b625-backup`.
+
+## CMMS b624 — 2026-12-04 (Packing report: start time chain + pack head name)
+- **เวลาบรรจุ เริ่ม (start)**: pallet 2, 3 … of a lot now start when the pallet before it on the same packing machine was finished (its packing-checker scan). The first pallet still starts at its first print time. Stop is unchanged (checker scan). Before, slips printed together all showed the same start.
+- **หัวหน้าหน่วยงานบรรจุ**: the signature line now shows the name typed on the lot's pallet slips (ผู้แพค), up to 3 names. Empty slips leave the dotted line.
+- Only for production days from **4 Dec 2026** on (`B624_FROM`). Older reports, also when downloaded again, keep the old times and the dotted line.
+- Same in the Excel file, the on-screen preview/print and the saved report. `server/fg.py`, `static/fg.html`, `static/sw.js`.
+
+## CMMS b623 — 2026-12-04 (BFLFP machine criticality A/B/C)
+- BFLFP machine criticality from `PM_Template_Complete_v2.xlsx` (sheet 1_Asset Register, column Criticality): 151 machines set once at server start — **42 A · 82 B · 27 C** — by asset code, criticality only. Data in `server/seed/bflfp_criticality.json`.
+- Not in the list, so unchanged: W01OT02–07 (toilets, water and steam piping) and the test row `werty`. In the list but not in the CMMS: W01MI14.
+- The BFL seed (b619) and this one now share one loop in `server/db.py`, each with its own run-once flag. BFL is not re-applied.
+- With this, BFLFP's dashboard breakdown figures (Rank A only, b621) fill in.
+
+## CMMS b622 — 2026-12-04 (KPI targets from the ENG monthly report)
+- Dashboard targets now match the ENG KPI report: **availability ≥ 98%** (was 90), **PM compliance ≥ 95%** (was 90), **MTTR ≤ 45 min** (was 4 h), and **MTBF ≥ 140 h** (new — the MTBF card shows the target and turns green/red). Utility ≤ 425 kWh/t is recorded with the targets but not measured in the CMMS.
+- "Machines below target" on the availability ring now counts against 98%.
+- `server/kpi.py`, `static/index.html`, `static/sw.js`.
+
+## CMMS b621 — 2026-12-04 (Breakdown figures on Rank A machines, all 3 plants)
+- Dashboard breakdown figures now count **Rank A machines only** on BFL, BFLFP and BFLPC: Fleet MTTR, Machine down per BD (eng/prod split), Fleet MTBF and its worst list, availability ring and worst list, BD count, BD loss %, and the Downtime panel. The same applies to the dashboard PDF report.
+- A switch on the dashboard (**BD: A machines | All**) shows every machine for comparison; the choice is remembered on that browser.
+- A line above the MTTR card says which machines the figures stand on ("Rank A machines only (N of M)"). A plant with no A machines yet (BFLFP today) shows "—" and says so.
+- Unchanged: job totals, PM compliance, CM/PM completion, OEE and the per-machine list keep every machine.
+- `server/kpi.py` (`/api/kpi` and `/api/kpi/downtime` take `crit=A` by default, `crit=all`), `static/index.html`, `static/sw.js`.
+
+## CMMS b620 — 2026-12-04 (Assets: "No checklist group" save now sticks)
+- Putting an asset on a checklist (one row or ticked rows) saved, but the asset stayed in **No checklist group** showing PENDING. The machine → checklist map is cached, and its change-check only counted the pins; a move from PENDING to a real checklist removes one pin and adds one, so the count never changed and the old map was served (to the PM calendar too). The check now also sees which sheet each machine is on, and saving an asset clears the cache. Server only: `server/pm.py`.
+
+## CMMS b619 — 2026-12-04 (Fleet MTTR units in Thai)
+- Fleet MTTR and its target now show the same units in Thai and English: `2m`, `4h 00m`. Thai used to mix them ("4ชม 0m").
+- BFL machine criticality A/B/C from the engineering machine list SD-SP-ENG02-01 Rev.02 (master 17.11.69): 655 machines set once at server start (184 A · 339 B · 132 C), by asset code, criticality only. Data in `server/seed/bfl_criticality.json`; the 61 BFL machines not in the list keep B. Review sheet: `docs/BFL_criticality_review.xlsx`.
+
+## CMMS b618 — 2026-12-03 (LINE packing card: total first)
+- The day's total (t, pallets, bags, lots, change vs the day before) now opens the card, big, in the orange header;
+  the phone notification line starts with it too ("📦 60.3 t · 120 pallets — Packing PC 02/12/2026 …").
+
+## CMMS b617 — 2026-12-03 (daily packing report to the LINE group)
+- System settings › LINE alerts › "Daily packing report → LINE": every morning at the set time (default 08:15)
+  a LINE card (Flex message) for the production day that just ended (08:00 → 08:00) goes to the chosen group:
+  total t / pallets / bags / lots with the change vs the day before, the three shifts, each packing machine,
+  top 5 products, issues (waiting packing check, rejected by FG, checker blocks) and an "Open dashboard" button.
+  Same numbers as the Packing dashboard (fg._pd_shift). One card = one message per group member.
+- Preview on the page (drawn the way LINE shows it), Send now for any production day, plant choice, last result.
+  A server that was off at the set time sends when it starts (same day). CMMS_LINE_REPORT=0 turns the loop off.
+- linebot.py: pack_report_data / pack_report_flex / send_pack_report, /api/line/report/preview, /report/send.
+
+## CMMS b616 — 2026-12-03 (LINE alerts: "last call from LINE" on the page)
+- The webhook records the last call it got from LINE (time, accepted / refused and why, events) and the page shows
+  it under step 2: nothing yet = LINE cannot reach the address (Use webhook off / Verify fails / tunnel blocks it);
+  refused = the Channel secret is not the one of the channel LINE calls from; received · join = the group is in.
+
+## CMMS b615 — 2026-12-03 (LINE alerts page opens again once the token is saved)
+- With a working token saved, the page showed this month's usage through n0(), a helper that exists in FG Stock
+  but not in the CMMS page — so the page stopped opening. It now uses the CMMS page's own n0f().
+
+## CMMS b614 — 2026-12-03 (LINE alerts page: real error text, Test saves first)
+- A refused Save / Test showed only "api". The page now shows the server's own reason (e.g. "save the channel
+  access token first", "token is wrong or expired", "choose the group first").
+- "Send a test" saves what is typed first. The token / secret boxes no longer take the browser's saved login
+  password (autocomplete new-password), and are checked before saving: the long-lived token is ~170 characters,
+  the channel secret 32 characters (0-9 a-f).
+
+## CMMS b613 — 2026-12-03 (System settings › LINE alerts)
+- LINE Notify closed (31 Mar 2025). New admin page ตั้งค่าระบบ › แจ้งเตือน LINE / LINE alerts sends to a LINE group
+  through a LINE Official Account (Messaging API): paste the Channel access token + Channel secret, put the
+  webhook URL shown on the page into LINE (https, public address), allow the account to join groups, invite it
+  into the group — the group appears on the page (the bot answers "connected" in the group, a free reply).
+  Pick it, switch on, Save, Send a test. The page shows this month's usage against the plan's quota.
+- New server/linebot.py: /api/line (settings, admin), /api/line/test, /api/line/webhook (no login, checked with
+  the channel secret signature). linebot.send(text) is the one call for future alerts — never blocks or raises;
+  the last result (OK / why it failed) is shown on the page. Settings in data/line.json (not in the database).
+- Cost note on the page: one push to a group counts once PER MEMBER against the free monthly quota.
+
+## CMMS b612 — 2026-12-02 (server manager: quieter service button, public-link reason)
+- The red "Remove the Windows service" button is now a grey "Service options ▾" menu: Open Windows
+  Services · Remove the Windows service... (still asks to confirm and for administrator).
+- Public link: when it is not reachable the panel says why (e.g. HTTP 502, timed out, TLS error);
+  it is rechecked every 16 s, so right after a start it can take ~20 s to turn "reachable".
+- File: tools/smartfactory/BFLSmartFactory.cs — run build.bat again.
+
+## CMMS b611 — 2026-12-02 (server manager: public-link check works)
+- "Public link: tunnel running but the link does not answer yet" while the link worked: the panel's check
+  used .NET Framework's default TLS 1.0, which Cloudflare refuses. It now uses TLS 1.2.
+- File: tools/smartfactory/BFLSmartFactory.cs — run build.bat again.
+
+## CMMS b610 — 2026-12-02 (server manager: correct status when the CMMS runs as the Windows service)
+- Running as the service (SYSTEM account), the panel showed Memory 0 MB, no uptime and "Public tunnel: NOT
+  running": Windows hides another account's process paths / command lines from a normal user, so the
+  CMMS's processes were not found. They are now also found as the children of the service process.
+- "Public link" is now checked for real: the panel asks <public link>/api/health every ~16 s and says
+  reachable / not reachable (instead of only looking for the tunnel process).
+- "The CMMS stopped by itself" is no longer reported while the Windows service is running or starting it
+  (e.g. right after installing the service, when the old VS Code copy is stopped).
+- Errors only no longer shows the tunnel's normal "context canceled / request ended abruptly" lines.
+- build.bat builds BFLSmartFactory.new.exe and swaps it in (the exe is in use by the panel and the service):
+  stops the service a few seconds, closes the panel, replaces the file, starts the service and the panel.
+- Files: tools/smartfactory/BFLSmartFactory.cs, tools/smartfactory/build.bat — run build.bat again.
+
+## CMMS b609 — 2026-12-02 (BFLSmartFactory.exe — Windows service + server manager)
+- One real Windows program, BFLSmartFactory.exe (built on the PC by tools\smartfactory\build.bat with the
+  C# compiler inside Windows; no Visual Studio, nothing to download):
+  * the control panel: status (running / starting / stopped, version, uptime, memory, public tunnel),
+    Start / Stop / Restart, Open CMMS / public link / folders, live log with "Errors only", tray icon,
+    "open at Windows log-on", close = keep in tray, a "BFL Smart Factory" desktop icon;
+  * the Windows service "BFL Smart Factory (CMMS)" (BFLSmartFactory.exe --service): runs python run.py
+    hidden, starts with the PC (delayed auto, before anyone logs in), restarts the CMMS if it stops
+    (5 s, backing off to 60 s), Windows restarts the service itself on failure; output to
+    data\logs\server-console.log (rotated at 20 MB).
+  * "Install as Windows service" / "Remove the Windows service" in the panel — asks for administrator
+    once; the service is set so any signed-in user can start / stop it from the panel afterwards.
+- Without the service it still works (starts the CMMS as a hidden background program).
+- Supersedes the PowerShell panel of b608 (kept in tools\ but no longer needed).
+- Files: tools/smartfactory/BFLSmartFactory.cs, tools/smartfactory/build.bat.
+
+## CMMS b608 — 2026-12-02 (Server Control Panel — start / stop / restart without VS Code)
+- New Windows app "BFL Smart Factory - Server Control Panel" (tools\CMMS-Control-Panel.ps1; open it with
+  "CMMS Control Panel.bat" or the "BFL Smart Factory" desktop icon it makes on first run).
+  Status (running / starting / stopped, version, uptime, memory, public tunnel), Start / Stop / Restart,
+  Open CMMS / public link / folders, live server log with an "Errors only" switch (errors and tracebacks
+  in red), tray icon with Start / Stop / Restart, and options: start the server when the panel opens,
+  restart it if it stops by itself, start with Windows (at log-on, in the tray), close = keep in tray.
+- The server it starts runs hidden; its output goes to data\logs\server-console.log (rotated at 20 MB).
+  Panel events go to data\logs\control-panel.log. Settings: data\control-panel.json.
+- Also: Start CMMS.bat (minimized window, no pip install, refuses to start twice), Stop CMMS.bat (stops
+  only the CMMS folder's processes, whole tree incl. tunnel), Restart CMMS.bat, Install requirements.bat.
+- No install needed: Windows PowerShell 5.1 + WinForms.
+
+## FG Stock b607 — 2026-11-30 (Sales2 truck loads: own-brand loading from the Sales2 file)
+- Own-brand sales come from Sales2. Checker PC › ใบจัดรถ Sales2 / Sales2 truck loads: upload the Sales2
+  "รายงานจัดสินค้าขึ้นรถ" (ReportPickingOrder .xlsx) — every truck load (PL…) is read with its vehicle, area,
+  plan / ship dates, note, and per customer the DO numbers and the products + quantities. Uploading the same
+  file again updates it (bags already loaded stay booked). Sales2 customers join the customer list.
+  Test file 29/11: 27 truck loads, 1,690 lines, 121 customers, 372 Sales2 codes.
+- Checker PC › จับคู่รหัส Sales2 / Sales2 code matching: each Sales2 code (DC11) is matched ONCE to its FG
+  code(s) (FG020000608 — several allowed, e.g. a customer variant) or marked "not a plant product" (litter,
+  treats, pads …). Suggestions come from FG product names (whole word: RD21 is not taken from "Bird21%").
+  Bulk: accept every single suggestion · mark every code with no suggestion as not a plant product.
+- Pallet Loader (phone): "🚚 Load a Sales2 truck" → choose the PL (kept 24 h on the phone). Each scanned pallet
+  is matched to that truck's order line for the product: one customer → automatic, several → the loader taps
+  the customer (bags left shown). Customer, PL no., plate and DO numbers are filled in; ordered / loaded / left
+  are shown, with a warning (and a question) when the pallet is more than what is left. A product not on the
+  truck: don't load, or load it for another customer. Truck list (progress per customer) and "truck loaded".
+  No truck chosen = OEM / other customer, exactly as before (customer popup).
+- Server: new server/sales2.py (/api/fg/s2/…: upload, loads, loads/{id}, match, map, map/auto, status);
+  fg_release gets s2_load_id / s2_line_id; /issue checks the line is on the truck and is the scanned product.
+  Loading more than ordered is allowed but logged ("OVER the order by …"). Bags rejected by the checker do not count.
+
 ## FG Stock b605 — 2026-11-29 (Report files: Excel always matches the preview)
 - An Excel in Report files was a snapshot taken when it was saved. "Finish lot" saves one also when the lot is
   PAUSED ("will come back"), so a lot paused before lunch kept an Excel with only the morning pallets

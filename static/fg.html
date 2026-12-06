@@ -334,7 +334,7 @@ let ME=null,PAGE='home',CNT={};
 let FN='';
 const FN_PAGES={packing:['slip','pkdash','lotdash','ovr','shrep','rfiles','pmaster'],packcheck:['pscan','papproved','pkdash','lotdash','ovr','shrep','rfiles'],   // b562: + Packing dashboard
   receiver:['recv','myrecv'],issuer:['issue','myissue'],
-  checker:['home','shdash','isrep','trace','queue','ovr','hrecv','hrel','stock','card','daily','rfiles','paudit','packing','lists','prod','cust','people'],   // b544: checker PC also gets the master pages
+  checker:['home','shdash','isrep','trace','queue','s2','s2map','ovr','hrecv','hrel','stock','card','daily','rfiles','paudit','packing','lists','prod','cust','people'],   // b544: checker PC also gets the master pages
   admin:['paudit','packing','lists','prod','cust','people','users','accimp','accarch']};      // admin's setup pages live in the Warehouse function
 const isAdmin=()=>!!(ME&&(ME.fg_roles||[]).includes('admin'));
 // b570: FG Viewer (read only) — the pages ticked for this person in CMMS › Manage › Users (ME.fg_pages)
@@ -369,6 +369,9 @@ const fmtT=s=>s?fmtD(s.slice(0,10))+' '+s.slice(11,16):'-';
 const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const daysAgo=n=>new Date(Date.now()-n*864e5-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
 function toggleLang(){LANG=TH()?'EN':'TH';try{localStorage.setItem('bflfp_lang',LANG)}catch(e){}hdr();buildNav();go(PAGE,true);}
+/* b627: one language for every app. The choice is kept in this browser (bflfp_lang) and
+   an app already open in another tab switches the moment it is changed anywhere. */
+window.addEventListener('storage',e=>{if(e.key==='bflfp_lang'&&e.newValue&&e.newValue!==LANG)toggleLang();});
 
 /* b545 — a sign-in that has ended (account switched off, 1 / 30 days passed, or an old
    server without saved sign-ins restarted) stops the screen at ONCE: no more polling with a
@@ -485,6 +488,8 @@ function pages(){return [
   ['issue',IC.truck,L('โหลด (สแกน)','Load pallet (scan)'),'issue',''],
   ['myissue',IC.outbox,L('งานจ่ายออกของฉัน','My issue jobs'),'issue',''],
   ['queue',IC.queue,L('คิวตรวจสอบ','Checker queue'),'check','q'],
+  ['s2',IC.issue,L('ใบจัดรถ Sales2','Sales2 truck loads'),'check',''],          // b607
+  ['s2map',IC.master,L('จับคู่รหัส Sales2','Sales2 code matching'),'check',''],
   ['hrecv',IC.hin,L('ประวัติรับเข้า','Receive history'),'check',''],
   ['hrel',IC.hout,L('ประวัติจ่ายออก','Release history'),'check',''],
   ['stock',IC.boxes,L('สต็อกคงเหลือ','Stock balance'),'check',''],
@@ -520,7 +525,7 @@ function go(p,keep){
   PAGE=p;if(!keep)history.replaceState(null,'','#'+p);
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.id==='nv-'+p||b.id==='nb-'+p));
   stopScan();closeDlg();
-  ({home:pgHome,shdash:pgShDash,pkdash:pgPkDash,lotdash:pgLotDash,isrep:pgIsRep,trace:pgTrace,myrecv:pgMyRecv,myissue:pgMyIssue,slip:pgSlip,slips:pgSlips,slipchk:pgSlipChk,pscan:pgPScan,papproved:pgPApproved,paudit:pgPAudit,lists:pgLists,recv:pgRecv,issue:pgIssue,queue:pgQueue,hrecv:()=>pgHist('recv'),hrel:()=>pgHist('issue'),stock:pgStock,card:pgCard,
+  ({s2:pgS2,s2map:pgS2Map,home:pgHome,shdash:pgShDash,pkdash:pgPkDash,lotdash:pgLotDash,isrep:pgIsRep,trace:pgTrace,myrecv:pgMyRecv,myissue:pgMyIssue,slip:pgSlip,slips:pgSlips,slipchk:pgSlipChk,pscan:pgPScan,papproved:pgPApproved,paudit:pgPAudit,lists:pgLists,recv:pgRecv,issue:pgIssue,queue:pgQueue,hrecv:()=>pgHist('recv'),hrel:()=>pgHist('issue'),stock:pgStock,card:pgCard,
     daily:pgDaily,shrep:pgShRep,rfiles:pgRFiles,pmaster:pgPMaster,ovr:pgOvr,packing:pgPacking,prod:pgProd,cust:pgCust,people:pgPeople,users:pgUsers,accimp:pgAccImp,accarch:pgAccArch}[p])();
   window.scrollTo(0,0);
 }
@@ -1666,12 +1671,115 @@ let IS=null;
 function pgIssue(){
   IS=null;CK={};
   $('#app').innerHTML=`<div class="ph"><h1>${L('โหลดพาเลท','Pallet Loader')}</h1><p class="sub">${L('สแกน QR ใบพาเลท หรือพิมพ์เลขล็อต','Scan the pallet-slip QR, or type a lot number')}</p>
+   ${is2Bar()}
    ${scanBox(L('สแกนพาเลทเพื่อจ่าย','Scan pallet to issue'),'onIssueScan','#7C3AED',L('หรือพิมพ์เลขล็อต แล้วกด Enter','or type a lot number, then Enter'))}<div id="isBody"></div></div>`;
+  is2Progress();
+}
+/* ════════ b607 — Sales2 truck (own brand) ════════
+   The checker PC uploads the Sales2 loading report (one PL per truck). The loader chooses the truck once
+   (kept on this phone 24 h); each scanned pallet is matched to the truck's order line for that product
+   (Sales2 code → FG code matching list) — customer, PL no., plate and DO are filled in by themselves, and
+   the bags are counted against the bags ordered. No truck chosen = OEM / other customer (customer popup). */
+const IS2K='bflfp_is2';
+function is2(){try{const v=JSON.parse(localStorage.getItem(IS2K)||'null');if(v&&v.id&&Date.now()-(v.t||0)<24*3600e3)return v;}catch(e){}return null;}
+function is2Set(T){try{if(T)localStorage.setItem(IS2K,JSON.stringify({id:T.id,pl:T.pl_no,veh:T.vehicle||'',area:T.area||'',t:Date.now()}));else localStorage.removeItem(IS2K);}catch(e){}}
+function is2Bar(){
+  const T=is2();
+  if(!T)return `<div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 12px">
+    <div style="flex:1;min-width:150px"><b>${L('ลูกค้า OEM / อื่น ๆ','OEM / other customer')}</b><div class="muted" style="font-size:12.5px">${L('สแกนได้เลย — แอปจะถามชื่อลูกค้า','scan below — the app asks the customer')}</div></div>
+    <button class="btn" style="border-color:#0D9488;color:#0F766E;min-height:48px" onclick="is2Pick()">🚚 ${L('โหลดรถตามใบจัดรถ Sales2 (แบรนด์เรา)','Load a Sales2 truck (own brand)')}</button></div>`;
+  return `<div class="card" style="border:2px solid #0D9488;background:#F0FDFA;padding:10px 12px;display:grid;gap:8px">
+    <div style="display:flex;gap:8px;align-items:flex-start"><span style="font-size:22px">🚚</span><div style="flex:1;min-width:0">
+     <b class="mono" style="font-size:16px">${esc(T.pl)}</b> <span class="muted">Sales2</span><div style="font-weight:600">${esc(T.veh)}</div>
+     ${T.area?`<div class="muted" style="font-size:12.5px">${esc(T.area)}</div>`:''}<div id="is2P" class="muted" style="font-size:13px"></div></div></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">
+     <button class="btn sm" style="min-height:40px" onclick="is2Show()">📋 ${L('รายการรถคันนี้','Truck list')}</button>
+     <button class="btn sm" style="min-height:40px" onclick="is2Pick()">${L('เปลี่ยนรถ','Change truck')}</button>
+     <button class="btn sm" style="min-height:40px" onclick="is2Set(null);go('issue')">OEM / ${L('อื่น ๆ','other')}</button></div></div>`;
+}
+async function is2Progress(){
+  const T=is2(),el=$('#is2P');if(!T||!el)return;
+  try{const d=await api('/api/fg/s2/loads/'+T.id),x=d.load;
+    el.innerHTML=`${L('โหลดแล้ว','Loaded')} <b>${n0(x.loaded)}</b> / ${n0(x.ordered)} · ${x.done_lines}/${x.plant_lines} ${L('รายการครบ','lines done')}`
+      +(x.status==='done'?` · <b style="color:#B91C1C">${L('ปิดรถแล้ว','truck closed')}</b>`:'')
+      +(x.todo?`<div style="color:#92400E">${L(`${x.todo} รายการยังไม่จับคู่รหัส (Checker PC)`,`${x.todo} line(s) not matched yet (checker PC)`)}</div>`:'');}
+  catch(e){el.textContent=e.message||e;}
+}
+async function is2Pick(){
+  dlg(`<h2>🚚 ${L('เลือกรถ (ใบจัดรถ Sales2)','Choose the truck (Sales2 load)')}</h2><div id="is2L">${LOADH}</div>
+   <div class="btns" style="justify-content:flex-end;margin-top:8px"><button class="btn" onclick="closeDlg()">${L('ปิด','Close')}</button></div>`);
+  let d;try{d=await api('/api/fg/s2/loads?days=2&status=open');}catch(e){$('#is2L').innerHTML=err(e);return;}
+  const B=$('#is2L');if(!B)return;
+  B.innerHTML=d.loads.length?`<div style="display:grid;gap:8px;max-height:60vh;overflow:auto">${d.loads.map(x=>`<button class="btn" style="display:block;text-align:left;min-height:64px;padding:8px 12px;white-space:normal" onclick='is2Go(${esc(JSON.stringify({id:x.id,pl_no:x.pl_no,vehicle:x.vehicle,area:x.area}))})'>
+     <div style="display:flex;justify-content:space-between;gap:8px"><b class="mono">${esc(x.pl_no)}</b><span class="muted">${x.ship_date?fmtD(x.ship_date):''}</span></div>
+     <div style="font-weight:600">${esc(x.vehicle)}</div><div class="muted" style="font-size:12.5px">${esc(x.area||'')}${x.area?' · ':''}${x.customers} ${L('ลูกค้า','customers')} · ${L('โหลดแล้ว','loaded')} ${n0(x.loaded)}/${n0(x.ordered)}${x.todo?` · <span style="color:#92400E">${x.todo} ${L('ยังไม่จับคู่','not matched')}</span>`:''}</div></button>`).join('')}</div>`
+    :`<div class="msg m-warn">${L('ยังไม่มีใบจัดรถ Sales2 ของวันนี้ — ให้ Checker PC อัปโหลดไฟล์ Sales2 ก่อน','No Sales2 truck loads for today — ask the checker PC to upload the Sales2 file')}</div>`;
+}
+function is2Go(T){is2Set(T);closeDlg();go('issue');}
+async function is2Show(){
+  const T=is2();if(!T)return;
+  dlg(`<h2>📋 ${esc(T.pl)} · ${esc(T.veh)}</h2><div id="is2S">${LOADH}</div>`);
+  let d;try{d=await api('/api/fg/s2/loads/'+T.id);}catch(e){$('#is2S').innerHTML=err(e);return;}
+  const g={};d.lines.filter(x=>x.state==='ok'&&!x.removed).forEach(x=>{(g[x.cust_code]=g[x.cust_code]||{n:x.cust_name,do:x.do_no,ls:[]}).ls.push(x);});
+  const X=d.load,skip=d.lines.filter(x=>x.state==='skip').length;
+  $('#is2S').innerHTML=`<div class="muted" style="margin-bottom:8px">${L('โหลดแล้ว','Loaded')} <b>${n0(X.loaded)}</b> / ${n0(X.ordered)} · ${X.done_lines}/${X.plant_lines} ${L('รายการครบ','lines done')}${skip?` · ${skip} ${L('รายการไม่ใช่สินค้าโรงงาน (ไม่ต้องโหลดที่นี่)','lines are not plant products (not loaded here)')}`:''}</div>
+   ${X.todo?`<div class="msg m-warn">${L(`${X.todo} รายการยังไม่จับคู่รหัส Sales2 → FG — แจ้ง Checker PC`,`${X.todo} line(s): Sales2 code not matched to an FG code yet — tell the checker PC`)}</div>`:''}
+   <div style="max-height:52vh;overflow:auto;display:grid;gap:8px">${Object.entries(g).map(([k,c])=>`<div class="card" style="padding:8px 10px;margin:0">
+     <b class="mono">${esc(k)}</b> ${esc(c.n)}<div class="muted" style="font-size:11.5px">${esc(c.do)}</div>
+     ${c.ls.map(x=>`<div style="display:flex;gap:8px;align-items:center;border-top:1px solid #F1F5F9;padding-top:4px;margin-top:4px;font-size:13px">
+       <span style="width:18px">${x.left<=0?'✅':''}</span><b class="mono" style="min-width:52px">${esc(x.s2_code)}</b><span style="flex:1;min-width:0">${esc(x.s2_name)}</span>
+       <b style="white-space:nowrap;color:${x.left<=0?'#166534':'#1E293B'}">${n0(x.loaded)}/${n0(x.qty)}</b> <span class="muted" style="font-size:11.5px">${esc(x.unit)}</span></div>`).join('')}</div>`).join('')
+     ||`<div class="muted">${L('ไม่มีสินค้าโรงงานในรถคันนี้ (หรือยังไม่ได้จับคู่รหัส)','No plant products on this truck (or codes not matched yet)')}</div>`}</div>
+   <div class="btns" style="justify-content:space-between;margin-top:10px"><button class="btn" onclick="closeDlg()">${L('ปิด','Close')}</button>
+    <button class="btn ok" onclick="is2Done()">✓ ${L('โหลดรถคันนี้เสร็จแล้ว','This truck is loaded')}</button></div>`;
+}
+async function is2Done(){
+  const T=is2();if(!T)return;
+  if(!confirm(L(`ปิดรถ ${T.pl}? (เปิดใหม่ได้ที่ Checker PC)`,`Close truck ${T.pl}? (the checker PC can open it again)`)))return;
+  try{await post('/api/fg/s2/loads/'+T.id+'/status',{done:true});}catch(e){alert(e.message||e);return;}
+  is2Set(null);closeDlg();go('issue');
+}
+async function is2Match(T){
+  let m;try{m=await api(`/api/fg/s2/match?load=${T.id}&product=${encodeURIComponent(IS.stock.product_id)}`);}catch(e){$('#isBody').innerHTML=err(e);return;}
+  const ls=m.lines,open=ls.filter(x=>x.left>0);
+  if(!ls.length){
+    dlg(`<h2>⚠️ ${L('สินค้านี้ไม่อยู่ในใบจัดรถ','This product is not on the truck order')}</h2>
+     <div class="card ro" style="margin-bottom:10px"><b>${esc(IS.stock.product_id)}</b> · ${esc(IS.stock.product_name||'')}<div class="muted">${esc(T.pl)} · ${esc(T.veh)}</div></div>
+     ${m.unmatched_codes.length?`<div class="msg m-warn">${L(`รถคันนี้มีรหัส Sales2 ที่ยังไม่จับคู่ ${m.unmatched_codes.length} รหัส — ถ้าสินค้านี้อยู่ในรถจริง ให้ Checker PC จับคู่รหัสก่อน`,`${m.unmatched_codes.length} Sales2 code(s) on this truck are not matched yet — if this product IS on the truck, ask the checker PC to match the code`)}</div>`:''}
+     <div style="display:grid;gap:8px"><button class="btn big" onclick="closeDlg();isStep('cancel','not on Sales2 order');go('issue')">${L('ไม่โหลด — สแกนพาเลทอื่น','Do not load — scan another pallet')}</button>
+      <button class="btn" onclick="closeDlg();IS.s2=null;isCustAsk(isConfirm)">${L('โหลดให้ลูกค้าอื่น (OEM / นอกใบจัดรถ)','Load for another customer (OEM / not on this order)')}</button></div>`);
+    icModal();return;
+  }
+  if(ls.length===1||open.length===1)return is2Use(T,ls.length===1?ls[0]:open[0],ls,isConfirm);
+  is2Lines(T,ls,isConfirm);
+}
+let IS2PICK=null;
+function is2Lines(T,ls,after){
+  IS2PICK={T,ls,after};
+  dlg(`<h2>${L('โหลดให้ลูกค้ารายไหน?','Which customer is this pallet for?')}</h2>
+   <div class="muted" style="margin:-4px 0 10px">${esc(IS.stock.product_id)} · ${esc(IS.stock.product_name||'')} — ${L('มีหลายลูกค้าสั่งสินค้านี้ในรถคันนี้','several customers on this truck ordered it')}</div>
+   <div style="display:grid;gap:8px;max-height:56vh;overflow:auto">${ls.map((x,i)=>`<button class="btn" style="display:block;text-align:left;white-space:normal;min-height:60px;padding:8px 12px;${x.left<=0?'opacity:.6':''}" onclick="is2Use(null,${i})">
+     <div><b class="mono">${esc(x.cust_code)}</b> ${esc(x.cust_name)}</div><div class="muted" style="font-size:12px">${esc(x.s2_code)} · ${esc(x.do_no)}</div>
+     <div style="font-size:13px">${L('สั่ง','ordered')} <b>${n0(x.qty)}</b> · ${L('โหลดแล้ว','loaded')} <b>${n0(x.loaded)}</b> · ${L('เหลือ','left')} <b style="color:${x.left>0?'#0F766E':'#166534'}">${n0(x.left)}</b> ${esc(x.unit)}${x.left<=0?' ✅':''}</div></button>`).join('')}</div>
+   <div class="btns" style="justify-content:flex-end;margin-top:8px"><button class="btn" onclick="is2Cancel()">${L('ยกเลิก','Cancel')}</button></div>`);
+  icModal();
+}
+function is2Cancel(){closeDlg();const P=IS2PICK;IS2PICK=null;if(P&&P.after===isLoad)return;isStep('cancel','at Sales2 customer');go('issue');}
+function is2Use(T,x,ls,after){
+  if(T===null){const P=IS2PICK;T=P.T;ls=P.ls;after=P.after;x=ls[x];}
+  IS2PICK=null;
+  if(!IS.customers.some(c=>c.code===x.cust_code))IS.customers.push({code:x.cust_code,name:x.cust_name});
+  const f=IS.form;f.customer_id=x.cust_code;f.release_no=T.pl;f.plate=(T.veh||'').slice(0,30);f.memo=(x.do_no||'').slice(0,200);
+  if(IS.release_types.includes('ขาย'))f.release_type='ขาย';
+  IS.s2={load:T.id,pl:T.pl,veh:T.veh,line:x,lines:ls};
+  isStep('customer',`Sales2 ${T.pl} · ${x.cust_code} · ${x.s2_code}`);closeDlg();after();
 }
 async function onIssueScan(text){
   const B=$('#isBody');B.innerHTML=`<div class="card">${L('กำลังค้นหา…','Looking up…')}</div>`;
   try{IS=await post('/api/fg/scan/issue',{text});}catch(e){B.innerHTML=err(e);return;}
   IS.form={qty:IS.qty_default,customer_id:'',release_type:IS.release_types[0],plate:'',release_no:'',memo:''};IS.mode='';ISPH=null;
+  IS.s2=null;
+  const T=is2();if(T){is2Match(T);return;}   // b607: Sales2 truck chosen -> the truck's order decides the customer
   isCustAsk(isConfirm);    // b575: which customer — once per load, then "same as before?"
 }
 /* ════════ b575 — the load's customer, asked right after the scan ════════
@@ -1810,27 +1918,39 @@ function isLoad(){
   $('#app').innerHTML=`<div class="ph">${isSteps(3)}${isHead()}
    <div class="msg ${IS.mode==='full'?'m-ok':'m-warn'}" style="font-weight:600">${IS.mode==='full'?L('ทั้งพาเลท','Full pallet'):L('บางส่วน','Part')} · ${n0(f.qty)} ${esc(s.unit)}${IS.mode==='part'?` ${L('จาก','of')} ${n0(av)}`:''}${s.weight_unit?` · ${n0(f.qty*s.weight_unit)} kg`:''}${IS.mode==='part'?`<div style="font-weight:500;margin-top:4px">${L('เหลือ','Left')} ${n0(av-f.qty)} ${esc(s.unit)} → ${L('ใบพาเลทใหม่','new pallet slip')}</div>`:''}</div>
    <div class="card" style="display:grid;gap:10px">
-    <div class="f"><span>${L('ลูกค้า','Customer')} *</span><div style="display:flex;gap:8px;align-items:center;border:1px solid #CBD5E1;border-radius:10px;padding:8px 10px;background:#F8FAFC">
+    ${IS.s2?is2Box():`<div class="f"><span>${L('ลูกค้า','Customer')} *</span><div style="display:flex;gap:8px;align-items:center;border:1px solid #CBD5E1;border-radius:10px;padding:8px 10px;background:#F8FAFC">
      <div style="flex:1;min-width:0"><b class="mono">${esc(f.customer_id||'—')}</b> <span>${esc((IS.customers.find(x=>x.code===f.customer_id)||{}).name||'')}</span></div>
-     <button class="btn sm" onclick="isCustChange()">${L('เปลี่ยน','Change')}</button></div></div>
+     <button class="btn sm" onclick="isCustChange()">${L('เปลี่ยน','Change')}</button></div></div>`}
     <label class="f">${L('ประเภทจ่าย','Release type')} *<select class="in" id="isT">${IS.release_types.map(t=>`<option ${t===f.release_type?'selected':''}>${esc(t)}</option>`).join('')}</select></label>
     <label class="f">${L('ทะเบียนรถ','Truck plate')}<input class="in" id="isP" value="${esc(f.plate)}"></label>
     <label class="f">${L('เลขที่ใบจ่าย / แผน','Release no. / plan')}<input class="in" id="isN" value="${esc(f.release_no)}"></label>
     <label class="f">${L('หมายเหตุ','Memo')}<input class="in" id="isM" value="${esc(f.memo)}"></label></div><div id="isE"></div>
    <div class="foot"><button class="btn" onclick="isKeep();isStep('back','to pallet details');isConfirm()">${L('ย้อนกลับ','Back')}</button><button class="btn ok" id="isGo" onclick="isSave()">${L('ยืนยันโหลด → ตัดสต็อก','Confirm load → reduce stock')}</button></div></div>`;
 }
+function is2Box(){
+  const S=IS.s2,x=S.line,q=IS.form.qty,over=q>x.left+1e-9,many=S.lines.length>1;
+  return `<div class="f"><span>🚚 ${L('ใบจัดรถ Sales2','Sales2 truck order')}</span><div style="border:1px solid #5EEAD4;background:#F0FDFA;border-radius:10px;padding:8px 10px;display:grid;gap:2px">
+    <div style="display:flex;gap:8px;align-items:center"><div style="flex:1;min-width:0"><b class="mono">${esc(S.pl)}</b> · ${esc(S.veh)}</div>${many?`<button class="btn sm" onclick="isKeep();is2Lines({id:IS.s2.load,pl:IS.s2.pl,veh:IS.s2.veh},IS.s2.lines,isLoad)">${L('เปลี่ยนลูกค้า','Change customer')}</button>`:''}</div>
+    <div><b class="mono">${esc(x.cust_code)}</b> ${esc(x.cust_name)}</div>
+    <div class="muted" style="font-size:12.5px">${esc(x.s2_code)} · ${esc(x.s2_name)}</div><div class="muted" style="font-size:12px">${esc(x.do_no)}</div>
+    <div style="font-size:13.5px">${L('สั่ง','Ordered')} <b>${n0(x.qty)}</b> · ${L('โหลดแล้ว','loaded')} <b>${n0(x.loaded)}</b> · ${L('เหลือ','left')} <b>${n0(x.left)}</b> ${esc(x.unit)}</div></div></div>
+   ${over?`<div class="msg m-bad">${L(`เกินใบสั่ง: เหลือให้โหลด ${n0(x.left)} แต่พาเลทนี้ ${n0(q)} — กลับไปเลือก "บางถุง" แล้วใส่ ${n0(x.left)}`,`More than the order: ${n0(x.left)} left to load, this pallet is ${n0(q)} — go back and choose "Only a few bags" with ${n0(x.left)}`)}</div>`:''}`;
+}
 function isKeep(){const f=IS.form;const t=$('#isT');if(!t)return;f.release_type=t.value;f.plate=$('#isP').value;f.release_no=$('#isN').value;f.memo=$('#isM').value;}
 async function isSave(){
   isKeep();const f=IS.form,s=IS.stock;
   if(!IS.customers.some(c=>c.code===f.customer_id)){isCustChange();return;}
-  {const c=IS.customers.find(x=>x.code===f.customer_id);if(c)isSetLast(c);}   // b575: keep the release type with it
+  if(IS.s2){const x=IS.s2.line;if(f.qty>x.left+1e-9&&!confirm(L(`เกินใบสั่ง ${n0(f.qty-x.left)} ${x.unit} — ยืนยันโหลดเกิน?`,`${n0(f.qty-x.left)} ${x.unit} more than the order — load anyway?`)))return;}
+  else{const c=IS.customers.find(x=>x.code===f.customer_id);if(c)isSetLast(c);}   // b575: keep the release type with it
   const checks={};['product','lot','qty','customer','type','plate'].forEach(k=>checks[k]={v:'ok'});   // confirmed on the "correct?" screen + this summary
   const b=Object.assign({decision:'approve',stock:s,checks,mode:IS.mode,flow:IS.flow},f);
   if(IS.mode==='part'){b.photo=ISPH.data;b.photo_at=ISPH.at;}
+  if(IS.s2){b.s2_line_id=IS.s2.line.id;b.s2_load_id=IS.s2.load;}     // b607
   $('#isGo').disabled=true;
   let r;try{r=await post('/api/fg/issue',b);}catch(e){$('#isGo').disabled=false;$('#isE').innerHTML=err(e);return;}
   doneScreen(true,L('จ่ายออกแล้ว — ตัดสต็อก','Issued — stock reduced'),[(r.mode==='full'?L('ทั้งพาเลท','Full pallet'):L('บางถุง','Few bags'))+` · ${n0(r.qty)} ${s.unit} · ${f.customer_id}`,
     ...(r.new_slip?[L(`เหลือ ${n0(r.new_slip.qty)} ${s.unit} → ใบพาเลทใหม่ #${r.new_slip.pallet_no} (Checker PC พิมพ์ A4) — ใบเก่าใช้ไม่ได้แล้ว`,`${n0(r.new_slip.qty)} ${s.unit} left → new pallet slip #${r.new_slip.pallet_no} (checker PC prints it on A4) — the old slip is no longer valid`)]:[]),
+    ...(IS.s2?[`🚚 ${IS.s2.pl} · ${IS.s2.line.cust_code} · ${IS.s2.line.s2_code}: ${L('เหลือ','left')} ${n0(Math.max(0,IS.s2.line.left-r.qty))} ${IS.s2.line.unit}`]:[]),
     L('บันทึกทุกขั้นตอนไว้ในประวัติแล้ว','Every step is saved in the audit trail.'),L('รอ Checker ยืนยันบน PC','Now waiting for the Checker PC.')],'issue','#7C3AED');
 }
 
@@ -2083,7 +2203,10 @@ async function qPdf(){
 }
 /* b556 — the form is its own page: printed from a hidden frame (no extra Chrome window) and sent to the
    server for a real PDF file. Factory logo top-left; the table stretches to fill the A4 sheet. */
-const FLOGO=()=>({PC:'/fac_pc.png?v=2',FP:'/fac_fp.png?v=2'}[ME&&ME.factory_code]||'/logo.png?v=2');
+/* b625: FP = its own mark (no text); PC = BFL logo for documents from 5 Dec 2026 08:00 (older keep the BFLPC logo) */
+const PCBFL='2026-12-05 08:00',nowLoc=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16).replace('T',' ');
+function facLogo(code,at){if(code==='FP')return '/fac_fp.png?v=2';if(code==='PC'&&String(at||nowLoc()).replace('T',' ')<PCBFL)return '/fac_pc.png?v=2';return '/logo.png?v=2';}
+const FLOGO=()=>facLogo(ME&&ME.factory_code);
 const QPCSS=`@page{size:A4 landscape;margin:8mm 9mm}*{box-sizing:border-box}
  body{font-family:'Sarabun','Leelawadee UI',Tahoma,sans-serif;margin:0;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}
  .pg{height:192mm;display:flex;flex-direction:column;page-break-after:always;break-after:page;overflow:hidden}.pg:last-child{page-break-after:auto;break-after:auto}
@@ -3019,7 +3142,7 @@ async function shrPreview(d,sh,lot,w){
 }
 function shrPrintGo(r,d,sh,lot,packs,w,pv){
   w=w||window.open('','_blank');if(!w){alert(L('อนุญาต pop-up เพื่อพิมพ์','Allow pop-ups to print'));return;}
-  const lg={BFL:'/logo.png?v=2',FP:'/fac_fp.png?v=2',PC:'/fac_pc.png?v=2'}[r.fcode]||'/logo.png?v=2';
+  const lg=facLogo(r.fcode,d?d+' 08:00':'');
   /* b538 layout = form F-WI07-PRD03-01: product / code / lot / date / shift on top; packaging, kg/bag,
      storage, machine once on row 1; pallet no. + bags on every row; no MFG / EXP; fills A4 landscape */
   const pg=(o,items,pno,pc)=>{let tr='';
@@ -3036,7 +3159,7 @@ function shrPrintGo(r,d,sh,lot,packs,w,pv){
       <thead><tr><th rowspan="2">ลำดับที่</th><th rowspan="2">ลักษณะบรรจุภัณฑ์</th><th rowspan="2">ตรวจสอบความสะอาด<br>ก่อนบรรจุ</th><th rowspan="2">น้ำหนัก/ถุง<br>(กิโลกรัม)</th><th rowspan="2">ถังบรรจุ</th><th rowspan="2">พาเลทที่</th><th rowspan="2">จำนวนถุง<br>/พาเลท</th><th colspan="2">เวลาบรรจุ</th><th rowspan="2">สถานที่จัดเก็บ</th><th rowspan="2">หมายเหตุ</th></tr><tr><th>เริ่ม</th><th>หยุด</th></tr></thead><tbody>${tr}</tbody></table>
      <div class="ft"><span>หมายเหตุ : / สะอาด &nbsp; x ไม่สะอาด &nbsp; ⊗ แก้ไขแล้ว ตรวจซ้ำสะอาด</span>
       <span class="tot"><span>จำนวนถุงรวม <b>${last?n0(o.bags||0):'ต่อหน้าถัดไป'}</b> ${last?'ถุง':''}</span><span>ยอดบรรจุรวม <b>${last?n0(o.kg):'ต่อหน้าถัดไป'}</b> ${last?'Kg.':''}</span></span></div>
-     <div class="sg"><div>(........................................)<br>หัวหน้าหน่วยงานบรรจุ</div><div>(........................................)<br>ผู้ตรวจสอบ</div></div></section>`;};
+     <div class="sg"><div>${o.head?'( '+esc(o.head)+' )':'(........................................)'}<br>หัวหน้าหน่วยงานบรรจุ</div><div>(........................................)<br>ผู้ตรวจสอบ</div></div></section>`;};
   const empty={rows_per_page:20,common:{0:{pk:'— ไม่มีพาเลทที่ผ่าน Checker ในกะนี้ —'}},pages:[[]],kg:0,product_name:'',product_code:'',lot_no:''};
   const body=(r.lots.length?r.lots:[empty]).map(o=>o.pages.map((it,i)=>pg(o,it,i+1,o.pages.length)).join('')).join('');
   w.document.open();
@@ -3272,8 +3395,8 @@ const A6CSS=`@page{size:148mm 105mm;margin:0}*{box-sizing:border-box}body{margin
 async function slipHtml(s,copy){
   const q=await qrSvgStr(s.qr);
   const dt=s.packed_at||'',row=(th,en,v,cls)=>`<tr><td class="l">${th}<br>${en}</td><td class="v ${cls||''}">${v}</td></tr>`;
-  const lg={BFL:'/logo.png?v=2',FP:'/fac_fp.png?v=2',PC:'/fac_pc.png?v=2'}[ME.factory_code]||'/logo.png?v=2';
-  return `<div class="a6"><div class="hd"><div class="lg"><img src="${location.origin+lg}" alt="Bluefalo" style="${ME.factory_code==='PC'?'height:17mm;margin:0 0 0 -2.4mm':ME.factory_code==='FP'?'margin-left:-1mm':''}"></div><div class="tt"><b>ใบพาเลท · PALLET SLIP</b><span>${copy>1?`<b style="border:1.5px solid #000;padding:0 4px;margin-right:4px">REPRINT · COPY ${copy}</b>`:''}${s.src==='split'?`<strong style="display:inline-block;font-size:9pt;border:1.5px solid #000;padding:0 4px;margin-right:4px">แบ่งจาก / SPLIT FROM #${esc(s.parent_no||'')}</strong>`:''}FG ${esc(ME.factory_code)} · ${esc(s.pack_type||'')} · ${fmtD(dt.slice(0,10))} ${esc(dt.slice(11,16))}</span></div>
+  const lg=facLogo(ME.factory_code,s.packed_at);
+  return `<div class="a6"><div class="hd"><div class="lg"><img src="${location.origin+lg}" alt="Bluefalo" style="${lg.includes('fac_pc')?'height:17mm;margin:0 0 0 -2.4mm':ME.factory_code==='FP'?'margin-left:-1mm':''}"></div><div class="tt"><b>ใบพาเลท · PALLET SLIP</b><span>${copy>1?`<b style="border:1.5px solid #000;padding:0 4px;margin-right:4px">REPRINT · COPY ${copy}</b>`:''}${s.src==='split'?`<strong style="display:inline-block;font-size:9pt;border:1.5px solid #000;padding:0 4px;margin-right:4px">แบ่งจาก / SPLIT FROM #${esc(s.parent_no||'')}</strong>`:''}FG ${esc(ME.factory_code)} · ${esc(s.pack_type||'')} · ${fmtD(dt.slice(0,10))} ${esc(dt.slice(11,16))}</span></div>
     <div class="no"><small>Pallet / Slip No.</small><b>${esc(s.pallet_no)}</b>${(s.lot_run||1)>1?`<small style="font-weight:700">รอบ RUN ${s.lot_run}</small>`:''}</div></div>
    <div class="bd"><div style="flex:1;min-width:0"><table>
     ${row('เบอร์อาหาร','Formula code',esc(s.product_code))}
@@ -3873,6 +3996,132 @@ async function cuSave(code){
   if(!b.code||!b.name){$('#ceE').innerHTML=err(L('ใส่รหัสและชื่อ','Enter a code and a name'));return;}
   try{await post('/api/fg/customers',b);closeDlg();pgCust();}catch(e){$('#ceE').innerHTML=err(e);}
 }
+/* ════════ b607 — Checker PC › Sales2 truck loads + Sales2 code matching ════════
+   Upload the Sales2 loading report (รายงานจัดสินค้าขึ้นรถ / ReportPickingOrder .xlsx) each morning; the loaders
+   then choose a truck on the phone. A Sales2 code (DC11) must be matched to FG code(s) once (Code matching) —
+   or marked "not a plant product" (litter, treats …) — before its lines can be loaded. */
+const S2={d:'',id:0,f:'plant'};
+async function pgS2(){
+  if(!S2.d)S2.d=today();
+  if(S2.id)return s2Detail();
+  $('#app').innerHTML=`<div class="ph" style="max-width:none"><h1>${L('ใบจัดรถ Sales2','Sales2 truck loads')}</h1>
+   <p class="sub">${L('อัปโหลดรายงานจัดสินค้าขึ้นรถจาก Sales2 (ไฟล์ Excel) — คนโหลดเลือกรถบนมือถือ แล้วสแกนพาเลทตามใบสั่ง','Upload the Sales2 loading report (Excel) — the loaders choose the truck on the phone and scan pallets against the order')}</p>
+   <div class="card" style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
+    <label class="btn pri" style="min-height:44px">⬆ ${L('อัปโหลดไฟล์ Sales2 (.xlsx)','Upload Sales2 file (.xlsx)')}<input type="file" accept=".xlsx" style="display:none" onchange="s2Upload(this)"></label>
+    <label class="f">${L('วันที่ส่ง','Ship date')}<input class="in" type="date" id="s2d" value="${S2.d}" onchange="S2.d=this.value;s2List()"></label>
+    <button class="btn" onclick="go('s2map')">🔗 ${L('จับคู่รหัส Sales2','Code matching')}</button>
+    <div id="s2U" style="flex:1;min-width:240px"></div></div>
+   <div id="s2B">${LOADH}</div></div>`;
+  s2List();
+}
+async function s2Upload(inp){
+  const f=inp.files&&inp.files[0];if(!f)return;const U=$('#s2U');U.innerHTML=`<span class="muted">${L('กำลังอ่านไฟล์…','Reading the file…')}</span>`;
+  try{const r=await fetch('/api/fg/s2/upload?name='+encodeURIComponent(f.name),{method:'POST',body:await f.arrayBuffer(),headers:{'Content-Type':'application/octet-stream'},credentials:'same-origin'});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok){U.innerHTML=err(new Error((d.detail&&d.detail.msg)||d.detail||('HTTP '+r.status)));return;}
+    U.innerHTML=`<div class="msg m-ok" style="margin:0">${L('อ่านแล้ว','Read')}: ${d.pls.length} ${L('คันรถ','truck loads')} (${d.loads_new} ${L('ใหม่','new')}, ${d.loads_updated} ${L('อัปเดต','updated')}) · ${n0(d.lines)} ${L('รายการ','lines')} · ${d.customers_new} ${L('ลูกค้าใหม่','new customers')}
+      ${d.codes_to_match?`<br>⚠️ ${L(`ยังไม่จับคู่รหัส ${d.codes_to_match} รหัส`,`${d.codes_to_match} Sales2 code(s) still to match`)} → <a href="#" onclick="go('s2map');return false">${L('จับคู่รหัส','Code matching')}</a>`:''}</div>`;
+    inp.value='';s2List();
+  }catch(e){U.innerHTML=err(e);}
+}
+async function s2List(){
+  const B=$('#s2B');if(!B)return;
+  let d;try{d=await api(`/api/fg/s2/loads?d=${S2.d}&days=3`);}catch(e){B.innerHTML=err(e);return;}
+  const bar=x=>{const p=x.ordered?Math.min(100,Math.round(x.loaded/x.ordered*100)):0;return `<div style="display:flex;gap:6px;align-items:center"><div style="flex:1;min-width:60px;height:8px;background:#E2E8F0;border-radius:4px;overflow:hidden"><div style="width:${p}%;height:100%;background:${p>=100?'#16A34A':'#0D9488'}"></div></div><b>${n0(x.loaded)}</b>/${n0(x.ordered)}</div>`;};
+  B.innerHTML='<div id="s2T"></div>';
+  xTable($('#s2T'),'s2loads',[XC('pl_no','PL',{cls:'mono nw'}),XC('ship_date',L('วันที่ส่ง','Ship date'),{fmt:x=>x.ship_date?fmtD(x.ship_date):'-',cls:'nw'}),
+    XC('vehicle',L('รถ','Vehicle')),XC('area',L('พื้นที่','Area')),XC('customers',L('ลูกค้า','Customers'),{r:1,num:1}),
+    XC('plant_lines',L('รายการโรงงาน','Plant lines'),{r:1,num:1,fmt:x=>`${x.done_lines}/${x.plant_lines}`}),
+    XC('loaded',L('โหลดแล้ว / สั่ง','Loaded / ordered'),{num:1,fmt:bar}),
+    XC('todo',L('ยังไม่จับคู่','Not matched'),{r:1,num:1,fmt:x=>x.todo?`<span style="color:#92400E;font-weight:700">${x.todo}</span>`:'—'}),
+    XC('status',L('สถานะ','Status'),{val:x=>x.status==='done'?L('ปิดแล้ว','closed'):L('เปิด','open'),fmt:x=>x.status==='done'?`<span class="pill p-confirmed">${L('ปิดแล้ว','closed')}</span>`:`<span class="pill p-waiting">${L('กำลังโหลด','loading')}</span>`}),
+    XC('_o','',{nf:1,fmt:x=>`<button class="btn sm pri" onclick="S2.id=${x.id};pgS2()">${L('เปิด','Open')}</button>`})],d.loads,
+    {empty:L('ยังไม่มีใบจัดรถในช่วงนี้ — อัปโหลดไฟล์ Sales2','No truck loads around this date — upload a Sales2 file'),maxH:'calc(100vh - 300px)'});
+}
+async function s2Detail(){
+  $('#app').innerHTML=`<div class="ph" style="max-width:none"><div id="s2H">${LOADH}</div><div id="s2T"></div></div>`;
+  let d;try{d=await api('/api/fg/s2/loads/'+S2.id);}catch(e){$('#s2H').innerHTML=err(e);return;}
+  const X=d.load,ST={ok:'',skip:L('ไม่ใช่สินค้าโรงงาน','not a plant product'),todo:L('ยังไม่จับคู่','not matched')};
+  const chip=(k,t,n)=>`<button class="btn sm" style="${S2.f===k?'background:#0F172A;color:#fff;border-color:#0F172A':''}" onclick="S2.f='${k}';s2Detail()">${t} · ${n}</button>`;
+  $('#s2H').innerHTML=`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn" onclick="S2.id=0;pgS2()">‹ ${L('กลับ','Back')}</button>
+    <h1 style="margin:0">🚚 <span class="mono">${esc(X.pl_no)}</span></h1><span style="flex:1"></span>
+    ${X.status==='done'?`<button class="btn" onclick="s2Status(0)">${L('เปิดรถอีกครั้ง','Open again')}</button>`:`<button class="btn ok" onclick="s2Status(1)">✓ ${L('ปิดรถ (โหลดเสร็จ)','Close truck (loaded)')}</button>`}</div>
+   <div class="card" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px 16px;margin-top:10px">
+    <div><span class="muted">${L('รถ','Vehicle')}</span><br><b>${esc(X.vehicle)}</b></div><div><span class="muted">${L('พื้นที่','Area')}</span><br><b>${esc(X.area||'-')}</b></div>
+    <div><span class="muted">${L('วันที่ส่ง / จัดรถ','Ship / plan')}</span><br><b>${X.ship_date?fmtD(X.ship_date):'-'}</b> · ${X.plan_from?fmtD(X.plan_from):''}${X.plan_to?' – '+fmtD(X.plan_to):''}</div>
+    <div><span class="muted">${L('โหลดแล้ว / สั่ง','Loaded / ordered')}</span><br><b>${n0(X.loaded)}</b> / ${n0(X.ordered)} · ${X.done_lines}/${X.plant_lines} ${L('รายการครบ','lines done')}</div>
+    ${X.note?`<div><span class="muted">${L('หมายเหตุ','Note')}</span><br><b>${esc(X.note)}</b></div>`:''}
+    <div><span class="muted">${L('ไฟล์','File')}</span><br>${esc(X.file_name)} · ${esc(X.uploaded_by)} ${esc(fmtT(X.uploaded_at))}</div></div>
+   ${X.todo?`<div class="msg m-warn">${L(`${X.todo} รายการยังไม่จับคู่รหัส — คนโหลดยังโหลดไม่ได้`,`${X.todo} line(s) not matched yet — the loader cannot load them`)} <a href="#" onclick="go('s2map');return false">${L('จับคู่รหัส','Code matching')}</a></div>`:''}
+   <div class="btns" style="margin:8px 0">${chip('plant',L('สินค้าโรงงาน','Plant products'),d.lines.filter(x=>x.state==='ok').length)}${chip('todo',L('ยังไม่จับคู่','Not matched'),d.lines.filter(x=>x.state==='todo').length)}${chip('skip',L('ไม่ใช่สินค้าโรงงาน','Not plant products'),d.lines.filter(x=>x.state==='skip').length)}${chip('all',L('ทั้งหมด','All'),d.lines.length)}</div>`;
+  const rows=d.lines.filter(x=>S2.f==='all'||(S2.f==='plant'?x.state==='ok':x.state===S2.f));
+  xTable($('#s2T'),'s2lines',[XC('cust_code',L('ลูกค้า','Customer'),{val:x=>x.cust_code+' · '+x.cust_name,fmt:x=>`<b class="mono">${esc(x.cust_code)}</b><div class="muted">${esc(x.cust_name)}</div>`}),
+    XC('do_no','DO',{fmt:x=>`<span style="font-size:12px">${esc(x.do_no)}</span>`}),
+    XC('s2_code',L('รหัส Sales2','Sales2 code'),{cls:'mono nw'}),XC('s2_name',L('สินค้า (Sales2)','Product (Sales2)')),
+    XC('fg',L('รหัส FG','FG code'),{val:x=>x.state==='ok'?x.fg.map(f=>f.code).join(', '):ST[x.state],fmt:x=>x.state==='ok'?x.fg.map(f=>`<span class="mono">${esc(f.code)}</span>`).join('<br>'):`<span class="muted">${ST[x.state]}</span>`}),
+    XC('qty',L('สั่ง','Ordered'),{r:1,num:1,fmt:x=>n0(x.qty)}),XC('unit',L('หน่วย','Unit')),
+    XC('loaded',L('โหลดแล้ว','Loaded'),{r:1,num:1,fmt:x=>x.loaded?`<b>${n0(x.loaded)}</b> <span class="muted">(${x.pallets} ${L('พาเลท','pal.')})</span>`:'-'}),
+    XC('left',L('เหลือ','Left'),{r:1,num:1,fmt:x=>x.state!=='ok'?'':x.left<=0?'✅':`<b style="color:#0F766E">${n0(x.left)}</b>`}),
+    XC('note',L('หมายเหตุ','Note'),{fmt:x=>`<span style="font-size:12px">${esc([x.note,x.note2].filter(Boolean).join(' · '))}</span>`})],rows,{maxH:'calc(100vh - 380px)'});
+}
+async function s2Status(done){
+  if(done&&!confirm(L('ปิดรถคันนี้? คนโหลดจะไม่เห็นรถคันนี้ในรายการ','Close this truck? It leaves the loaders\' truck list')))return;
+  try{await post('/api/fg/s2/loads/'+S2.id+'/status',{done:!!done});}catch(e){alert(e.message||e);return;}s2Detail();
+}
+/* code matching */
+const S2M={show:'todo',q:''};let S2MR=[];
+async function pgS2Map(){
+  $('#app').innerHTML=`<div class="ph" style="max-width:none"><h1>${L('จับคู่รหัส Sales2 → รหัส FG','Sales2 code → FG code matching')}</h1>
+   <p class="sub">${L('ทำครั้งเดียวต่อรหัส — จำไว้สำหรับทุกไฟล์ต่อไป รหัสที่ไม่ใช่สินค้าโรงงาน (ทราย ขนม แผ่นรอง …) ให้กด "ไม่ใช่สินค้าโรงงาน"','Once per code — remembered for every next file. Codes that are not plant products (litter, treats, pads …): press "Not a plant product"')}</p>
+   <div id="s2mB">${LOADH}</div></div>`;
+  s2mLoad();
+}
+async function s2mLoad(){
+  const B=$('#s2mB');if(!B)return;
+  let d;try{d=await api(`/api/fg/s2/map?show=${S2M.show}&q=${encodeURIComponent(S2M.q)}`);}catch(e){B.innerHTML=err(e);return;}
+  S2MR=d.rows;const C=d.counts,single=d.rows.filter(x=>x.state==='todo'&&x.suggest.length===1).length,none=d.rows.filter(x=>x.state==='todo'&&!x.suggest.length).length;
+  const chip=(k,t,n)=>`<button class="btn" style="${S2M.show===k?'background:#0F172A;color:#fff;border-color:#0F172A':''}" onclick="S2M.show='${k}';s2mLoad()">${t} · ${n}</button>`;
+  B.innerHTML=`<div class="card" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${chip('todo',L('ยังไม่จับคู่','To match'),C.todo)}${chip('ok',L('จับคู่แล้ว','Matched'),C.ok)}${chip('skip',L('ไม่ใช่สินค้าโรงงาน','Not plant products'),C.skip)}${chip('all',L('ทั้งหมด','All'),C.all)}
+    <input class="in" placeholder="${L('ค้นหา รหัส / ชื่อ','search code / name')}" value="${esc(S2M.q)}" style="min-width:200px" oninput="S2M.q=this.value;clearTimeout(window._s2mT);window._s2mT=setTimeout(s2mLoad,300)">
+    <span style="flex:1"></span>
+    ${S2M.show==='todo'&&single?`<button class="btn ok" onclick="s2mAuto('single',${single})">✓ ${L(`ยืนยันทุกรหัสที่มีคำแนะนำเดียว (${single})`,`Accept every single suggestion (${single})`)}</button>`:''}
+    ${S2M.show==='todo'&&none?`<button class="btn" onclick="s2mAuto('none',${none})">${L(`รหัสที่ไม่มีคำแนะนำ → ไม่ใช่สินค้าโรงงาน (${none})`,`No suggestion → not a plant product (${none})`)}</button>`:''}</div>
+   <div class="tw"><table><thead><tr><th>${L('รหัส Sales2','Sales2 code')}</th><th>${L('ชื่อใน Sales2','Sales2 name')}</th><th class="r">${L('รายการ','Lines')}</th><th>${L('จับคู่ / คำแนะนำ','Match / suggestions')}</th><th></th></tr></thead><tbody>
+   ${d.rows.map((x,i)=>`<tr><td class="mono nw"><b>${esc(x.s2_code)}</b></td><td>${esc(x.s2_name)}<div class="muted" style="font-size:12px">${esc(x.unit||'')}</div></td><td class="r">${x.lines}<div class="muted" style="font-size:12px">${n0(x.qty)}</div></td>
+     <td>${x.state==='ok'?x.fg.map(f=>`<div>✅ <span class="mono">${esc(f.code)}</span> <span class="muted">${esc(f.name)}</span></div>`).join(''):x.state==='skip'?`<span class="muted">⛔ ${L('ไม่ใช่สินค้าโรงงาน','not a plant product')}</span>`
+       :x.suggest.length?x.suggest.map(f=>`<div style="font-size:13px">💡 <span class="mono">${esc(f.code)}</span> ${esc(f.name)}${f.active?'':` <span class="muted">(${L('ไม่ใช้งาน','inactive')})</span>`}</div>`).join(''):`<span class="muted">${L('ไม่มีคำแนะนำ — ค้นหาเอง หรือ ไม่ใช่สินค้าโรงงาน','no suggestion — search, or not a plant product')}</span>`}</td>
+     <td class="nw r">${x.state==='todo'&&x.suggest.length===1?`<button class="btn sm ok" onclick="s2mSet(${i},[S2MR[${i}].suggest[0].code])">✓ ${L('ใช้คำแนะนำ','Use')}</button> `:''}<button class="btn sm" onclick="s2mEdit(${i})">${L('เลือก','Choose')}</button>
+       ${x.state!=='skip'?` <button class="btn sm" onclick="s2mSet(${i},null,1)">⛔</button>`:''}</td></tr>`).join('')||`<tr><td colspan="5" class="muted" style="padding:16px;text-align:center">${L('ไม่มีรายการ','Nothing here')}</td></tr>`}</tbody></table></div>`;
+}
+async function s2mSet(i,codes,skip,clear){
+  const x=S2MR[i];
+  try{await post('/api/fg/s2/map',{s2_code:x.s2_code,fg_codes:codes||[],skip:!!skip,clear:!!clear});}catch(e){alert(e.message||e);return;}
+  closeDlg();s2mLoad();
+}
+async function s2mAuto(kind,n){
+  const msg=kind==='single'?L(`ยืนยัน ${n} รหัสที่มีสินค้า FG แนะนำเพียงตัวเดียว?`,`Accept the one suggested FG product for ${n} code(s)?`)
+    :L(`ทำเครื่องหมาย ${n} รหัสที่ไม่มีคำแนะนำ เป็น "ไม่ใช่สินค้าโรงงาน"?\n\nตรวจรายการก่อน — บางรหัสอาจเป็นสินค้าโรงงานที่ชื่อไม่มีรหัส Sales2 (แก้ทีหลังได้)`,`Mark ${n} code(s) with no suggestion as "not a plant product"?\n\nCheck the list first — some may be plant products whose FG name has no Sales2 code (can be changed later).`);
+  if(!confirm(msg))return;
+  try{const r=await post('/api/fg/s2/map/auto',{kind});toastFG(`✓ ${r.n}`);}catch(e){alert(e.message||e);}s2mLoad();
+}
+let S2MSEL=[];
+function s2mEdit(i){
+  const x=S2MR[i];S2MSEL=(x.fg||[]).map(f=>({code:f.code,name:f.name}));
+  x.suggest.forEach(f=>{if(x.state==='todo'&&x.suggest.length===1&&!S2MSEL.length)S2MSEL.push({code:f.code,name:f.name});});
+  dlg(`<h2><span class="mono">${esc(x.s2_code)}</span> · ${esc(x.s2_name)}</h2>
+   <div class="muted" style="margin-bottom:8px">${L('เลือกสินค้า FG ที่เป็นรหัสนี้ (เลือกได้หลายตัว เช่น ถุงปกติ + ถุงลูกค้าเฉพาะ)','Choose the FG product(s) that are this code (several allowed, e.g. normal + a customer variant)')}</div>
+   ${x.suggest.length?`<div style="display:grid;gap:4px;margin-bottom:8px">${x.suggest.map(f=>`<label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" class="s2mc" value="${esc(f.code)}" data-n="${esc(f.name)}" style="width:auto" ${S2MSEL.some(y=>y.code===f.code)?'checked':''} onchange="s2mTick(this)"> <span class="mono">${esc(f.code)}</span> ${esc(f.name)}</label>`).join('')}</div>`:''}
+   <label class="f">${L('ค้นหาสินค้า FG อื่น','Search another FG product')}<input class="in" id="s2mQ" placeholder="${L('พิมพ์รหัส FG หรือชื่อ','type FG code or name')}" autocomplete="off"></label>
+   <div id="s2mS" style="margin-top:8px"></div><div id="s2mE"></div>
+   <div class="btns" style="justify-content:space-between;margin-top:12px"><span><button class="btn" onclick="s2mSet(${i},null,1)">⛔ ${L('ไม่ใช่สินค้าโรงงาน','Not a plant product')}</button>${x.state!=='todo'?` <button class="btn" onclick="s2mSet(${i},null,0,1)">${L('ล้างการจับคู่','Clear')}</button>`:''}</span>
+    <span><button class="btn" onclick="closeDlg()">${L('ยกเลิก','Cancel')}</button> <button class="btn pri" onclick="s2mSave(${i})">${L('บันทึก','Save')}</button></span></div>`);
+  s2mChips();
+  ta($('#s2mQ'),taSrv('product'),it=>{if(!S2MSEL.some(y=>y.code===it.v))S2MSEL.push({code:it.v,name:it.s||''});$('#s2mQ').value='';s2mChips();});
+}
+function s2mTick(cb){if(cb.checked){if(!S2MSEL.some(y=>y.code===cb.value))S2MSEL.push({code:cb.value,name:cb.dataset.n});}else S2MSEL=S2MSEL.filter(y=>y.code!==cb.value);s2mChips();}
+function s2mChips(){const el=$('#s2mS');if(!el)return;
+  el.innerHTML=S2MSEL.length?`<b>${L('จับคู่กับ','Matched to')}:</b> `+S2MSEL.map(y=>`<span class="pill" style="background:#DCFCE7;color:#166534;margin:2px">${esc(y.code)} <a href="#" onclick="S2MSEL=S2MSEL.filter(z=>z.code!=='${esc(y.code)}');document.querySelectorAll('.s2mc').forEach(c=>{if(c.value==='${esc(y.code)}')c.checked=false});s2mChips();return false" style="color:#991B1B;text-decoration:none">×</a></span>`).join(''):`<span class="muted">${L('ยังไม่ได้เลือก','nothing chosen')}</span>`;}
+function s2mSave(i){if(!S2MSEL.length){$('#s2mE').innerHTML=err(L('เลือกสินค้า FG อย่างน้อย 1 ตัว หรือกด "ไม่ใช่สินค้าโรงงาน"','Choose at least one FG product, or press "Not a plant product"'));return;}s2mSet(i,S2MSEL.map(y=>y.code));}
 async function pgPeople(){
   let d;try{d=await api('/api/fg/people');}catch(e){$('#app').innerHTML=err(e);return;}
   const box=(k,t)=>`<div class="card" style="flex:1 1 300px"><h2>${t}</h2>${d.rows.filter(r=>r.kind===k).map(r=>`<div style="display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid var(--soft)"><span style="${r.active?'':'text-decoration:line-through;color:#94A3B8'}">${esc(r.name)}</span>

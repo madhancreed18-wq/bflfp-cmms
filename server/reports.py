@@ -276,7 +276,21 @@ async def job_pdf(jid: int, req: Request, inline: str = ""):
     return _pdf_response(fn, inline, ascii_filename(j["jobid"]))
 
 
-def _logo_flowable(h_mm=11):
+def _is_fp(fac):
+    """b625: is this plant BFLFP? (id or code)"""
+    if not fac:
+        return False
+    if str(fac).upper() in ("FP", "BFLFP"):
+        return True
+    try:
+        with closing(db()) as c:
+            r = c.execute("SELECT code FROM factories WHERE id=?", (int(fac),)).fetchone()
+            return bool(r) and (r["code"] or "").upper() == "FP"
+    except Exception:
+        return False
+
+
+def _logo_flowable(h_mm=11, fac=None):
     """The company mark for the top of a report, or None if the file is missing.
 
     A report that refuses to build because a logo moved is worse than a report with
@@ -286,7 +300,8 @@ def _logo_flowable(h_mm=11):
         from reportlab.platypus import Image as RLImage
         from reportlab.lib.units import mm
         from PIL import Image as PILImage
-        for name in ("BFL260.png", "BFL100.png", "logo.png"):
+        # b625: BFLFP prints its own mark only (no "Bluefalo" text); BFL and BFLPC the BFL logo
+        for name in (("fac_fp.png",) if _is_fp(fac) else ()) + ("BFL260.png", "BFL100.png", "logo.png"):
             p = os.path.join(BASE, "static", name)
             if os.path.exists(p):
                 with PILImage.open(p) as im:
@@ -347,7 +362,7 @@ def build_daily_report(d, path=None, fac=None):
                             topMargin=8*mm, bottomMargin=8*mm)
 
     title = Paragraph(f"{company} — รายงานซ่อมบำรุงประจำวัน (Daily Maintenance Report)", SH)
-    logo = _logo_flowable()
+    logo = _logo_flowable(fac=fac)
     if logo:
         # The mark on the left with the title still centred on the PAGE, not on the
         # space beside it: hence the empty third cell of matching width. Two cells
@@ -793,7 +808,7 @@ def build_maintenance_form(d, path=None, fac=None):
     doc = SimpleDocTemplate(fn, pagesize=landscape(A4), leftMargin=10*mm, rightMargin=10*mm,
                             topMargin=7*mm, bottomMargin=6*mm)
 
-    logo = _logo_flowable(13)          # b5xx: was 17 — the logo set the header's height
+    logo = _logo_flowable(13, fac=fac)          # b5xx: was 17 — the logo set the header's height
     head = Table([[logo or "",
                    [Paragraph(company, T1), Paragraph("รายงานการซ่อมบำรุงประจำวัน", T2)],
                    Paragraph(FORM06_CODE, SR)]],

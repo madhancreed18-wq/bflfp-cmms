@@ -320,6 +320,9 @@ function go(p,arg,keep){
 window.addEventListener('popstate',()=>route());
 function route(){const m=(location.hash||'').replace('#','').split('/');const p=m[0]||'home';go(p,m[1]?+m[1]:null,true);}
 function toggleLang(){LANG=TH()?'EN':'TH';try{localStorage.setItem('bflfp_lang',LANG)}catch(e){}hdr();buildNav();route();}
+/* b627: one language for every app. The choice is kept in this browser (bflfp_lang) and
+   an app already open in another tab switches the moment it is changed anywhere. */
+window.addEventListener('storage',e=>{if(e.key==='bflfp_lang'&&e.newValue&&e.newValue!==LANG)toggleLang();});
 function hdr(){
   $('#langBtn').textContent=TH()?'EN':'ไทย';
   if(!ME)return;

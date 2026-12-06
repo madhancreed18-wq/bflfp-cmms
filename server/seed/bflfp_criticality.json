@@ -1,0 +1,613 @@
+{
+"source": "PM_Template_Complete_v2.xlsx — sheet 1_Asset Register (BFLFP Wet Food, 152 assets), column Criticality",
+"machines": {
+"W01AC01": {
+"rank": "A",
+"name": "ปั๊มลมสกรู  (Air - Compressure)#1"
+},
+"W01AC02": {
+"rank": "B",
+"name": "เครื่องทำลมแห้ง (Air - Compressure)#1"
+},
+"W01AC03": {
+"rank": "A",
+"name": "ปั๊มลมสกรู  (Air - Compressure)#2"
+},
+"W01AC04": {
+"rank": "B",
+"name": "เครื่องทำลมแห้ง (Air - Compressure)#2"
+},
+"W01AI01": {
+"rank": "A",
+"name": "Chiller Wet Food #1"
+},
+"W01AI02": {
+"rank": "A",
+"name": "Chiller Wet Food #2"
+},
+"W01AI04": {
+"rank": "B",
+"name": "เครื่องปรับอากาศ ห้องสแน็ค"
+},
+"W01AI05": {
+"rank": "B",
+"name": "เครื่องปรับอากาศ ห้องมิกซ์สแน็ค#1"
+},
+"W01AI06": {
+"rank": "B",
+"name": "เครื่องปรับอากาศ ห้องมิกซ์สแน็ค#2"
+},
+"W01AI07": {
+"rank": "B",
+"name": "เครื่องปรับอากาศ ห้องประชุม"
+},
+"W01AI08": {
+"rank": "A",
+"name": "ห้องเย็น#1"
+},
+"W01AI09": {
+"rank": "A",
+"name": "ห้องเย็น#2"
+},
+"W01BC01": {
+"rank": "C",
+"name": "สายพานผ่าท้องปลา (Butohering Converyer)"
+},
+"W01BC02": {
+"rank": "C",
+"name": "สายพานขูดปลา (Cleering Conveyer)"
+},
+"W01BC03": {
+"rank": "B",
+"name": "สายพานชั่งน้ำหนักเนื้อปลา (Weighting Conveyer)"
+},
+"W01BC04": {
+"rank": "C",
+"name": "รางเติมน้ำ3กลับ (Filling Conveyer)"
+},
+"W01BC05": {
+"rank": "C",
+"name": "สายพานรับซอง (Pouch Conveyer)"
+},
+"W01BC06": {
+"rank": "A",
+"name": "สายพานพากระป๋องเปล่า"
+},
+"W01BC07": {
+"rank": "A",
+"name": "สายพานตัดสแน็ค"
+},
+"W01BC08": {
+"rank": "A",
+"name": "สายพานติดฉลาก"
+},
+"W01BC09": {
+"rank": "B",
+"name": "สายพานลำเลียงกล่อง"
+},
+"W01BC10": {
+"rank": "B",
+"name": "สายพาน PACK กระป๋อง"
+},
+"W01CA01": {
+"rank": "B",
+"name": "รถโฟคลิฟไฟฟ้า # 1"
+},
+"W01CA02": {
+"rank": "B",
+"name": "รถโฟคลิฟไฟฟ้า # 2"
+},
+"W01CA03": {
+"rank": "B",
+"name": "รถโฟคลิฟน้ำมัน"
+},
+"W01CL01": {
+"rank": "B",
+"name": "รางสเปร์คูลลิ่งปลา (Side Spray Cooling)"
+},
+"W01CT01": {
+"rank": "A",
+"name": "เครื่องตัดปลา#1"
+},
+"W01CT02": {
+"rank": "A",
+"name": "เครื่องตัดปลา#2"
+},
+"W01CT03": {
+"rank": "A",
+"name": "เครื่องตัดปลา#3"
+},
+"W01CT04": {
+"rank": "A",
+"name": "เครื่องตัดปลา#4"
+},
+"W01CT05": {
+"rank": "A",
+"name": "เครื่องตัดปลา#5"
+},
+"W01CT06": {
+"rank": "A",
+"name": "เครื่องตัดปลา#6"
+},
+"W01CT07": {
+"rank": "A",
+"name": "เครื่องตัดสแน็ค"
+},
+"W01CT08": {
+"rank": "A",
+"name": "เครื่องตัดปลาซาดีน"
+},
+"W01CW01": {
+"rank": "A",
+"name": "Cooling Water #1"
+},
+"W01CW02": {
+"rank": "B",
+"name": "Cooling Water #2"
+},
+"W01DI01": {
+"rank": "A",
+"name": "เครื่องบด#1 (Grinder)"
+},
+"W01DI02": {
+"rank": "B",
+"name": "เครื่องบด#2 (Grinder)"
+},
+"W01DI03": {
+"rank": "A",
+"name": "เครื่องบด#3 (Grinder)"
+},
+"W01DI04": {
+"rank": "B",
+"name": "เครื่องบด#4 (Grinder)"
+},
+"W01DP01": {
+"rank": "B",
+"name": "ถังเทปลา (Damper)"
+},
+"W01DR01": {
+"rank": "A",
+"name": "เครื่องเป่ากระป๋องแห้ง (Can Drying)"
+},
+"W01DR02": {
+"rank": "A",
+"name": "ตู้อบสแน็ค (Dryer Snack)"
+},
+"W01DR03": {
+"rank": "A",
+"name": "ตู้อบลมร้อน#1"
+},
+"W01DR04": {
+"rank": "A",
+"name": "ตู้อบลมร้อน#2"
+},
+"W01DR05": {
+"rank": "B",
+"name": "เครื่องเป่าซอง POUCH"
+},
+"W01DR06": {
+"rank": "B",
+"name": "HS R2 DRYER ( เครื่องเป่ากล่อง)"
+},
+"W01DS01": {
+"rank": "B",
+"name": "เครื่องจ่ายกระป๋องเปล่า (Emtry Can)"
+},
+"W01EX01": {
+"rank": "A",
+"name": "เครื่องขึ้นรูปสแน็ค (Extruder)"
+},
+"W01FP01": {
+"rank": "A",
+"name": "ปั๊มวัติถุดิบ FEED PUMP#1"
+},
+"W01FP02": {
+"rank": "B",
+"name": "ปั๊มวัติถุดิบ FEED PUMP#2"
+},
+"W01FP03": {
+"rank": "B",
+"name": "ปั๊มวัติถุดิบ FEED PUMP#3"
+},
+"W01FP04": {
+"rank": "A",
+"name": "ปั๊มวัติถุดิบ FEED PUMP#4"
+},
+"W01IJ01": {
+"rank": "A",
+"name": "เครื่องยิงโค๊ตฮิตาชิ#1"
+},
+"W01IJ02": {
+"rank": "B",
+"name": "เครื่องยิงโค๊ตฮิตาชิ#2"
+},
+"W01IJ03": {
+"rank": "A",
+"name": "เครื่องยิงโค๊ตฮิตาชิ#3"
+},
+"W01IJ04": {
+"rank": "B",
+"name": "เครื่องพิมพ์ซองแมวเลีย"
+},
+"W01IJ05": {
+"rank": "B",
+"name": "เครื่องพิมพ์กล่อง"
+},
+"W01LB01": {
+"rank": "A",
+"name": "เครื่องปิดฉลากกระป๋อง (Can Labelling)"
+},
+"W01MI01": {
+"rank": "A",
+"name": "เครื่องตีเนื้อปลา (Flake Machine)#1"
+},
+"W01MI02": {
+"rank": "A",
+"name": "เครื่องสับผสม (Mixer Chapper)"
+},
+"W01MI03": {
+"rank": "A",
+"name": "เครื่องปั่น (Hi-Mixer) #1"
+},
+"W01MI04": {
+"rank": "B",
+"name": "เครื่องปั่น (Hi-Mixer) #2"
+},
+"W01MI05": {
+"rank": "A",
+"name": "เครื่องปั่น (Hi-Mixer) #3"
+},
+"W01MI06": {
+"rank": "A",
+"name": "ถังผสมแบบใบเกลียวสกรู (Ribbon Mixer) #1"
+},
+"W01MI07": {
+"rank": "B",
+"name": "ถังผสมแบบใบเกลียวสกรู (Ribbon Mixer) #2"
+},
+"W01MI08": {
+"rank": "A",
+"name": "เครื่องปั่นผสมแป้ง#1"
+},
+"W01MI09": {
+"rank": "B",
+"name": "เครื่องปั่นผสมแป้ง#2"
+},
+"W01MI10": {
+"rank": "B",
+"name": "เครื่องตีเนื้อปลา (Flake Machine)#2"
+},
+"W01MI11": {
+"rank": "B",
+"name": "เครื่องปั่น (Hi-Mixer) #4"
+},
+"W01MI12": {
+"rank": "B",
+"name": "เครื่องปั่น (Hi-Mixer) #5"
+},
+"W01MI13": {
+"rank": "B",
+"name": "เครื่องปั่น (Hi-Mixer) #6"
+},
+"W01MI14": {
+"rank": "B",
+"name": "ถังผสมแบบใบเกลียวสกรู (Ribbon Mixer) #3"
+},
+"W01MN01": {
+"rank": "A",
+"name": "เครื่องตรวจจับโลหะแบบท่อ#1"
+},
+"W01MN02": {
+"rank": "A",
+"name": "เครื่องตรวจจับโลหะแบบท่อ#2"
+},
+"W01MN03": {
+"rank": "A",
+"name": "เครื่งตรวจจับโลหะแบบสายพาน#1"
+},
+"W01MN04": {
+"rank": "A",
+"name": "เครื่งตรวจจับโลหะแบบสายพาน#2"
+},
+"W01MS01": {
+"rank": "A",
+"name": "เครื่องนวดส่วนผสม (Kitchen Ald)#1"
+},
+"W01MS02": {
+"rank": "B",
+"name": "เครื่องนวดส่วนผสม (Kitchen Ald)#2"
+},
+"W01MS03": {
+"rank": "A",
+"name": "เครื่องนวดผสมแป้ง#1"
+},
+"W01MS04": {
+"rank": "B",
+"name": "เครื่องนวดผสมแป้ง#2"
+},
+"W01MS05": {
+"rank": "B",
+"name": "เครื่องนวดผสมแป้ง#3"
+},
+"W01PK01": {
+"rank": "B",
+"name": "เครื่องFilling บรรจุของเหลว"
+},
+"W01PK02": {
+"rank": "B",
+"name": "เครื่องFiller บรรจุปลาลงกระป๋อง"
+},
+"W01PK03": {
+"rank": "B",
+"name": "เครื่องจานหมุน (X-Lift Can)#1"
+},
+"W01PK04": {
+"rank": "B",
+"name": "เครื่องจานหมุน (X-Lift Can)#2"
+},
+"W01PK05": {
+"rank": "B",
+"name": "เครื่องบรรจุซองเพ้าช์ TYJ"
+},
+"W01PK06": {
+"rank": "B",
+"name": "เครื่องบรรจุซองเพ้าช์ Dupex"
+},
+"W01PK07": {
+"rank": "B",
+"name": "เครื่องบรรจุซองแมวเลีย (Treats Cat Filler)"
+},
+"W01PK08": {
+"rank": "B",
+"name": "เครื่องปิดฝากระป๋อง (Can Seaming)"
+},
+"W01PK09": {
+"rank": "B",
+"name": "เครื่องปิดฝา lifter"
+},
+"W01PK10": {
+"rank": "B",
+"name": "เครื่องปิดฝา หัวSeam"
+},
+"W01PK11": {
+"rank": "B",
+"name": "เครื่องSealถุง (Band Sealer)#1"
+},
+"W01PK12": {
+"rank": "B",
+"name": "เครื่องชั่งปลามัลติเฮด"
+},
+"W01PK13": {
+"rank": "B",
+"name": "เครื่องชั่งเช็คเวท"
+},
+"W01PK14": {
+"rank": "B",
+"name": "เครื่องSealถุง (Band Sealer)#2"
+},
+"W01PK15": {
+"rank": "B",
+"name": "เครื่องSealถุง (Band Sealer)#3"
+},
+"W01PK16": {
+"rank": "B",
+"name": "เครื่องSealถุง (Band Sealer)#4"
+},
+"W01PK17": {
+"rank": "B",
+"name": "บรรจุซองแมวเลีย TTK #1"
+},
+"W01PK18": {
+"rank": "B",
+"name": "บรรจุซองแมวเลีย TTK #2"
+},
+"W01PK19": {
+"rank": "B",
+"name": "บรรจุซองแมวเลีย TONY #1"
+},
+"W01PK20": {
+"rank": "B",
+"name": "เครื่อง Seal กล่อง TP R2"
+},
+"W01PK21": {
+"rank": "B",
+"name": "HSS R2 LOAOING"
+},
+"W01PK22": {
+"rank": "B",
+"name": "HSS R2 UN LOAOING"
+},
+"W01PK23": {
+"rank": "B",
+"name": "บรรจุซองแมวเลีย TONY #2"
+},
+"W01PK24": {
+"rank": "B",
+"name": "เครื่องSealถุง (Band Sealer)#5"
+},
+"W01PK25": {
+"rank": "B",
+"name": "เครื่องSealถุง (Band Sealer)#6"
+},
+"W01PK26": {
+"rank": "B",
+"name": "เครื่องSealถุง (Band Sealer)#7"
+},
+"W01RO04": {
+"rank": "B",
+"name": "ระบบน้ำRO Wet Food"
+},
+"W01SC01": {
+"rank": "B",
+"name": "อาคาร Wet Food"
+},
+"W01SR01": {
+"rank": "B",
+"name": "เครื่องกวนร้อน (Hi-Temp Stirrer)"
+},
+"W01SS01": {
+"rank": "B",
+"name": "ท่อระบายน้ำและรางน้ำฝน"
+},
+"W01ST01": {
+"rank": "B",
+"name": "ตู้นึ่งปลา (Tuna Pre-Cooked)"
+},
+"W01ST02": {
+"rank": "B",
+"name": "เครื่อง Retort Steam หม้อฆ่าเชื้อกระป๋อง"
+},
+"W01ST03": {
+"rank": "B",
+"name": "เครื่องนึ่งแรงดันไอน้ำ (Retort Water Spray)"
+},
+"W01ST04": {
+"rank": "B",
+"name": "ตู้นึ่งเนื้อไก่ (Chicken Pre-Cooked)"
+},
+"W01ST05": {
+"rank": "B",
+"name": "เครื่อง Retort  Water Spray ฆ่าเชื้อกล่อง"
+},
+"W01TT01": {
+"rank": "B",
+"name": "เครื่องเอียงตระกร้าเทน้ำ (Basket Tilter)"
+},
+"W01WP01": {
+"rank": "B",
+"name": "ปั๊มน้ำ Cooling #1"
+},
+"W01WP02": {
+"rank": "B",
+"name": "ปั๊มน้ำ Cooling #2"
+},
+"W01WP03": {
+"rank": "B",
+"name": "ปั๊มน้ำ Cooling #3"
+},
+"W01WP04": {
+"rank": "B",
+"name": "ปั๊มน้ำ Cooling #4"
+},
+"W01WP05": {
+"rank": "B",
+"name": "ปั๊มน้ำ Cooling #5"
+},
+"W01WP06": {
+"rank": "B",
+"name": "ปั๊มน้ำ Cooling #6"
+},
+"W01WP07": {
+"rank": "B",
+"name": "ปั๊มน้ำ Cooling #7"
+},
+"W01WP08": {
+"rank": "B",
+"name": "ปั๊มน้ำ Cooling #8"
+},
+"W01WP09": {
+"rank": "B",
+"name": "ปั๊มน้ำ Cooling #9"
+},
+"W01WS01": {
+"rank": "C",
+"name": "เครื่องล้างกระป๋อง (Can Washer)"
+},
+"W01WT01": {
+"rank": "C",
+"name": "ถังพักน้ำ#1"
+},
+"W01WT02": {
+"rank": "C",
+"name": "ถังพักน้ำ#2"
+},
+"W01WT03": {
+"rank": "C",
+"name": "ถังพักน้ำล้างพื้น"
+},
+"W01WT04": {
+"rank": "C",
+"name": "ถังพักน้ำซอฟ#1"
+},
+"W01WT05": {
+"rank": "C",
+"name": "ถังพักน้ำซอฟ#2"
+},
+"W01WT06": {
+"rank": "C",
+"name": "ถังพักน้ำRO"
+},
+"W02AI03": {
+"rank": "C",
+"name": "เครื่องปรับอากาศ ห้องQC"
+},
+"W02AI10": {
+"rank": "B",
+"name": "คอยเย็นห้อง Filling"
+},
+"W02AI11": {
+"rank": "B",
+"name": "คอยเย็นห้อง Mixing"
+},
+"W02AI12": {
+"rank": "C",
+"name": "คอยเย็นห้อง บรรจุภัณฑ์"
+},
+"W02AI13": {
+"rank": "C",
+"name": "คอยเย็นห้อง ขูดปลา"
+},
+"W02AI14": {
+"rank": "C",
+"name": "คอยเย็นห้อง เตรียมวัติถุดิบ"
+},
+"W02AI15": {
+"rank": "C",
+"name": "คอยเย็นห้อง ตัดสแน็ค"
+},
+"W02AI16": {
+"rank": "C",
+"name": "คอยเย็นห้อง บริหาร1"
+},
+"W02AI17": {
+"rank": "C",
+"name": "คอยเย็นห้อง บริหาร2"
+},
+"W02AI18": {
+"rank": "C",
+"name": "คอยเย็นห้อง ประชุม"
+},
+"W02AI19": {
+"rank": "C",
+"name": "คอยเย็นห้อง ออฟฟิต"
+},
+"W02AI20": {
+"rank": "C",
+"name": "คอยเย็นห้อง รับแขก"
+},
+"W02AI21": {
+"rank": "C",
+"name": "เครื่องปรับอากาศ ห้องรับแขก"
+},
+"W02IT01": {
+"rank": "C",
+"name": "คอมพิวเตอร์ #01"
+},
+"W02IT02": {
+"rank": "C",
+"name": "คอมพิวเตอร์ #02"
+},
+"W02IT03": {
+"rank": "C",
+"name": "คอมพิวเตอร์ #03"
+},
+"W02IT04": {
+"rank": "C",
+"name": "คอมพิวเตอร์ #04"
+},
+"W02IT05": {
+"rank": "C",
+"name": "คอมพิวเตอร์ #05"
+}
+}
+}

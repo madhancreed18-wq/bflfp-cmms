@@ -271,7 +271,7 @@ def _job_form_once(jid, path=None):
                             topMargin=10*mm, bottomMargin=10*mm)
     el = []
 
-    logo = _logo_flowable(12)
+    logo = _logo_flowable(12, fac=j.get("factory_id"))
     el.append(Table([[logo or "",
                       [Paragraph(j.get("company_th") or COMPANY_TH, T1), Paragraph(FORM03_TITLE, T2)],
                       Paragraph(j["form_code"], SR)]],

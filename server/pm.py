@@ -1049,6 +1049,12 @@ def _match_sig(c, fac):
         r = c.execute(q, a).fetchone()
         return (r[0] if r and r[0] is not None else 0)
     return (one("SELECT COUNT(*) FROM pm_members WHERE factory_id=?", (fac,)),
+            # b620: WHICH sheet each machine is pinned to, not just how many pins. Moving a
+            # machine from PENDING to a real checklist deletes one pin and adds one, so the
+            # count stayed the same, the old map was served, and the asset never left
+            # "No checklist group" although the save had gone through.
+            one("SELECT COALESCE(SUM(machine_id*template_id),0) FROM pm_members WHERE factory_id=?", (fac,)),
+            one("SELECT COALESCE(MAX(id),0) FROM pm_members WHERE factory_id=?", (fac,)),
             one("SELECT COUNT(*) FROM pm_templates WHERE factory_id=?", (fac,)),
             one("SELECT COUNT(*) FROM pm_items"),
             one("SELECT COALESCE(SUM(COALESCE(active,1)),0) FROM pm_items"),
@@ -1638,6 +1644,7 @@ async def edit_asset(mid: int, req: Request):
             c.execute("UPDATE machines SET pm_group_color=? WHERE id=? AND factory_id=?",
                       (color, mid, fac))
         c.commit()
+    _MATCH_CACHE.pop(fac, None)          # b620: the next read rebuilds the machine → sheet map
     return {"ok": True, "new_group": new_group}
 
 

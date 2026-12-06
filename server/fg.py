@@ -1340,6 +1340,8 @@ async def issue(req: Request):
         all_ok, _, _, stored = _check(issue_items(rec, b), b.get("checks"))
         if not all_ok:
             raise HTTPException(400, {"msg": "ต้อง OK ทุกข้อ (every item must be OK)"})
+        from . import sales2         # b607: own-brand load booked against a Sales2 truck order line
+        s2_load, s2_line, s2_left = sales2.check_issue_line(c, fac, b, rec["product_id"])
         p = _product(c, fac, rec["product_id"]) or {}
         wt = _num(rec.get("weight_unit")) or _num(p.get("weight"))
         t = now()
@@ -1370,6 +1372,11 @@ async def issue(req: Request):
         c.execute("UPDATE fg_release SET issue_mode=?, pallet_bags=?, photo=?, photo_at=?, photo_saved_at=?, pallet_no=?, slip_code=? WHERE id=?",
                   (mode, avail, photo, (b.get("photo_at") or "")[:19] if photo else "", t if photo else "",
                    str(s.get("pallet_no") or "")[:20], (sc["scode"] if sc else "") or "", iid))
+        if s2_line:
+            c.execute("UPDATE fg_release SET s2_load_id=?, s2_line_id=? WHERE id=?", (s2_load, s2_line, iid))
+            pl = c.execute("SELECT pl_no FROM fg_s2_load WHERE id=?", (s2_load,)).fetchone()
+            _log(c, fac, "release", iid, "sales2_line", f"PL {pl['pl_no'] if pl else s2_load} · line {s2_line}"
+                 + (f" · OVER the order by {_n(qty - s2_left)}" if qty > s2_left + 1e-9 else ""), who)
         flow = int(b.get("flow") or 0)
         if flow:   # the steps before saving (scan, correct?, full/part, photo) become this release's audit trail
             c.execute("""INSERT INTO fg_log(factory_id,kind,ref_id,action,note,user_name,created_at)
@@ -1859,7 +1866,7 @@ async def table_pdf(req: Request):
             from reportlab.platypus import Image as RImg
             from reportlab.lib.utils import ImageReader
             from .config import STATIC
-            lp = os.path.join(STATIC, {"PC": "fac_pc.png", "FP": "fac_fp.png"}.get(fcode, "logo.png"))
+            lp = os.path.join(STATIC, _fac_logo_file(fcode))
             iw, ih = ImageReader(lp).getSize()
             lh = 13 * mm
             hb = Table([[RImg(lp, width=lh * iw / ih, height=lh), head_p]], colWidths=[lh * iw / ih + 4 * mm, None])
@@ -3719,10 +3726,36 @@ def _shift_rows(fac, d, sh, lot=""):
             z = c.execute("SELECT MIN(created_at) FROM fg_log WHERE factory_id=? AND kind='packing' AND ref_id=? AND action='checker_scanned'",
                           (fac, r["id"])).fetchone()[0] or r.get("pc_at") or ""
             r["t_start"], r["t_stop"] = (a or "")[11:16], (z or "")[11:16]
+            r["_stop_full"] = z or ""
+        # b624: pallet 2, 3 … of the same lot on the same packing machine start when the pallet
+        # before it was finished (its checker scan); the first pallet keeps its print time
+        prev = {}
+        for r in (rows if str(d) >= B624_FROM else []):     # older reports stay as they were
+            k = (r["lot_no"], r["product_code"], r.get("lot_run") or 1, (r.get("pack_machine") or "").strip())
+            p = prev.get(k)
+            if p and p <= (r["_stop_full"] or "9"):
+                r["t_start"] = p[11:16]
+            if r["_stop_full"]:
+                prev[k] = r["_stop_full"]
     groups = {}
     for r in rows:
         groups.setdefault((r["lot_no"], r["product_code"]), []).append(r)
     return (f["code"] if f else ""), start, rows, groups
+
+
+B624_FROM = "2026-12-04"   # b624 start-time chain + head name: production days from this date on
+
+
+def _lot_head(items, d=""):
+    """b624: หัวหน้าหน่วยงานบรรจุ — the name(s) typed on the lot's pallet slips (ผู้แพค), in order."""
+    out = []
+    if str(d) < B624_FROM:
+        return ""
+    for s in items:
+        n = (s.get("staff_name") or "").strip()
+        if n and n not in out:
+            out.append(n)
+    return ", ".join(out[:3])
 
 
 def _pkg_list(v):
@@ -3765,7 +3798,7 @@ def _shift_build(fac, d, sh, lot=""):
     F = lambda sz=11, b=False: Font(name="Angsana New", size=sz + 4, bold=b)
     C = Alignment(horizontal="center", vertical="center", wrap_text=True)
     Lf = Alignment(horizontal="left", vertical="center", wrap_text=False)
-    logo = {"PC": "fac_pc.png", "FP": "fac_fp.png"}.get(fcode, "logo.png")
+    logo = _fac_logo_file(fcode, f"{d} 08:00")      # b625
     COLS = "ABCDEFGHIJK"
     W = [8, 38, 16, 12, 9, 10, 10, 8, 8, 10, 20]   # b549: No. + storage narrower, packaging wider
     HEAD = {"A": "ลำดับที่", "B": "ลักษณะบรรจุภัณฑ์", "C": "ตรวจสอบความ\nสะอาดก่อนบรรจุ", "D": "น้ำหนัก/ถุง\n(กิโลกรัม)",
@@ -3863,7 +3896,8 @@ def _shift_build(fac, d, sh, lot=""):
         ws[f"J{fr}"].font = F(12, True)
         ws.row_dimensions[fr].height = 22
         sg = fr + 3
-        for a, b_ in ((f"A{sg}:D{sg}", "(........................................)"), (f"A{sg+1}:D{sg+1}", "หัวหน้าหน่วยงานบรรจุ"),
+        hd = _lot_head(lot_items, d)
+        for a, b_ in ((f"A{sg}:D{sg}", f"( {hd} )" if hd else "(........................................)"), (f"A{sg+1}:D{sg+1}", "หัวหน้าหน่วยงานบรรจุ"),
                       (f"H{sg}:K{sg}", "(........................................)"), (f"H{sg+1}:K{sg+1}", "ผู้ตรวจสอบ")):
             ws.merge_cells(a)
             c0 = a.split(":")[0]
@@ -4022,6 +4056,7 @@ def _report_data(fac, d, sh, lot=""):
                      "common": common, "rows_per_page": ROWS_PER_PAGE,
                      "pages": [[{"pallet_no": s["pallet_no"], "lot_run": s.get("lot_run") or 1, "qty": _num(s["qty"]),
                                 "t_start": s.get("t_start") or "", "t_stop": s.get("t_stop") or ""} for s in pg] for pg in pages],
+                     "head": _lot_head(items, d),
                      "pallets": len(items), "bags": sum(_num(s["qty"]) for s in items),
                      "kg": sum(_num(s["total_weight"]) or _num(s["qty"]) * _num(s["weight_unit"]) for s in items),
                      "notes": {str(k): v for k, v in _void_notes(items, _voids_for(fac, d, sh, lot_no, pc)).items()}})   # b553
@@ -4331,9 +4366,22 @@ def _real_packs(o):
     return any(str(x).strip() and str(x).strip().lower() != dflt for x in (o.get("packs") or []))
 
 
-def _logo_uri(fcode):
+PC_BFL_LOGO_FROM = "2026-12-05 08:00"   # b625: BFLPC prints the BFL logo from this time on
+
+
+def _fac_logo_file(fcode, at=""):
+    """b625: FP -> its own mark (logo only, no text); PC -> the BFL logo for documents from
+    5 Dec 2026 08:00 on (older ones keep the BFLPC logo); BFL -> BFL logo."""
+    if fcode == "FP":
+        return "fac_fp.png"
+    if fcode == "PC" and (at or now()) < PC_BFL_LOGO_FROM:
+        return "fac_pc.png"
+    return "logo.png"
+
+
+def _logo_uri(fcode, at=""):
     from .config import STATIC
-    f = {"PC": "fac_pc.png", "FP": "fac_fp.png"}.get(fcode, "logo.png")
+    f = _fac_logo_file(fcode, at)
     try:
         with open(os.path.join(STATIC, f), "rb") as fh:
             return "data:image/png;base64," + _b64.b64encode(fh.read()).decode()
@@ -4345,7 +4393,8 @@ def _report_html(r, lots):
     """Same layout as the Print button in fg.html (shrPrintGo) — keep the two alike."""
     E = lambda v: _html.escape(str(v if v is not None else ""))
     n0 = lambda v: f"{(_num(v) or 0):,.2f}".rstrip("0").rstrip(".")
-    lg = _logo_uri(r["fcode"])
+    _dd = (r.get("date") or "").split("/")
+    lg = _logo_uri(r["fcode"], f"{_dd[2]}-{_dd[1]}-{_dd[0]} 08:00" if len(_dd) == 3 else "")
     out = []
     for o in lots:
         pk = o.get("packs") or []
@@ -4373,7 +4422,7 @@ def _report_html(r, lots):
       <thead><tr><th rowspan="2">ลำดับที่</th><th rowspan="2">ลักษณะบรรจุภัณฑ์</th><th rowspan="2">ตรวจสอบความสะอาด<br>ก่อนบรรจุ</th><th rowspan="2">น้ำหนัก/ถุง<br>(กิโลกรัม)</th><th rowspan="2">ถังบรรจุ</th><th rowspan="2">พาเลทที่</th><th rowspan="2">จำนวนถุง<br>/พาเลท</th><th colspan="2">เวลาบรรจุ</th><th rowspan="2">สถานที่จัดเก็บ</th><th rowspan="2">หมายเหตุ</th></tr><tr><th>เริ่ม</th><th>หยุด</th></tr></thead><tbody>{''.join(tr)}</tbody></table>
      <div class="ft"><span>หมายเหตุ : / สะอาด &nbsp; x ไม่สะอาด &nbsp; ⊗ แก้ไขแล้ว ตรวจซ้ำสะอาด</span>
       <span class="tot"><span>จำนวนถุงรวม <b>{n0(o['bags']) if last else 'ต่อหน้าถัดไป'}</b> {'ถุง' if last else ''}</span><span>ยอดบรรจุรวม <b>{n0(o['kg']) if last else 'ต่อหน้าถัดไป'}</b> {'Kg.' if last else ''}</span></span></div>
-     <div class="sg"><div>(........................................)<br>หัวหน้าหน่วยงานบรรจุ</div><div>(........................................)<br>ผู้ตรวจสอบ</div></div></section>""")
+     <div class="sg"><div>{'( ' + E(o.get('head')) + ' )' if o.get('head') else '(........................................)'}<br>หัวหน้าหน่วยงานบรรจุ</div><div>(........................................)<br>ผู้ตรวจสอบ</div></div></section>""")
     return f"""<!doctype html><html><head><meta charset="utf-8"><style>
    @page{{size:A4 landscape;margin:8mm 9mm}}body{{font-family:'Sarabun','Leelawadee UI','Tahoma',sans-serif;margin:0;color:#000}}
    section{{height:193mm;display:flex;flex-direction:column;page-break-after:always;overflow:hidden}}section:last-child{{page-break-after:auto}}
