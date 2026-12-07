@@ -5,7 +5,7 @@
 Starts the app on port 8768 with a THROWAWAY data folder (your real data/ is untouched),
 then walks one request through the whole flow with the five PR roles. Exit code 0 = pass.
 """
-import base64, json, os, subprocess, sys, tempfile, time, urllib.request, urllib.error
+import base64, io, json, os, subprocess, sys, tempfile, time, urllib.request, urllib.error
 
 PORT = 8768
 BASE = f"http://127.0.0.1:{PORT}"   # not "localhost": Windows tries IPv6 first and waits 2 s per call
@@ -205,6 +205,45 @@ def backup_ocr_checks():
     text, method, _ = run_with(good, good, primary="openthai")
     check("PR_OCR_PRIMARY=openthai puts OpenThai first", method == "ocr_openthai" and calls == ["openthai"],
           (method, calls))
+
+
+def photo_checks(u, rid):
+    """Several phone photos of one quotation: read together in page order, joined into one PDF."""
+    sys.path.insert(0, ROOT)
+    from server import pr_scanner as ps
+    from PIL import Image
+    import pypdfium2 as pdfium
+    seen = []
+    keep = ps._read_scan
+    ps._read_scan = lambda images, cmd: seen.append([im.size for im in images]) or ("", "ocr", [])
+    jpgs = []
+    for w in (30, 40, 50):
+        b = io.BytesIO(); Image.new("RGB", (w, 20), "white").save(b, "JPEG"); jpgs.append(b.getvalue())
+    try:
+        ps.extract_photos(jpgs)
+    finally:
+        ps._read_scan = keep
+    check("photos are read together, in page order", seen == [[(30, 20), (40, 20), (50, 20)]], seen)
+    pdf = ps.photos_to_pdf(jpgs)
+    check("photos joined into one PDF, a page each", pdf.startswith(b"%PDF") and len(pdfium.PdfDocument(pdf)) == 3)
+
+    png = {"name": "p.png", "data": "data:image/png;base64," + base64.b64encode(tiny_png()).decode()}
+    st, r = u.req("POST", "/api/pr/photos-pdf", {"files": [png, png]})
+    ok = st == 200 and r["file"]["name"] == "quotation-2-pages.pdf" and r["file"]["data"].startswith("data:application/pdf;base64,")
+    check("/photos-pdf joins 2 photos", ok, msg(r))
+    st, _ = u.req("POST", "/api/pr/photos-pdf", {"files": [png] * 6})
+    check("more than 5 photos refused", st == 400)
+    st, _ = u.req("POST", "/api/pr/scan", {"files": [png] * 6})
+    check("scan: more than 5 photos refused", st == 400)
+    st, _ = u.req("POST", "/api/pr/scan", {"files": [png, {"name": "q.pdf", "data": base64.b64encode(PDF).decode()}]})
+    check("scan: a PDF among the photos refused", st == 400)
+    st, _ = u.req("POST", "/api/pr/photos-pdf", {"files": []})
+    check("no photos refused", st == 400)
+    if ok:
+        st, d = u.req("POST", f"/api/pr/requests/{rid}/files/quotation", r["file"])
+        check("joined PDF attaches as the quotation", st == 200, msg(d))
+        st, raw = u.req("GET", f"/api/pr/requests/{rid}/files/quotation", raw=True)
+        check("joined PDF downloads", st == 200 and raw.startswith(b"%PDF"))
 
 
 def tiny_png():
@@ -465,6 +504,7 @@ def run():
     check("attach quotation keeps pending_approval", st == 200 and d["status"] == "pending_approval", d.get("status"))
     st, raw = u.req("GET", f"/api/pr/requests/{rid}/files/quotation", raw=True)
     check("download quotation", st == 200 and raw.startswith(b"%PDF"))
+    photo_checks(u, rid)
     st, _ = u.req("POST", f"/api/pr/requests/{rid}/status", {"status": "approved"})
     check("requester cannot approve (403)", st == 403)
 

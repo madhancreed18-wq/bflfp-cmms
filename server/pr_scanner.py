@@ -19,7 +19,7 @@ import sys
 import threading
 import unicodedata
 
-MAX_OCR_PAGES = 3
+MAX_OCR_PAGES = 5
 # Items read beyond the form's limit still count toward the totals check.
 MAX_ITEMS_READ = 200
 OCR_DPI = 300
@@ -415,6 +415,10 @@ def extract_text(data, suffix, tesseract_cmd=""):
             except ScannerUnavailable:
                 return text, "text_layer", []
         return _read_scan(images, tesseract_cmd)
+    return _read_scan([_open_image(data)], tesseract_cmd)
+
+
+def _open_image(data, page=0):
     try:
         from PIL import Image, UnidentifiedImageError
     except ImportError as error:
@@ -423,8 +427,29 @@ def extract_text(data, suffix, tesseract_cmd=""):
         image = Image.open(io.BytesIO(data))
         image.load()
     except (UnidentifiedImageError, OSError) as error:
-        raise ScanFailed("ไม่สามารถเปิดไฟล์รูปภาพได้ ไฟล์อาจเสียหาย") from error
-    return _read_scan([image], tesseract_cmd)
+        where = f" (หน้า {page})" if page else ""
+        raise ScanFailed(f"ไม่สามารถเปิดไฟล์รูปภาพได้{where} ไฟล์อาจเสียหาย") from error
+    return image
+
+
+def extract_photos(datas, tesseract_cmd=""):
+    """Photos of one quotation, one per page in page order, read as one document:
+    the pages' text is joined, so the items of every page form one list.
+    Returns (text, method, warnings)."""
+    images = [_open_image(data, number) for number, data in enumerate(datas[:MAX_OCR_PAGES], 1)]
+    return _read_scan(images, tesseract_cmd)
+
+
+def photos_to_pdf(datas):
+    """The photos as one PDF, a page each, to attach to the request."""
+    from PIL import ImageOps
+
+    images = [ImageOps.exif_transpose(_open_image(data, number)).convert("RGB")
+              for number, data in enumerate(datas, 1)]
+    out = io.BytesIO()
+    # 200 dpi: a photo about 1700 px wide makes an A4-wide page
+    images[0].save(out, "PDF", save_all=True, append_images=images[1:], resolution=200.0, quality=85)
+    return out.getvalue()
 
 
 # ------------------------------------------------------------------------ parsing

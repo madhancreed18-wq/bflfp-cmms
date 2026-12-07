@@ -57,6 +57,13 @@ Money is stored as text (`"1234.50"`) and added up with `Decimal`, never float.
 server. Install it to `C:\Program Files\Tesseract-OCR`, or set `TESSERACT_CMD`. Without Tesseract, text PDFs still read.
 Python packages: `pypdfium2` and `pytesseract` (in `requirements.txt`).
 
+**Phone photos, several pages.** On the form, 📷 takes one photo per page (or 🖼️ picks several), up to 5
+(`MAX_SCAN_PAGES`). The phone shrinks each to a 2400 px JPEG before sending. The pages can be reordered or removed.
+`POST /api/pr/scan` with `{files: [{name, data}, ...]}` reads them as one quotation (`pr_scanner.extract_photos`:
+the pages' text joined in order) and returns `pages` plus `file`, the photos joined into one PDF
+(`photos_to_pdf`), which is attached as the quotation when the request is saved. When the photos were not read,
+the page joins them on save with `POST /api/pr/photos-pdf`. A PDF quotation is read up to 5 pages (`MAX_OCR_PAGES`).
+
 **Main OCR: Tesseract**, with **OpenThai OCR Text** (iApp, Apache-2.0, CPU only, about 15 MB) as its backup.
 Tesseract reads a scan first. When its reading misses the items, the total or the date, or its lines do not add up
 to the total, OpenThai reads the page too and the better reading is used (Tesseract on a tie; the scan message then

@@ -129,6 +129,17 @@ input.in,select.in,textarea.in{width:100%}
 .pf-drop .cf{background:#EEF2FF;color:#1E3A8A;font-weight:600;border-radius:8px;padding:8px 14px;white-space:nowrap}
 .pf-drop .qn{color:#475569;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pf-hint{font-size:11.5px;color:#64748B;margin-top:8px}
+/* photos of a quotation, one per page */
+.pf-cam{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.pstrip{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.pstrip:empty{display:none}
+.pg{position:relative;width:96px;border:1px solid #CBD5E1;border-radius:8px;background:#fff;overflow:hidden}
+.pg img{display:block;width:96px;height:128px;object-fit:cover;background:#F1F5F9}
+.pg .pn{position:absolute;left:4px;top:4px;background:#1E3A8A;color:#fff;font-size:11px;font-weight:600;border-radius:6px;padding:1px 6px}
+.pg .pa{display:flex;justify-content:space-between;border-top:1px solid #E2E8F0}
+.pg .pa button{flex:1;border:0;background:none;padding:5px 0;cursor:pointer;font-size:13px;color:#334155}
+.pg .pa button:disabled{color:#CBD5E1;cursor:default}
+.pg .pa button.x{color:#DC2626}
 .btn.blue{background:#2563EB;border-color:#2563EB;color:#fff;min-height:46px;padding:0 22px;font-weight:600}
 .btn.blue:hover:not(:disabled){color:#fff;filter:brightness(1.08)}
 /* the paper part keeps the A5 landscape shape (210 x 148 mm) */
@@ -567,6 +578,10 @@ async function pgForm(id){
    <div class="pf-file"><label class="pf-drop" id="drop"><span class="cf">Choose File</span><span id="qname" class="qn">${L('ยังไม่ได้เลือกไฟล์','No file chosen')}</span>
      <input type="file" id="qfile" accept=".pdf,.jpg,.jpeg,.png" class="hidden" onchange="if(this.files[0])pickQuote(this.files[0]);this.value=''"></label>
     <button class="btn blue" id="scanBtn" onclick="scanQuote()">${SCN} <span id="scanLbl">${L('อ่านข้อมูลอัตโนมัติ','Read automatically')}</span></button></div>
+   <div class="pf-cam"><label class="btn">📷 ${L('ถ่ายรูป / เพิ่มหน้า','Take a photo / add a page')}<input type="file" accept="image/*" capture="environment" class="hidden" onchange="addPhotos(this.files);this.value=''"></label>
+    <label class="btn">🖼️ ${L('เลือกหลายรูป','Choose several photos')}<input type="file" accept="image/*" multiple class="hidden" onchange="addPhotos(this.files);this.value=''"></label></div>
+   <div class="pstrip" id="photos"></div>
+   <div class="pf-hint">${L(`ใบเสนอราคาหลายหน้า: ถ่ายทีละหน้าตามลำดับ (สูงสุด ${ME.max_scan_pages} หน้า) แล้วกด "อ่านข้อมูลทั้งหมด" ระบบอ่านทุกหน้ารวมเป็นใบเดียว และรวมรูปเป็น PDF ไฟล์เดียวแนบกับ PR`,`A quotation of several pages: take one photo per page in order (up to ${ME.max_scan_pages}), then press "Read all pages". The pages are read as one quotation and attached to the PR as one PDF.`)}</div>
    <div class="pf-hint">${L(`ลากไฟล์มาวางในกรอบนี้หรือกดเลือกไฟล์ ระบบจะอ่านและกรอกข้อมูลให้ทันที · รองรับ PDF, JPG, JPEG และ PNG ขนาดไม่เกิน ${ME.max_file_mb} MB · ไฟล์จะแนบกับเอกสาร PR เมื่อกดบันทึก`,`Drop the file here or choose one and the form is filled in at once · PDF, JPG, JPEG or PNG up to ${ME.max_file_mb} MB · the file is attached to the PR when you save`)}</div>
    <div id="scanMsg"></div></div>`:''}
   ${paperHTML(F)}
@@ -589,7 +604,7 @@ function sheetNo(base,k){base=String(base||'').trim();if(!base||!k)return base;
 const CK=(name,val,on,label,extra)=>`<label class="ck"><input type="checkbox" name="${name}" value="${esc(val)}" ${on?'checked':''} onchange="${extra||'oneOf(this)'}"><span>${label}</span></label>`;
 /* the form's values, from a saved request (d) or new */
 function formFrom(d,id){
-  return {id:id||null,file:null,items:d?d.items.map(i=>({...i})):[{description:'',quantity:'',unit_price:'',note:''}],
+  return {id:id||null,file:null,photos:[],upload:null,items:d?d.items.map(i=>({...i})):[{description:'',quantity:'',unit_price:'',note:''}],
     company:d?d.company:(ME.company||ME.companies[0].code),department:d?d.department:(ME.departments.some(x=>x.code===ME.department)?ME.department:'ENG'),
     request_date:d?d.request_date:today(),purpose:d?d.purpose:'Repair',purpose_other:d?d.purpose_other:'',reason:d?d.reason:'',
     supplier_id:d?(d.supplier_id||''):'',vat_included:d?!!d.vat_included:true,payment_method:d?(d.payment_method||''):'',pay_by:d?(d.pay_by||''):'',book_no:d?(d.book_no||''):'',sheet_no:d?(d.sheet_no||''):'',
@@ -743,22 +758,60 @@ function calc(){
 }
 function pickQuote(f){
   const e=checkFile(f);if(e){$('#scanMsg').innerHTML=err(e);return;}
-  FORM.file=f;$('#qname').innerHTML=`📎 <b>${esc(f.name)}</b> <span class="muted">(${(f.size/1024).toFixed(0)} KB)</span>`;$('#scanMsg').innerHTML='';
+  FORM.file=f;FORM.photos=[];FORM.upload=null;drawPhotos();
+  $('#qname').innerHTML=`📎 <b>${esc(f.name)}</b> <span class="muted">(${(f.size/1024).toFixed(0)} KB)</span>`;$('#scanMsg').innerHTML='';
   scanQuote();   // read it and fill the form straight away; the button reads it again
 }
+/* Photos of a quotation, one per page. Each is made smaller on the phone first (long side
+   2400 px, JPEG): still sharp enough to read, and quick to send over the phone's network. */
+const PHOTO_PX=2400;
+function shrinkPhoto(f){return new Promise((ok,no)=>{const u=URL.createObjectURL(f),im=new Image();
+  im.onload=()=>{const s=Math.min(1,PHOTO_PX/Math.max(im.naturalWidth,im.naturalHeight));
+    const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*s);c.height=Math.round(im.naturalHeight*s);
+    const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);
+    URL.revokeObjectURL(u);const data=c.toDataURL('image/jpeg',0.85);ok({data,size:Math.round(data.length*0.75)});};
+  im.onerror=()=>{URL.revokeObjectURL(u);no(new Error(L(`เปิดรูป ${f.name} ไม่ได้ (รองรับ JPG / PNG)`,`Cannot open ${f.name} (JPG / PNG)`)));};
+  im.src=u;});}
+async function addPhotos(list){
+  const max=ME.max_scan_pages||5;let msg='';
+  for(const f of [...list]){
+    if(FORM.photos.length>=max){msg=L(`ถ่ายได้สูงสุด ${max} หน้า`,`Up to ${max} pages`);break;}
+    try{const p=await shrinkPhoto(f);FORM.photos.push(p);}catch(e){msg=e.message;}
+  }
+  FORM.file=null;FORM.upload=null;drawPhotos();$('#scanMsg').innerHTML=msg?err(msg):'';
+}
+function movePhoto(i,d){const P=FORM.photos,j=i+d;if(j<0||j>=P.length)return;[P[i],P[j]]=[P[j],P[i]];FORM.upload=null;drawPhotos();}
+function dropPhoto(i){FORM.photos.splice(i,1);FORM.upload=null;drawPhotos();}
+function drawPhotos(){
+  const P=FORM.photos,box=$('#photos');if(!box)return;
+  box.innerHTML=P.map((p,i)=>`<div class="pg"><img src="${p.data}" alt=""><span class="pn">${L('หน้า','Page')} ${i+1}</span>
+    <div class="pa"><button title="${L('เลื่อนไปก่อน','Move earlier')}" ${i?'':'disabled'} onclick="movePhoto(${i},-1)">◀</button>
+    <button class="x" title="${L('ลบหน้านี้','Remove this page')}" onclick="dropPhoto(${i})">✕</button>
+    <button title="${L('เลื่อนไปหลัง','Move later')}" ${i<P.length-1?'':'disabled'} onclick="movePhoto(${i},1)">▶</button></div></div>`).join('');
+  if(P.length){const kb=P.reduce((a,p)=>a+p.size,0)/1024;
+    $('#qname').innerHTML=`📷 <b>${L(`รูปถ่าย ${P.length} หน้า`,`${P.length} photo page${P.length>1?'s':''}`)}</b> <span class="muted">(${kb.toFixed(0)} KB)</span>`;}
+  else if(!FORM.file)$('#qname').textContent=L('ยังไม่ได้เลือกไฟล์','No file chosen');
+  const sl=$('#scanLbl');if(sl)sl.textContent=P.length>1?L('อ่านข้อมูลทั้งหมด','Read all pages'):L('อ่านข้อมูลอัตโนมัติ','Read automatically');
+}
+const photoName=i=>`quotation-p${i+1}.jpg`;
 async function scanQuote(){
-  const f=FORM.file;if(!f){$('#scanMsg').innerHTML=err(L('กรุณาเลือกไฟล์ใบเสนอราคาก่อน','Choose the quotation file first'));return;}
+  const f=FORM.file,P=FORM.photos;
+  if(!f&&!P.length){$('#scanMsg').innerHTML=err(L('กรุณาเลือกไฟล์หรือถ่ายรูปใบเสนอราคาก่อน','Choose the quotation file or take a photo first'));return;}
   const btn=$('#scanBtn');if(btn.disabled)return;btn.disabled=true;
-  $('#scanMsg').innerHTML=`<div class="msg m-info">⏳ ${L('กำลังอ่านใบเสนอราคา…','Reading the quotation…')}</div>`;
+  const many=P.length>1;
+  $('#scanMsg').innerHTML=`<div class="msg m-info">⏳ ${many?L(`กำลังอ่าน ${P.length} หน้า… อาจใช้เวลาประมาณ ${P.length*5}–${P.length*8} วินาที`,`Reading ${P.length} pages… this can take about ${P.length*5}–${P.length*8} seconds`):L('กำลังอ่านใบเสนอราคา…','Reading the quotation…')}</div>`;
   try{
-    const r=await post('/api/pr/scan',await readFile(f));
+    const body=P.length?{files:P.map((p,i)=>({name:photoName(i),data:p.data}))}:await readFile(f);
+    const r=await post('/api/pr/scan',body);
+    // what gets attached on save: the photos joined into one PDF, or the one photo
+    if(P.length)FORM.upload=r.file||(P.length===1?{name:photoName(0),data:P[0].data}:null);
     if(r.request_date)$('#f_date').value=r.request_date;
     if(r.vat_included!==''&&r.vat_included!=null){const v=$(`input[name=vat][value="${r.vat_included==='1'?'1':'0'}"]`);if(v)setVat(v);}
     if(r.supplier_id){$('#f_sup').value=r.supplier_id;}
     if(r.items&&r.items.length){FORM.items=r.items.map(i=>({description:i.description,quantity:i.quantity,unit_price:i.unit_price,note:i.note||''}));drawItems();}
     const w=(r.warnings||[]).map(x=>`<div>• ${esc(x)}</div>`).join('')+(FORM.items.length>MAXL?`<div>• ${L(`มี ${FORM.items.length} รายการ เกินแบบฟอร์ม ${MAXL} รายการ`,`${FORM.items.length} lines — more than the ${MAXL} on the form`)}</div>`:'');
     const sup=!r.supplier_id&&r.supplier_name?`<div>• Supplier: <b>${esc(r.supplier_name)}</b> — ${L('ยังไม่มีในระบบ','not in the list yet')} <a href="#" onclick="supDlg({company_name:${esc(JSON.stringify(r.supplier_name))}},true);return false">${L('เพิ่ม','add it')}</a></div>`:'';
-    $('#scanMsg').innerHTML=`<div class="msg ${w?'m-warn':'m-ok'}">✓ ${L('อ่านแล้ว','Read')} (${r.method==='ocr'?'OCR':r.method==='ocr_openthai'?'OCR · OpenThai':L('ข้อความใน PDF','PDF text')}) — ${r.items.length} ${L('รายการ','lines')}${r.grand_total?` · ${L('ยอดรวมในใบเสนอราคา','quotation total')} ${money(r.grand_total)}`:''}${sup}${w}</div>`;
+    $('#scanMsg').innerHTML=`<div class="msg ${w?'m-warn':'m-ok'}">✓ ${L('อ่านแล้ว','Read')} (${r.method==='ocr'?'OCR':r.method==='ocr_openthai'?'OCR · OpenThai':L('ข้อความใน PDF','PDF text')})${r.pages>1?` · ${L(`${r.pages} หน้า`,`${r.pages} pages`)}`:''} — ${r.items.length} ${L('รายการ','lines')}${r.grand_total?` · ${L('ยอดรวมในใบเสนอราคา','quotation total')} ${money(r.grand_total)}`:''}${sup}${w}</div>`;
   }catch(e){$('#scanMsg').innerHTML=`<div class="msg m-warn">${esc(e.message)} — ${L('กรอกเองได้ ไฟล์ยังแนบให้เมื่อบันทึก','fill the form by hand; the file is still attached when you save')}</div>`;}
   btn.disabled=false;const sl=$('#scanLbl');if(sl)sl.textContent=L('อ่านอีกครั้ง','Read again');
 }
@@ -775,7 +828,11 @@ async function saveForm(){
   const btn=$('#saveBtn');btn.disabled=true;$('#ferr').innerHTML='';
   try{
     let d=FORM.id?await put('/api/pr/requests/'+FORM.id,b):await post('/api/pr/requests',b);
-    if(FORM.file){try{d=await post(`/api/pr/requests/${d.id}/files/quotation`,await readFile(FORM.file));}catch(e){toast(L('บันทึกแล้ว แต่แนบไฟล์ไม่สำเร็จ: ','Saved, but the file failed: ')+e.message);}}
+    if(FORM.file||FORM.photos.length){try{
+      let up=FORM.upload;
+      if(!up&&FORM.photos.length===1)up={name:photoName(0),data:FORM.photos[0].data};
+      else if(!up&&FORM.photos.length)up=(await post('/api/pr/photos-pdf',{files:FORM.photos.map((p,i)=>({name:photoName(i),data:p.data}))})).file;
+      d=await post(`/api/pr/requests/${d.id}/files/quotation`,up||await readFile(FORM.file));}catch(e){toast(L('บันทึกแล้ว แต่แนบไฟล์ไม่สำเร็จ: ','Saved, but the file failed: ')+e.message);}}
     toast(L('บันทึก ','Saved ')+d.doc_code);counts();go('detail',d.id);
   }catch(e){$('#ferr').innerHTML=err(e);btn.disabled=false;}
 }
