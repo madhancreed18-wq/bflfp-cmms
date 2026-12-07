@@ -143,7 +143,7 @@ def _sheet(j, style, width_mm):
                                        ("TOPPADDING", (0, 0), (-1, -1), 2),
                                        ("BOTTOMPADDING", (0, 0), (-1, -1), 2)]))
 
-    head = Table([[_logo_flowable(11) or "",
+    head = Table([[_logo_flowable(11, fac=j.get("factory_id")) or "",
                    [Paragraph(j.get("company_th") or COMPANY_TH, T1),
                     Paragraph(f"{TITLE_TH} · {TITLE_EN}", T2)],
                    [Paragraph(j.get("form_code") or PM_FORM_CODE, SR),

@@ -1,0 +1,6606 @@
+{
+"source": "SD-SP-ENG02-01 Rev.02 master 17.11.69 (Bluefalo machine list, sheet MList (2))",
+"scoring": "impact+failure freq+repair difficulty+safety (1-5 each, /20): >=16 A, 10-14 B, <=8 C",
+"machines": {
+"G01AC01": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ปั๊มลม 1",
+"cancelled": false
+},
+"G01AC02": {
+"rank": "B",
+"impact": 5,
+"freq": 1,
+"repair": 5,
+"safety": 1,
+"total": 12,
+"name": "ปั๊มลม 2",
+"cancelled": false
+},
+"G01AD01": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "แอร์ดายเออร์1",
+"cancelled": false
+},
+"G01AD02": {
+"rank": "B",
+"impact": 5,
+"freq": 1,
+"repair": 5,
+"safety": 1,
+"total": 12,
+"name": "แอร์ดายเออร์2",
+"cancelled": false
+},
+"G01AI01": {
+"rank": "C",
+"impact": 1,
+"freq": 3,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "เครื่องปรับอากาศ ห้องเอ็กทรูดเดอร์",
+"cancelled": false
+},
+"G01AI02": {
+"rank": "C",
+"impact": 1,
+"freq": 3,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "เครื่องปรับอากาศ ห้องแพค6 (แบบตู้)",
+"cancelled": true
+},
+"G01AI03": {
+"rank": "C",
+"impact": 1,
+"freq": 3,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "เครื่องปรับอากาศ ห้องทำงานคอลโทรล (แบบติดผนัง)",
+"cancelled": false
+},
+"G01AI04": {
+"rank": "C",
+"impact": 1,
+"freq": 3,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "เครื่องปรับอากาศ ห้องไฟฟ้า1 (แบบตู้แขวน)",
+"cancelled": false
+},
+"G01AI05": {
+"rank": "C",
+"impact": 1,
+"freq": 3,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "เครื่องปรับอากาศ ห้องคิวซีในโรงงาน 1 (แบบติดผนัง)",
+"cancelled": false
+},
+"G01AI06": {
+"rank": "C",
+"impact": 1,
+"freq": 3,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "เครื่องปรับอากาศ ห้องคิวซีในโรงงาน 2 (แบบติดผนัง)",
+"cancelled": false
+},
+"G01AI07": {
+"rank": "C",
+"impact": 1,
+"freq": 3,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "เครื่องปรับอากาศ ห้องแพค2 (แบบตู้)",
+"cancelled": false
+},
+"G01AI08": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "เครื่องปรับอากาศ ห้องแพค3และแพค4 (แบบตู้)",
+"cancelled": false
+},
+"G01AI09": {
+"rank": "C",
+"impact": 1,
+"freq": 3,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "เครื่องปรับอากาศ โรงอาหาร ตัวที่2 (แบบติดผนัง)",
+"cancelled": false
+},
+"G01AI10": {
+"rank": "C",
+"impact": 1,
+"freq": 3,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "เครื่องปรับอากาศ ห้องออฟฟิตคลัง (แบบติดผนัง)",
+"cancelled": false
+},
+"G01AI11": {
+"rank": "C",
+"impact": 1,
+"freq": 3,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "เครื่องปรับอากาศ ห้องโอโซน ตัวที่1 (แบบตู้)",
+"cancelled": false
+},
+"G01AI12": {
+"rank": "C",
+"impact": 1,
+"freq": 3,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "เครื่องปรับอากาศ ห้องโอโซน ตัวที่2 (แบบตู้)",
+"cancelled": false
+},
+"G01AI13": {
+"rank": "C",
+"impact": 1,
+"freq": 3,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "เครื่องปรับอากาศ ห้องวิศวกรรม#1 (แบบติดผนัง)",
+"cancelled": false
+},
+"G01AI14": {
+"rank": "C",
+"impact": 1,
+"freq": 3,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "เครื่องปรับอากาศ ห้องสนับสนุนการผลิต",
+"cancelled": false
+},
+"G01AI15": {
+"rank": "C",
+"impact": 1,
+"freq": 3,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "เครื่องปรับอากาศ ห้องแช่เย็นของ Digest (แบบตู้)",
+"cancelled": false
+},
+"G01AI16": {
+"rank": "C",
+"impact": 1,
+"freq": 3,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "เครื่องปรับอากาศ ห้องทำงานQC,QA ตึกแล็ป(แบบติดผนัง)",
+"cancelled": false
+},
+"G01AI17": {
+"rank": "C",
+"impact": 1,
+"freq": 3,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "เครื่องปรับอากาศ ห้องตรวจวัตถุดิบ ตึกแล็ป(แบบติดผนัง)",
+"cancelled": false
+},
+"G01AI18": {
+"rank": "C",
+"impact": 1,
+"freq": 3,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "เครื่องปรับอากาศ ห้องเก็บตัวอย่างอาหาร(แบบติดผนัง)",
+"cancelled": true
+},
+"G01AI19": {
+"rank": "C",
+"impact": 1,
+"freq": 3,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "เครื่องปรับอากาศ ห้องไฮโดร คิวซี (แบบติดผนัง)",
+"cancelled": false
+},
+"G01AI20": {
+"rank": "C",
+"impact": 1,
+"freq": 3,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "เครื่องปรับอากาศ ห้องคิวซีด้านนอก (แบบติดผนัง)",
+"cancelled": false
+},
+"G01AI21": {
+"rank": "C",
+"impact": 1,
+"freq": 3,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "เครื่องปรับอากาศ ห้องแล็ป (แบบติดผนัง)",
+"cancelled": false
+},
+"G01AI22": {
+"rank": "C",
+"impact": 1,
+"freq": 3,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "เครื่องปรับอากาศ โรงอาหาร ตัวที่1 (แบบติดผนัง)",
+"cancelled": false
+},
+"G01AI23": {
+"rank": "C",
+"impact": 1,
+"freq": 3,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "เครื่องปรับอากาศ ห้องAuto Mation Div.",
+"cancelled": false
+},
+"G01AI25": {
+"rank": "C",
+"impact": 1,
+"freq": 3,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "เครื่องปรับอากาศ ห้องทำงานฝ่ายQA ออฟฟิตชั้น2(แบบติดผนัง)",
+"cancelled": false
+},
+"G01AI26": {
+"rank": "C",
+"impact": 1,
+"freq": 3,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "เครื่องปรับอากาศห้องQS ออฟฟิตชั้น2(แบบติดผนัง)",
+"cancelled": false
+},
+"G01AI27": {
+"rank": "C",
+"impact": 1,
+"freq": 3,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "เครื่องปรับอากาศ ออฟฟิตชั้น1 ตัวที่1 (แบบติดผนัง)",
+"cancelled": false
+},
+"G01AI28": {
+"rank": "C",
+"impact": 1,
+"freq": 3,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "เครื่องปรับอากาศห้องกาแฟเล็ก",
+"cancelled": false
+},
+"G01AI29": {
+"rank": "C",
+"impact": 1,
+"freq": 3,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "เครื่องปรับอากาศ ออฟฟิตชั้น1 ตัวที่2 (แบบแขวน)",
+"cancelled": false
+},
+"G01AI30": {
+"rank": "C",
+"impact": 1,
+"freq": 3,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "เครื่องปรับอากาศ ห้องสำนักงานไดเจ็ท (แบบติดผนัง)",
+"cancelled": false
+},
+"G01AI32": {
+"rank": "C",
+"impact": 1,
+"freq": 3,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "เครื่องปรับอากาศ ห้องวัตถุดิบไดเจ็ท (แบบติดผนัง)",
+"cancelled": true
+},
+"G01AI34": {
+"rank": "C",
+"impact": 1,
+"freq": 3,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "เครื่องปรับอากาศ ห้องโอโซน ตัวที่3 (แบบติดผนัง)",
+"cancelled": false
+},
+"G01AI35": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "Chiller office",
+"cancelled": false
+},
+"G01AI36": {
+"rank": "C",
+"impact": 1,
+"freq": 3,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "เครื่องปรับอากาศ ห้องShift Manager (แบบติดผนัง)",
+"cancelled": false
+},
+"G01AI37": {
+"rank": "C",
+"impact": 1,
+"freq": 3,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "เครื่องปรับอากาศ ห้องทำงานคอลโทรล Tower C (แบบตู้)",
+"cancelled": false
+},
+"G01AI38": {
+"rank": "C",
+"impact": 1,
+"freq": 3,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "เครื่องปรับอากาศ ห้องพี่นัท ออฟฟิตชั้น3 (แบบติดผนัง)",
+"cancelled": false
+},
+"G01AI48": {
+"rank": "C",
+"impact": 1,
+"freq": 3,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "เครื่องปรับอากาศ ห้องCold prasma",
+"cancelled": true
+},
+"G01AI39": {
+"rank": "C",
+"impact": 1,
+"freq": 3,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "เครื่องปรับอากาศ ห้องไฟฟ้า2 (แบบแขวน)",
+"cancelled": false
+},
+"G01AI40": {
+"rank": "C",
+"impact": 1,
+"freq": 3,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "เครื่องปรับอากาศ ห้องวิศวกรรม#2 (แบบติดผนัง)",
+"cancelled": false
+},
+"G01AI41": {
+"rank": "C",
+"impact": 1,
+"freq": 3,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "เครื่องปรับอากาศ ห้องใต้Tower C (แบบติดผนัง)",
+"cancelled": true
+},
+"A01AF03": {
+"rank": "C",
+"impact": 1,
+"freq": 2,
+"repair": 1,
+"safety": 1,
+"total": 5,
+"name": "แอร์ช็อคฟิวเตอร์ เชนอินเทคนอก",
+"cancelled": false
+},
+"A02AF04": {
+"rank": "B",
+"impact": 3,
+"freq": 3,
+"repair": 3,
+"safety": 1,
+"total": 10,
+"name": "แอร์ช็อคฟิวเตอร์ โม่ละเอียด1",
+"cancelled": false
+},
+"A02AF05": {
+"rank": "B",
+"impact": 3,
+"freq": 3,
+"repair": 3,
+"safety": 1,
+"total": 10,
+"name": "แอร์ช็อคฟิวเตอร์ โม่ละเอียด2",
+"cancelled": false
+},
+"A05AF42": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "แอร์ช็อคฟิวเตอร์ ถัง138",
+"cancelled": false
+},
+"A05AF43": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "แอร์ช็อคฟิวเตอร์ ถัง139",
+"cancelled": false
+},
+"A05AF44": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "แอร์ช็อคฟิวเตอร์ ถัง140",
+"cancelled": false
+},
+"A05AF45": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "แอร์ช็อคฟิวเตอร์ ถัง141",
+"cancelled": false
+},
+"B04AF07": {
+"rank": "C",
+"impact": 1,
+"freq": 2,
+"repair": 1,
+"safety": 1,
+"total": 5,
+"name": "แอร์ช็อคฟิวเตอร์ ดายเออร์ไลน์1",
+"cancelled": false
+},
+"B04AF08": {
+"rank": "C",
+"impact": 1,
+"freq": 2,
+"repair": 1,
+"safety": 1,
+"total": 5,
+"name": "แอร์ช็อคฟิวเตอร์ ดายเออร์ไลน์2",
+"cancelled": false
+},
+"C01AF13": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "แอร์ช็อคฟิวเตอร์ อินเทค ทาวเวอร์ C #1",
+"cancelled": false
+},
+"C01AF14": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "แอร์ช็อคฟิวเตอร์ อินเทค ทาวเวอร์ C #2",
+"cancelled": false
+},
+"C03AF01": {
+"rank": "B",
+"impact": 3,
+"freq": 3,
+"repair": 3,
+"safety": 1,
+"total": 10,
+"name": "แอร์ช็อคฟิวเตอร์ โม่หยาบ ทาวเวอร์ C",
+"cancelled": false
+},
+"B01AF01": {
+"rank": "B",
+"impact": 3,
+"freq": 3,
+"repair": 3,
+"safety": 1,
+"total": 10,
+"name": "แอร์ช็อคฟิวเตอร์ คลูเลอร์ ไลน์1",
+"cancelled": false
+},
+"A02AF06": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "แอร์ช็อคฟิวเตอร์ โม่ละเอียด3",
+"cancelled": false
+},
+"B01AF02": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "แอร์ช็อคฟิวเตอร์ คลูเลอร์ ไลน์2",
+"cancelled": false
+},
+"B01AF03": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "แอร์ช็อคฟิวเตอร์ ดูดไอเอ๊กทรูดเดอร์1-2-3",
+"cancelled": false
+},
+"B01AF04": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "แอร์ช็อคฟิวเตอร์ ดูดฝุ่นตะแกรงร่อน",
+"cancelled": false
+},
+"A01AF01": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "แอร์ช็อคฟิวเตอร์ อินเทคใน",
+"cancelled": false
+},
+"A02AF02": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "แอร์ช็อคฟิวเตอร์ เทยา",
+"cancelled": false
+},
+"AB1AF15": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "แอร์ช็อคฟิวเตอร์ เชนอินเทคใน",
+"cancelled": false
+},
+"AB1AF16": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "แอร์ช็อคฟิวเตอร์ เชนอินเทคนอก",
+"cancelled": false
+},
+"A05AF17": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "แอร์ช็อคฟิวเตอร์ กระพ้อมิกซ์ละเอียด",
+"cancelled": false
+},
+"A05AF18": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "แอร์ช็อคฟิวเตอร์ กระพ้ออินเทคนอก",
+"cancelled": false
+},
+"A05AF19": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "แอร์ช็อคฟิวเตอร์ กระพ้ออินเทคใน",
+"cancelled": false
+},
+"A05AF20": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "แอร์ช็อคฟิวเตอร์ กระพ้อเชนยาว",
+"cancelled": false
+},
+"A06AF21": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "แอร์ช็อคฟิวเตอร์ กระพ้อแบทชิ่ง",
+"cancelled": false
+},
+"A07AF22": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "แอร์ช็อคฟิวเตอร์ ปากถัง64",
+"cancelled": false
+},
+"A07AF23": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "แอร์ช็อคฟิวเตอร์ ปากถัง65",
+"cancelled": false
+},
+"A08AF24": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "แอร์ช็อคฟิวเตอร์ ปากถัง66",
+"cancelled": false
+},
+"A08AF25": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "แอร์ช็อคฟิวเตอร์ ปากถัง67",
+"cancelled": false
+},
+"A08AF26": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "แอร์ช็อคฟิวเตอร์ ปากถัง115",
+"cancelled": false
+},
+"A08AF27": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "แอร์ช็อคฟิวเตอร์ ปากถัง116",
+"cancelled": false
+},
+"A08AF28": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "แอร์ช็อคฟิวเตอร์ ปากถัง117",
+"cancelled": false
+},
+"A08AF29": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "แอร์ช็อคฟิวเตอร์ ปากถัง118",
+"cancelled": false
+},
+"C02AF30": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "แอร์ช็อคฟิวเตอร์ ปากถังวัตถุดิบลงรถเบ้า",
+"cancelled": false
+},
+"C05AF31": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "แอร์ช็อคฟิวเตอร์ ปากถังบรรจุก่อนลงสเกลถังที่1 ทาวเวอร์ C",
+"cancelled": false
+},
+"C05AF32": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "แอร์ช็อคฟิวเตอร์ ปากถังบรรจุก่อนลงสเกลถังที่2 ทาวเวอร์ C",
+"cancelled": false
+},
+"C05AF33": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "แอร์ช็อคฟิวเตอร์ ปากถังบรรจุก่อนลงสเกลถังที่3 ทาวเวอร์ C",
+"cancelled": false
+},
+"C05AF34": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "แอร์ช็อคฟิวเตอร์ ปากถังบรรจุก่อนลงสเกลถังที่4 ทาวเวอร์ C",
+"cancelled": false
+},
+"C05AF35": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "แอร์ช็อคฟิวเตอร์ ปากถังบรรจุก่อนลงสเกลถังที่5 ทาวเวอร์ C",
+"cancelled": false
+},
+"C05AF36": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "แอร์ช็อคฟิวเตอร์ ปากถังบรรจุก่อนลงสเกลถังที่6 ทาวเวอร์ C",
+"cancelled": false
+},
+"C03AF37": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "แอร์ช็อคฟิวเตอร์ กระพ้อลงโม่หยาบ",
+"cancelled": false
+},
+"C05AF38": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "แอร์ช็อคฟิวเตอร์ ปากถังรอโม่#1",
+"cancelled": false
+},
+"C05AF39": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "แอร์ช็อคฟิวเตอร์ ปากถังรอโม่#2",
+"cancelled": false
+},
+"A01AL23": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "แอร์ล็อค สกรูใต้โม่ละเอียด2",
+"cancelled": false
+},
+"A01AL24": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "แอร์ล็อค สกรูใต้โม่ละเอียด1",
+"cancelled": false
+},
+"A06AL25": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "แอร์ล็อค.ใต้ไซโคลน",
+"cancelled": false
+},
+"A01AL26": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "แอร์ล็อค.ใต้ไซโคลน",
+"cancelled": false
+},
+"B02AL05": {
+"rank": "C",
+"impact": 3,
+"freq": 1,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "แอร์ล็อค ไซโคลนดายเออร์1",
+"cancelled": false
+},
+"B02AL06": {
+"rank": "C",
+"impact": 3,
+"freq": 1,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "แอร์ล็อค ไซโคลนดายเออร์2",
+"cancelled": false
+},
+"B02AL07": {
+"rank": "C",
+"impact": 3,
+"freq": 1,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "แอร์ล็อค ไซโคลนคลูเลอร์ไลน์1",
+"cancelled": false
+},
+"B02AL08": {
+"rank": "C",
+"impact": 3,
+"freq": 1,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "แอร์ล็อค ไซโคลนคลูเลอร์ไลน์2",
+"cancelled": false
+},
+"B02AL09": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "แอร์ล็อค ใต้คลูเลอร์ไลน์1",
+"cancelled": false
+},
+"B02AL10": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "แอร์ล็อค ใต้คลูเลอร์ไลน์2",
+"cancelled": false
+},
+"B03AL11": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "แอร์ล็อค ไซโคลนเอ็กทรูเดอร์1",
+"cancelled": false
+},
+"B03AL12": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "แอร์ล็อค ไซโคลนเอ็กทรูเดอร์2",
+"cancelled": false
+},
+"B03AL13": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "แอร์ล็อค ลงคลูเลอร์ไลน์1",
+"cancelled": false
+},
+"B03AL14": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "แอร์ล็อค ลงคลูเลอร์ไลน์2",
+"cancelled": false
+},
+"B06AL15": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "แอร์ล็อค ลงสเกลไลน์1",
+"cancelled": false
+},
+"B06AL16": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "แอร์ล็อค ลงสเกลไลน์2",
+"cancelled": false
+},
+"G01BC01": {
+"rank": "C",
+"impact": 3,
+"freq": 1,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "สายพานโหลดสินค้า#1",
+"cancelled": false
+},
+"G01BC02": {
+"rank": "C",
+"impact": 3,
+"freq": 1,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "สายพานโหลดสินค้า#2",
+"cancelled": false
+},
+"B01BC05": {
+"rank": "C",
+"impact": 3,
+"freq": 1,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "สายพานลำเลียงลงพาเลทแพ็ค3",
+"cancelled": false
+},
+"B01BC06": {
+"rank": "C",
+"impact": 3,
+"freq": 1,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "สายพานลำเลียงลงพาเลทแพ็ค4",
+"cancelled": false
+},
+"A02BI44": {
+"rank": "B",
+"impact": 5,
+"freq": 1,
+"repair": 3,
+"safety": 1,
+"total": 10,
+"name": "ถัง เตรียมโม่ละเอียด 1 ใบที่ 1",
+"cancelled": false
+},
+"A02BI45": {
+"rank": "B",
+"impact": 5,
+"freq": 1,
+"repair": 3,
+"safety": 1,
+"total": 10,
+"name": "ถัง เตรียมโม่ละเอียด 1 ใบที่ 2",
+"cancelled": false
+},
+"A02BI51": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ถัง ฮอปเปอร์มิกซ์1",
+"cancelled": false
+},
+"A02BI52": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ถัง ฮอปเปอร์มิกซ์2",
+"cancelled": false
+},
+"A02BI200": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ถังบัฟเฟอร์โม่ 4",
+"cancelled": false
+},
+"A02BI201": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังบัฟเฟอร์โม่ 4",
+"cancelled": false
+},
+"A03BI25": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังแบทชิ่ง25",
+"cancelled": false
+},
+"A03BI26": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังแบทชิ่ง26",
+"cancelled": false
+},
+"A04BI01": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังแบทชิ่ง1",
+"cancelled": false
+},
+"A04BI02": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังแบทชิ่ง2",
+"cancelled": false
+},
+"A04BI03": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังแบทชิ่ง3",
+"cancelled": false
+},
+"A04BI04": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังแบทชิ่ง4",
+"cancelled": false
+},
+"A04BI05": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังแบทชิ่ง5",
+"cancelled": false
+},
+"A04BI06": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังแบทชิ่ง6",
+"cancelled": false
+},
+"A04BI07": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังแบทชิ่ง7",
+"cancelled": false
+},
+"A04BI08": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังแบทชิ่ง8",
+"cancelled": false
+},
+"A04BI09": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังแบทชิ่ง9",
+"cancelled": false
+},
+"A04BI10": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังแบทชิ่ง10",
+"cancelled": false
+},
+"A04BI11": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังแบทชิ่ง11",
+"cancelled": false
+},
+"A04BI12": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังแบทชิ่ง12",
+"cancelled": false
+},
+"A04BI13": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังแบทชิ่ง13",
+"cancelled": false
+},
+"A04BI14": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังแบทชิ่ง14",
+"cancelled": false
+},
+"A04BI15": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังแบทชิ่ง15",
+"cancelled": false
+},
+"A04BI16": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังแบทชิ่ง16",
+"cancelled": false
+},
+"A04BI17": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังแบทชิ่ง17",
+"cancelled": false
+},
+"A04BI18": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังแบทชิ่ง18",
+"cancelled": false
+},
+"A04BI19": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังแบทชิ่ง19",
+"cancelled": false
+},
+"A04BI20": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังแบทชิ่ง20",
+"cancelled": false
+},
+"A04BI21": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังแบทชิ่ง21",
+"cancelled": false
+},
+"A04BI22": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังแบทชิ่ง22",
+"cancelled": false
+},
+"A04BI23": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังแบทชิ่ง23",
+"cancelled": false
+},
+"A04BI24": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังแบทชิ่ง24",
+"cancelled": false
+},
+"A04BIA1": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถัง แบทชิ่งA1",
+"cancelled": false
+},
+"A04BIA2": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถัง แบทชิ่งA2",
+"cancelled": false
+},
+"A04BIA3": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถัง แบทชิ่งA3",
+"cancelled": false
+},
+"A05BI64": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถัง บัฟเฟอร์64",
+"cancelled": false
+},
+"A05BI65": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถัง บัฟเฟอร์65",
+"cancelled": false
+},
+"A05BI66": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถัง บัฟเฟอร์66",
+"cancelled": false
+},
+"A05BI67": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถัง บัฟเฟอร์67",
+"cancelled": false
+},
+"A07BI41": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ถัง ฮอปเปอร์มิกซ์หยาบ",
+"cancelled": false
+},
+"A04BI98": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ถัง เตรียมโม่ละเอียด 2 ใบที่ 1",
+"cancelled": false
+},
+"A04BI99": {
+"rank": "C",
+"impact": 3,
+"freq": 1,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "ถัง เตรียมโม่ละเอียด 2 ใบที่ 2",
+"cancelled": false
+},
+"A04BI135": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังแบทชิ่ง135",
+"cancelled": false
+},
+"A04BI136": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังแบทชิ่ง136",
+"cancelled": false
+},
+"A03BI138": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถัง138",
+"cancelled": false
+},
+"A03BI139": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถัง139",
+"cancelled": false
+},
+"A03BI140": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถัง140",
+"cancelled": false
+},
+"A03BI141": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถัง141",
+"cancelled": false
+},
+"B05BI71": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "ถัง แพค2ถัง1",
+"cancelled": false
+},
+"B05BI72": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "ถัง แพค2ถัง2",
+"cancelled": false
+},
+"B05BI73": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "ถัง แพค2ถัง3",
+"cancelled": false
+},
+"B05BI74": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "ถัง แพค2ถัง4",
+"cancelled": false
+},
+"B05BI75": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "ถัง แพค2ถัง5",
+"cancelled": false
+},
+"B05BI76": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "ถัง แพค2ถัง6",
+"cancelled": false
+},
+"B06BI33": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ถัง ฮอปเปอร์สเกลไลน์1",
+"cancelled": false
+},
+"B06BI35": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ถัง ฮอปเปอร์สเกลไลน์2",
+"cancelled": false
+},
+"B07BI01": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถัง แพค4ถัง1",
+"cancelled": false
+},
+"B07BI02": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถัง แพค4ถัง2",
+"cancelled": false
+},
+"B07BI03": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถัง แพค4ถัง3",
+"cancelled": false
+},
+"B07BI04": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถัง แพค4ถัง4",
+"cancelled": false
+},
+"B07BI05": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถัง แพค4ถัง5",
+"cancelled": false
+},
+"B07BI06": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถัง แพค4ถัง6",
+"cancelled": false
+},
+"B07BI91": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถัง แพค3ถัง1",
+"cancelled": false
+},
+"B07BI92": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถัง แพค3ถัง2",
+"cancelled": false
+},
+"B07BI93": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถัง แพค3ถัง3",
+"cancelled": false
+},
+"B07BI94": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถัง แพค3ถัง4",
+"cancelled": false
+},
+"B07BI95": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถัง แพค3ถัง5",
+"cancelled": false
+},
+"B07BI96": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถัง แพค3ถัง6",
+"cancelled": false
+},
+"B03BI07": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "ถัง แพคไลน์3ถัง1",
+"cancelled": false
+},
+"B03BI08": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "ถัง แพคไลน์3ถัง2",
+"cancelled": false
+},
+"B03BI09": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "ถัง แพคไลน์3ถัง3",
+"cancelled": false
+},
+"B03BI10": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "ถัง แพคไลน์3ถัง4",
+"cancelled": false
+},
+"B01BI01": {
+"rank": "B",
+"impact": 5,
+"freq": 1,
+"repair": 5,
+"safety": 1,
+"total": 12,
+"name": "ถังน้ำมันโค้ตติ้ง 1",
+"cancelled": false
+},
+"B01BI02": {
+"rank": "B",
+"impact": 5,
+"freq": 1,
+"repair": 5,
+"safety": 1,
+"total": 12,
+"name": "ถังน้ำมันโค้ตติ้ง 2",
+"cancelled": false
+},
+"B01BI03": {
+"rank": "B",
+"impact": 5,
+"freq": 1,
+"repair": 5,
+"safety": 1,
+"total": 12,
+"name": "ถังน้ำมันโค้ตติ้ง 3",
+"cancelled": false
+},
+"B01BI04": {
+"rank": "B",
+"impact": 5,
+"freq": 1,
+"repair": 5,
+"safety": 1,
+"total": 12,
+"name": "ถังน้ำมันโค้ตติ้ง 4",
+"cancelled": false
+},
+"B01BI05": {
+"rank": "B",
+"impact": 5,
+"freq": 1,
+"repair": 5,
+"safety": 1,
+"total": 12,
+"name": "ถังน้ำมันโค้ตติ้ง 5",
+"cancelled": false
+},
+"B01BI06": {
+"rank": "B",
+"impact": 5,
+"freq": 1,
+"repair": 5,
+"safety": 1,
+"total": 12,
+"name": "ถังน้ำมันโค้ตติ้ง 6",
+"cancelled": false
+},
+"B01BI07": {
+"rank": "B",
+"impact": 5,
+"freq": 1,
+"repair": 5,
+"safety": 1,
+"total": 12,
+"name": "ถังน้ำมันโค้ตติ้ง 7",
+"cancelled": false
+},
+"B01BI08": {
+"rank": "B",
+"impact": 5,
+"freq": 1,
+"repair": 5,
+"safety": 1,
+"total": 12,
+"name": "ถังน้ำมันโค้ตติ้ง 8",
+"cancelled": false
+},
+"B01BI09": {
+"rank": "B",
+"impact": 5,
+"freq": 1,
+"repair": 5,
+"safety": 1,
+"total": 12,
+"name": "ถังน้ำมันโค้ตติ้ง 9",
+"cancelled": false
+},
+"B01BI10": {
+"rank": "B",
+"impact": 5,
+"freq": 1,
+"repair": 5,
+"safety": 1,
+"total": 12,
+"name": "ถังน้ำมันโค้ตติ้ง 10",
+"cancelled": false
+},
+"B01BI133": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "ถังโฮปเปอร์ ใต้ตะแกรงร่อน",
+"cancelled": false
+},
+"B01BI134": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "ถังก่อนลง Bucket Chain",
+"cancelled": false
+},
+"C05BI01": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังรอโม่หยาบ ทาวเวอร์ C  ถังที่ 1",
+"cancelled": false
+},
+"C05BI02": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังรอโม่หยาบ ทาวเวอร์ C  ถังที่ 2",
+"cancelled": false
+},
+"C05BI03": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังบรรจุ ก่อนลงสเกล ถังที่1 ทาวเวอร์ C",
+"cancelled": false
+},
+"C05BI04": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังบรรจุ ก่อนลงสเกล ถังที่2 ทาวเวอร์ C",
+"cancelled": false
+},
+"C05BI05": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังบรรจุ ก่อนลงสเกล ถังที่3 ทาวเวอร์ C",
+"cancelled": false
+},
+"C05BI06": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังบรรจุ ก่อนลงสเกล ถังที่4 ทาวเวอร์ C",
+"cancelled": false
+},
+"C05BI07": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังบรรจุ ก่อนลงสเกล ถังที่5 ทาวเวอร์ C",
+"cancelled": false
+},
+"C05BI08": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังบรรจุ ก่อนลงสเกล ถังที่6 ทาวเวอร์ C",
+"cancelled": false
+},
+"B01BW01": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "พัดลม ดายเออร์1 ตัวที่1",
+"cancelled": false
+},
+"B01BW02": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "พัดลม ดายเออร์1 ตัวที่2",
+"cancelled": false
+},
+"B01BW03": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "พัดลม ดายเออร์1 ตัวที่3",
+"cancelled": false
+},
+"B01BW04": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "พัดลม ดายเออร์1 ตัวที่4",
+"cancelled": false
+},
+"B01BW05": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "พัดลม ดายเออร์2 ตัวที่1",
+"cancelled": false
+},
+"B01BW06": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "พัดลม ดายเออร์2 ตัวที่2",
+"cancelled": false
+},
+"B01BW07": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "พัดลม ดายเออร์2 ตัวที่3",
+"cancelled": false
+},
+"B01BW08": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "พัดลม ดายเออร์2 ตัวที่4",
+"cancelled": false
+},
+"B01BW09": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "พัดลม ดายเออร์2 ตัวที่5",
+"cancelled": false
+},
+"A03BW01": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "พัดลม โม่ละเอียด1",
+"cancelled": false
+},
+"A03BW02": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "พัดลม โม่ละเอียด2",
+"cancelled": false
+},
+"A04BW03": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "พัดลม โม่ละเอียด 3",
+"cancelled": false
+},
+"A08BW04": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "พัดลม โม่ละเอียด 4",
+"cancelled": false
+},
+"B06BW06": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "พัดลมไซโคลน ดูดอาหารเอ็กทรูดเดอร์1",
+"cancelled": false
+},
+"B06BW07": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "พัดลมไซโคลน เอ็กซอสดายเออร์1",
+"cancelled": false
+},
+"B06BW10": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "พัดลมไซโคลน คลูเลอร์ไลน์1",
+"cancelled": false
+},
+"B06BW08": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "พัดลมไซโคลน ดูดอาหารเอ็กทรูดเดอร์2",
+"cancelled": false
+},
+"B06BW09": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "พัดลมไซโคลน เอ็กซอสดายเออร์2",
+"cancelled": false
+},
+"B06BW11": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "พัดลมไซโคลน คลูเลอร์ไลน์2",
+"cancelled": false
+},
+"G01BW01": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "Blower  packing 3,4 (B1)",
+"cancelled": false
+},
+"G01BW02": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "Blower  Tower B Floor 5th , 8th (B2)",
+"cancelled": false
+},
+"G01BW05": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "Blower Dome Dryer B (B5)",
+"cancelled": false
+},
+"B01BW10": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "พัดลม ดายเออร์1 ตัวที่5",
+"cancelled": false
+},
+"B02BW01": {
+"rank": "B",
+"impact": 5,
+"freq": 2,
+"repair": 5,
+"safety": 2,
+"total": 14,
+"name": "พัดลมดูดไอExtruder",
+"cancelled": false
+},
+"G01BL01": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "บอยเลอร์1",
+"cancelled": false
+},
+"G01BL02": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "บอยเลอร์2",
+"cancelled": false
+},
+"A08BE01": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "กระพ้อ สเกล2",
+"cancelled": false
+},
+"A08BE02": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "กระพ้อ แบทชิ่ง",
+"cancelled": false
+},
+"A10BE04": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "กระพ้อ อินเทคนอก",
+"cancelled": false
+},
+"A10BE05": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "กระพ้อ เบาท์โกดัง",
+"cancelled": false
+},
+"A10BE06": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "กระพ้อ อินเทคใน",
+"cancelled": false
+},
+"A10BE07": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "กระพ้อ มิกซ์ละเอียด",
+"cancelled": false
+},
+"A10BE08": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "กระพ้อ อะตอม1",
+"cancelled": false
+},
+"A10BE09": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "กระพ้อ อะตอม2",
+"cancelled": false
+},
+"A09BE13": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "กระพ้อ อะตอม 3",
+"cancelled": false
+},
+"A10BE03": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "กระพ้อ มิกซ์หยาบ2",
+"cancelled": false
+},
+"B08BE09": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "กระพ้อ ตระแกรงร่อนใหญ่ไลน์1",
+"cancelled": false
+},
+"B08BE10": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "กระพ้อ ตะแกรงร่อนเล็กไลน์1",
+"cancelled": false
+},
+"B08BE11": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "กระพ้อ ตระแกรงร่อนใหญ่ไลน์2",
+"cancelled": false
+},
+"B08BE12": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "กระพ้อ ตะแกรงร่อนเล็กไลน์2",
+"cancelled": false
+},
+"B01BE13": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "กระพ้อ ท้ายตู้อบไลน์1",
+"cancelled": false
+},
+"B09BE15": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "กระพ้อ ลงเทิร์นเฮดถังแพค1-6",
+"cancelled": false
+},
+"B09BE22": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "กระพ้อ ลงเทิร์นเฮดถังแพค7-12",
+"cancelled": false
+},
+"B08BE18": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "กระพ้อ รีดาย แพ็ค3และ4",
+"cancelled": false
+},
+"B02BE19": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "กระพ้อ ท้ายตู้อบไลน์2",
+"cancelled": false
+},
+"C05BE01": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "กระพ้อ อินเทคทาวเวอร์  C",
+"cancelled": false
+},
+"C06BE01": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "กระพ้อ ก่อนรอโม่ ทาวเวอร์ C",
+"cancelled": false
+},
+"C06BE02": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "กระพ้อ หลังจากโม่ อินเทคทาวเวอร์  C",
+"cancelled": false
+},
+"A01CC01": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "เชน แบทชิ่ง",
+"cancelled": false
+},
+"A04CC03": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "เชนลงLive bin line1 #1 A04CC01",
+"cancelled": false
+},
+"A04CC05": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "เชนลงLive bin line3",
+"cancelled": false
+},
+"A04CC04": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "เชนลงLive bin line2 A04CC02",
+"cancelled": false
+},
+"AB1CC05": {
+"rank": "B",
+"impact": 5,
+"freq": 1,
+"repair": 5,
+"safety": 1,
+"total": 12,
+"name": "เชน ยาวเบ้าโกดัง",
+"cancelled": false
+},
+"AB1CC06": {
+"rank": "B",
+"impact": 5,
+"freq": 1,
+"repair": 5,
+"safety": 1,
+"total": 12,
+"name": "เชน อินเทคใน",
+"cancelled": false
+},
+"AB1CC07": {
+"rank": "B",
+"impact": 5,
+"freq": 1,
+"repair": 5,
+"safety": 1,
+"total": 12,
+"name": "เชน อินเทคนอก",
+"cancelled": false
+},
+"C01CC11": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "เชนอินเทค ทาวเวอร์ C",
+"cancelled": false
+},
+"C06CC01": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "เชน ทาวเวอร์ C  ตัวบน ตัวที่1",
+"cancelled": false
+},
+"C06CC02": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "เชน ทาวเวอร์ C  ตัวบน ตัวที่2",
+"cancelled": false
+},
+"CB1CC01": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "เชนอินเทค ห้องใต้ดิน ตัวที่1",
+"cancelled": false
+},
+"CB1CC02": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "เชนอินเทค ห้องใต้ดิน ตัวที่2",
+"cancelled": false
+},
+"C06CC03": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "เชน ทาวเวอร์ C  ก่อนลงถังรอโม่",
+"cancelled": false
+},
+"B04CC01": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "เชนลงถังรออัด #1  ถังบัฟใหม่",
+"cancelled": false
+},
+"B04CC02": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "เชนลงถังรออัด #2  ถังบัฟใหม่",
+"cancelled": false
+},
+"B02CB01": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "CIRCULAR BIN LINE1",
+"cancelled": false
+},
+"B02CB02": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "CIRCULAR BIN LINE2",
+"cancelled": false
+},
+"B02CL01": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "คูลเลอร์ ไลน์1",
+"cancelled": false
+},
+"B02CL02": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "คูลเลอร์ ไลน์2",
+"cancelled": false
+},
+"A01CR02": {
+"rank": "C",
+"impact": 3,
+"freq": 1,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "รอกกระเช้าไฟฟ้า",
+"cancelled": false
+},
+"A01CR03": {
+"rank": "C",
+"impact": 3,
+"freq": 1,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "ลิฟรอกกระเช้าไฟฟ้า",
+"cancelled": false
+},
+"B01CR02": {
+"rank": "C",
+"impact": 3,
+"freq": 1,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "เครนยกของไฟฟ้า #1 แพค3",
+"cancelled": false
+},
+"B01CR03": {
+"rank": "C",
+"impact": 3,
+"freq": 1,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "เครนยกของไฟฟ้า #2 แพค4",
+"cancelled": false
+},
+"B01CR04": {
+"rank": "C",
+"impact": 3,
+"freq": 1,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "ลิฟรอกไฟฟ้าคลัง",
+"cancelled": false
+},
+"B01CR05": {
+"rank": "C",
+"impact": 3,
+"freq": 1,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "ลิฟรอกกระเช้าไฟฟ้า",
+"cancelled": false
+},
+"B01CR08": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "รอกโซ่ไฟฟ้ายกถ่านหิน#1",
+"cancelled": false
+},
+"B01CR09": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "รอกโซ่ไฟฟ้ายกถ่านหิน#2",
+"cancelled": false
+},
+"A05DB01": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "เทิร์นเฮด ถัง 1-12",
+"cancelled": false
+},
+"A05DB02": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "เทิร์นเฮด ถัง 13-24",
+"cancelled": false
+},
+"A05DB07": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "เทิร์นเฮด ถัง 25-26,135-136",
+"cancelled": false
+},
+"A05DB05": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "เทิร์นเฮด ถัง 138-141",
+"cancelled": false
+},
+"B06DB03": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "เทิร์นเฮด ถังแพค2",
+"cancelled": false
+},
+"B07DB05": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "เทิร์นเฮด ถังแพค1-6",
+"cancelled": false
+},
+"B07DB06": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "เทิร์นเฮด ถังแพค7-12",
+"cancelled": false
+},
+"A01DC04": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "Drag chain ลงกระพ้อสเกล2",
+"cancelled": false
+},
+"A06DC04": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "Drag chain ลงเทิร์นเฮดถัง138-141",
+"cancelled": false
+},
+"A07DC05": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "Drag chain ลงแดรกเชน A06DC04",
+"cancelled": false
+},
+"B07DC03": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "Drag Chain แพค3,4 ลงถัง1-12",
+"cancelled": false
+},
+"A07DS01": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ดรัมซีพ ถัง1-12",
+"cancelled": false
+},
+"A07DS02": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ดรัมซีพ ถัง13-24",
+"cancelled": false
+},
+"C05DS01": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ดรัมซีฟ ทาวเวอร์ C",
+"cancelled": false
+},
+"B01DR01": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ตู้ดายเออร์ 1",
+"cancelled": false
+},
+"B01DR02": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ตู้ดายเออร์ 2",
+"cancelled": false
+},
+"G01ES01": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "TRANSFORMER #1  1250 KVA",
+"cancelled": false
+},
+"G01ES02": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "TRANSFORMER #2  1250 KVA",
+"cancelled": false
+},
+"G01ES03": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "TRANSFORMER #3  630 KVA",
+"cancelled": false
+},
+"G01ES04": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "MDB1",
+"cancelled": false
+},
+"G01ES05": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "MDB2",
+"cancelled": false
+},
+"G01ES06": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "MDB3",
+"cancelled": false
+},
+"G01ES07": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "MCC ห้องคอนโทรล ใหญ่",
+"cancelled": false
+},
+"G01ES08": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "MCC ห้องคอนโทรล เอ็กทรูเดอร์",
+"cancelled": false
+},
+"G01ES09": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "MCC ห้องคอนโทรล ระบบโม่ใหม่",
+"cancelled": false
+},
+"B01EX01": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "เอ็กทรูเดอร์1",
+"cancelled": false
+},
+"B01EX02": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "เอ็กทรูเดอร์2",
+"cancelled": false
+},
+"A02FE01": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ฟีด โม่ละเอียด1",
+"cancelled": false
+},
+"A02FE02": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ฟีด โม่ละเอียด2",
+"cancelled": false
+},
+"A02FE03": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ฟีด โม่ละเอียด3",
+"cancelled": false
+},
+"B01FE15": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ฟีดเดอร์ใต้ถังก่อนลงBucket Chain ของROVEMA",
+"cancelled": false
+},
+"C02FE01": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ฟีดเดอร์ ก่อนลงโม่หยาบ ทาวเวอร์ C",
+"cancelled": false
+},
+"W01FP01": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ปั้มน้ำดับเพลิง ตัวที่ 1",
+"cancelled": false
+},
+"W01FP02": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ปั้มน้ำดับเพลิง ตัวที่ 2",
+"cancelled": false
+},
+"A04FB04": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก A04FB04 (ใต้ถังบัฟเฟอร์ 66)",
+"cancelled": false
+},
+"A04FB05": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก A04FB05 (ใต้ถังบัฟเฟอร์ 67)",
+"cancelled": false
+},
+"A07FB01": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก A07FB21 (บายพาสดรัมซีพถัง 1-12)",
+"cancelled": false
+},
+"A07FB02": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก A07FB22 (บายพาสดรัมซีพถัง 13-24)",
+"cancelled": false
+},
+"A07FB04": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก A07FB24 (แยกลงบัพเฟอร์ 64 / 65)",
+"cancelled": false
+},
+"A07FB05": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก A07FB25 (แยกลงบัพเฟอร์ 66 / 67)",
+"cancelled": false
+},
+"A08FB01": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก A08FB27 (มิกซ์หยาบ / มิกซ์หมู)",
+"cancelled": false
+},
+"A09FB02": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก A09FB30 (เชนยาวลงถังวัตถุดิบ)",
+"cancelled": false
+},
+"A09FB03": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก A09FB31 (เชนอินเทคลงถังวัตถุดิบ/เบล)",
+"cancelled": false
+},
+"A09FB04": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก A09FB32 (เชนอินเทคลง1-12/13-24)",
+"cancelled": false
+},
+"A09FB05": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก A09FB33 (ลงสกรูบัฟเฟอร์ใหม่)",
+"cancelled": false
+},
+"A09FB06": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก A09FB34 ( ลงสกรูบัฟเฟอร์ 64,65)",
+"cancelled": false
+},
+"A04FB58": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก ลงถัง98-99",
+"cancelled": false
+},
+"A04FB61": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟร็ปบล๊อกแยกลงถัง44-45",
+"cancelled": false
+},
+"A04FB62": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟร็ปบล๊อกแยกลงถัง46-47",
+"cancelled": false
+},
+"A04FB65": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟร็ปบล๊อกรับจากแม่เหล็กเทอร์โบซีฟ1แยกลงถัง44-45",
+"cancelled": false
+},
+"A04FB67": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟร็ปบล๊อกรับจากแม่เหล็กเทอร์โบซีฟ2แยกลงถัง46-47",
+"cancelled": false
+},
+"A09FB35": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟร็ปบล๊อกแยกลงแดรกเชน A07DC05",
+"cancelled": false
+},
+"B02FB01": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก ลงตะแกรงร่อนแพค5",
+"cancelled": false
+},
+"B02FB02": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก Dragchainลงถัง13",
+"cancelled": false
+},
+"B02FB03": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก ใต้ตะแกรงร่อนเล็กแพค5",
+"cancelled": false
+},
+"B06FB04": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก B06FB43 (แยกแพคหมา 1-6 / 7-8)",
+"cancelled": false
+},
+"B06FB05": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก B06FB44 (แยกถังหมา 7 / 8)",
+"cancelled": false
+},
+"B07FB06": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก B07FB45 (ไลน์1 ลงสกรูแมวเก่า/ใหม่)",
+"cancelled": false
+},
+"B07FB07": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อกใต้Drang chainตัวที่1 แยกลงถัง1-2",
+"cancelled": false
+},
+"B07FB08": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อกใต้Drang chainตัวที่1 แยกลงถัง3-4",
+"cancelled": false
+},
+"B07FB09": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อกใต้Drang chainตัวที่1 แยกลงถัง5-6",
+"cancelled": false
+},
+"B07FB11": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อกใต้Drang chainตัวที่1 แยกลงถัง7-8",
+"cancelled": false
+},
+"B07FB12": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อกใต้Drang chainตัวที่1 แยกลงถัง9-10",
+"cancelled": false
+},
+"B07FB13": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อกใต้Drang chainตัวที่1 แยกลงถัง11-12",
+"cancelled": false
+},
+"B08FB01": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก B08FB55 (ไลน์1ลงถังหมา/ตะแกรง4)",
+"cancelled": false
+},
+"B08FB02": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก B08FB56 (ไลน์ 2 ลงถังหมา/ถังแมว)",
+"cancelled": false
+},
+"A06FB16": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก A05FB57",
+"cancelled": false
+},
+"A08FB02": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก A08FB59  (ลงถัง115,117)",
+"cancelled": false
+},
+"A07FB07": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก A07FB68",
+"cancelled": false
+},
+"A08FB03": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก A08FB77 (ลงถัง116,118)",
+"cancelled": false
+},
+"B07FB16": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก ลงDrag Chain กับตะแกรงร่อน",
+"cancelled": false
+},
+"B07FB18": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก ลงถัง1และ2",
+"cancelled": false
+},
+"B07FB20": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก ลงถัง5และ6",
+"cancelled": false
+},
+"B07FB21": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก ลงถัง7และ8",
+"cancelled": false
+},
+"B07FB22": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก ลงถัง9และ10",
+"cancelled": false
+},
+"B07FB23": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก ลงถัง11และ12",
+"cancelled": false
+},
+"C06FB01": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก ใต้กระพ้ออินเทค",
+"cancelled": false
+},
+"C05FB01": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก บายพาส Drum sieve  tower C",
+"cancelled": false
+},
+"C06FB02": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก บายพาส ก่อนลงเชนบน ใต้กระพ้อ",
+"cancelled": false
+},
+"C05FB02": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก บายพาสลง ใต้โม่หยาบ Tower C",
+"cancelled": false
+},
+"C05FB03": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก ลงถังรอโม่ Tower C",
+"cancelled": false
+},
+"C05FB04": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก ลงถังบรรจุ 1และ4  Tower C",
+"cancelled": false
+},
+"C05FB05": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก ลงถังบรรจุ 2และ5  Tower C",
+"cancelled": false
+},
+"C05FB06": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก ลงถังบรรจุ 3และ6  Tower C",
+"cancelled": false
+},
+"A04FB12": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก  ใต้ FB-A04FB03 Bin 64",
+"cancelled": false
+},
+"A04FB13": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก  ใต้Bin 65",
+"cancelled": false
+},
+"A04FB14": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก  ใต้ FB-A04FB98  Bin65",
+"cancelled": false
+},
+"A04FB15": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก  ใต้ FB-A04FB04   Bin66",
+"cancelled": false
+},
+"A04FB16": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก  ใต้ FB-A04FB05  Bin67",
+"cancelled": false
+},
+"A09FB63": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก ลงเทอร์โบซีฟ1",
+"cancelled": false
+},
+"A09FB64": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก ลงเทอร์โบซีฟ2",
+"cancelled": false
+},
+"A09FB33": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก สกรูถังบัฟเฟอร์64-67",
+"cancelled": false
+},
+"A05FB103": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก แยกลงโม่ PULVERIZER",
+"cancelled": false
+},
+"A03FB01": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก แยกลงถัง 200/201",
+"cancelled": false
+},
+"A05FB02": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฟล็บบ็อก แยกลงถัง 200/201",
+"cancelled": false
+},
+"A01FT01": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "Fly control Light Trap  คลังสินค้าสำเร็จรูป2",
+"cancelled": false
+},
+"B01FT04": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "Fly control Light Trap  ห้องบรรจุ4",
+"cancelled": false
+},
+"A01FT05": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "Fly control Light Trap  ห้องบรรจุ3",
+"cancelled": false
+},
+"B01FT06": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "Fly control Light Trap  ห้องบรรจุ2",
+"cancelled": false
+},
+"W01FT01": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "Fly control Light Trap  ทางเข้า-ออก คลังสินค้า",
+"cancelled": false
+},
+"B01FT08": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "Fly control Light Trap  ห้องเตรียมบรรจุภัณฑ์",
+"cancelled": false
+},
+"B01FT09": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "Fly control Light Trap  ทางเข้าโค๊ตติ้ง",
+"cancelled": false
+},
+"B01FT10": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "Fly control Light Trap  คลังสินค้าสำเร็จรูป1",
+"cancelled": false
+},
+"B01FT11": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "Fly control Light Trap  เอ็กทรูดเดอร์",
+"cancelled": false
+},
+"B01FT12": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "Fly control Light Trap  ทางเข้าไลน์ผลิต",
+"cancelled": false
+},
+"W01FT02": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "Fly control Light Trap  คลังสินค้าสำเร็จรูป",
+"cancelled": false
+},
+"A02GD02": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "โม่ละเอียด 1",
+"cancelled": false
+},
+"A02GD03": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "โม่ละเอียด 2",
+"cancelled": false
+},
+"A02GD04": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "โม่ละเอียด 3",
+"cancelled": false
+},
+"C02GD01": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "โม่หยาบ ทาวเวอร์ C",
+"cancelled": false
+},
+"A01GD04": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "โม่ละเอียด 4",
+"cancelled": false
+},
+"A02HA01": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แฮนแอด1",
+"cancelled": false
+},
+"A01HD01": {
+"rank": "C",
+"impact": 3,
+"freq": 1,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "Hand Dryer ทางเข้าห้องผลิต",
+"cancelled": false
+},
+"B01HD02": {
+"rank": "C",
+"impact": 3,
+"freq": 1,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "Hand Dryer ทางเข้าห้องบรรจุ",
+"cancelled": false
+},
+"A05MN04": {
+"rank": "B",
+"impact": 4,
+"freq": 3,
+"repair": 4,
+"safety": 3,
+"total": 14,
+"name": "แม่เหล็ก ใต้มิกซ์หยาบ",
+"cancelled": false
+},
+"A06MN06": {
+"rank": "B",
+"impact": 4,
+"freq": 3,
+"repair": 4,
+"safety": 3,
+"total": 14,
+"name": "แม่เหล็ก ถัง1-12",
+"cancelled": false
+},
+"A06MN07": {
+"rank": "B",
+"impact": 4,
+"freq": 3,
+"repair": 4,
+"safety": 3,
+"total": 14,
+"name": "แม่เหล็ก ถัง13-24",
+"cancelled": false
+},
+"B01MN09": {
+"rank": "B",
+"impact": 4,
+"freq": 3,
+"repair": 4,
+"safety": 3,
+"total": 14,
+"name": "แม่เหล็ก ถังเอ็กทรูดเดอร์1",
+"cancelled": false
+},
+"B01MN10": {
+"rank": "B",
+"impact": 4,
+"freq": 3,
+"repair": 4,
+"safety": 3,
+"total": 14,
+"name": "แม่เหล็ก ถังเอ็กทรูดเดอร์2",
+"cancelled": false
+},
+"B02MN11": {
+"rank": "B",
+"impact": 4,
+"freq": 3,
+"repair": 4,
+"safety": 3,
+"total": 14,
+"name": "แม่เหล็กก่อนลงแพค3",
+"cancelled": false
+},
+"B02MN12": {
+"rank": "B",
+"impact": 4,
+"freq": 3,
+"repair": 4,
+"safety": 3,
+"total": 14,
+"name": "แม่เหล็กก่อนลงแพค4",
+"cancelled": false
+},
+"B02MN14": {
+"rank": "B",
+"impact": 4,
+"freq": 3,
+"repair": 4,
+"safety": 3,
+"total": 14,
+"name": "แม่เหล็ก หลังถังแพค2",
+"cancelled": false
+},
+"B01MN15": {
+"rank": "B",
+"impact": 4,
+"freq": 3,
+"repair": 4,
+"safety": 3,
+"total": 14,
+"name": "แม่เหล็ก ถังเอ็กทรูดเดอร์3",
+"cancelled": false
+},
+"B01MN16": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "เครื่องตรวจจับโละ (Metal detector)",
+"cancelled": false
+},
+"B02MN21": {
+"rank": "B",
+"impact": 4,
+"freq": 3,
+"repair": 4,
+"safety": 3,
+"total": 14,
+"name": "แม่เหล็กก่อนลงลำเลียงไลน์ 3",
+"cancelled": false
+},
+"C05MN09": {
+"rank": "B",
+"impact": 4,
+"freq": 3,
+"repair": 4,
+"safety": 3,
+"total": 14,
+"name": "แม่เหล็กก่อนลงถังโม่ทาวเวอร์ C",
+"cancelled": false
+},
+"A02MN02": {
+"rank": "B",
+"impact": 4,
+"freq": 3,
+"repair": 4,
+"safety": 3,
+"total": 14,
+"name": "แม่เหล็กก่อนลงโม่ละเอียด1",
+"cancelled": false
+},
+"A02MN03": {
+"rank": "B",
+"impact": 4,
+"freq": 3,
+"repair": 4,
+"safety": 3,
+"total": 14,
+"name": "แม่เหล็กก่อนลงโม่ละเอียด2",
+"cancelled": false
+},
+"A01MI01": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "มิกซ์ละเอียด",
+"cancelled": false
+},
+"A01MI02": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "มิกซ์ หยาบ #2",
+"cancelled": false
+},
+"B03MI04": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "มิกซ์ แพค3",
+"cancelled": false
+},
+"B03MI05": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "มิกซ์ แพค4",
+"cancelled": false
+},
+"B04MI01": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "มิกซ์โค๊ตติ้ง ไลน์1",
+"cancelled": false
+},
+"B04MI02": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "มิกซ์โค๊ตติ้ง ไลน์2",
+"cancelled": false
+},
+"P01MI01": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "เครื่องผสมยา",
+"cancelled": false
+},
+"G01OT01": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ออฟฟิต ใหญ่ ส่วนกลาง",
+"cancelled": false
+},
+"G01OT02": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ออฟฟิต ห้องบุคคล",
+"cancelled": false
+},
+"G01OT03": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ออฟฟิต วิศวกรรม",
+"cancelled": false
+},
+"G01OT04": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ออฟฟิต คิวเอ คิวซี",
+"cancelled": false
+},
+"W01OT01": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ออฟฟิต คลังสินค้า",
+"cancelled": false
+},
+"G01OT06": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ห้องน้ำ ออฟฟิตใหญ่",
+"cancelled": false
+},
+"G01OT07": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ห้องน้ำ ข้างโรงอาหาร",
+"cancelled": false
+},
+"G01OT08": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ห้องน้ำ โรงงาน",
+"cancelled": false
+},
+"B01OI01": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังอุ่นน้ำมัน#1",
+"cancelled": false
+},
+"B01OI02": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังอุ่นน้ำมัน#2",
+"cancelled": false
+},
+"B01OI03": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังอุ่นน้ำมัน#3",
+"cancelled": false
+},
+"B01OI04": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังอุ่นน้ำมัน#4",
+"cancelled": false
+},
+"G01OZ01": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ระบบโอโซน",
+"cancelled": false
+},
+"B01PS02": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "โครโนส แพค2",
+"cancelled": false
+},
+"B01PS03": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "โครโนส แพค3",
+"cancelled": false
+},
+"B01PS04": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "โครโนส แพค4",
+"cancelled": false
+},
+"B01PS05": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "เครื่องชั่ง แพค2",
+"cancelled": false
+},
+"B01PS06": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "เครื่องชั่ง แพค3",
+"cancelled": false
+},
+"B01PS07": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "เครื่องชั่ง แพค4",
+"cancelled": false
+},
+"B01PU01": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ปั๊มดูดน้ำมัน ถังน้ำมันโค้ตติ้ง 1",
+"cancelled": false
+},
+"B01PU02": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ปั๊มดูดน้ำมัน ถังน้ำมันโค้ตติ้ง 2",
+"cancelled": false
+},
+"B01PU03": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ปั๊มดูดน้ำมัน ถังน้ำมันโค้ตติ้ง 3",
+"cancelled": false
+},
+"B01PU04": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ปั๊มดูดกลิ่น ถัง1 9L",
+"cancelled": false
+},
+"B01PU05": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ปั๊มดูดกลิ่น ถัง2 CAT",
+"cancelled": false
+},
+"B01PU06": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ปั๊มดูดกลิ่น ถัง3 DOG",
+"cancelled": false
+},
+"B01PU07": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ปั๊มดูดกลิ่น ถัง4 Fish hydro",
+"cancelled": false
+},
+"B01PU08": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ปั๊มดูดน้ำมัน ถัง1 Fish to oil",
+"cancelled": false
+},
+"B01PU09": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ปั๊มดูดน้ำมัน ถัง2 ไก่",
+"cancelled": false
+},
+"B01PU10": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ปั๊มฉีดกลิ่น สเกล 4 ไป มิกซ์ไลน์ 1",
+"cancelled": false
+},
+"B01PU11": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ปั๊มฉีดกลิ่น สเกล 5 ไป มิกซ์ไลน์ 2",
+"cancelled": false
+},
+"B01PU14": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ปั๊มฉีดน้ำมัน สเกล 8 ไป มิกซ์ไลน์ 2",
+"cancelled": false
+},
+"B01PU15": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ปั๊มฉีดน้ำมัน สเกล 9 ไป มิกซ์ไลน์ 1",
+"cancelled": false
+},
+"B01PU16": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ปั๊มดูดน้ำมัน ถังน้ำมันไก่,ทาโร่,รำข้าว",
+"cancelled": false
+},
+"B01PU17": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ปั๊มดูดน้ำมัน ถัง3 รำข้าว",
+"cancelled": false
+},
+"B01PU18": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ปั๊มดูดน้ำมัน Fish to Oilและกันรา",
+"cancelled": false
+},
+"G01RO01": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ระบบน้ำRO #1",
+"cancelled": false
+},
+"G01RO02": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ระบบน้ำRO #2",
+"cancelled": false
+},
+"G01RO03": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ถังพักน้ำRO",
+"cancelled": false
+},
+"G01SS01": {
+"rank": "C",
+"impact": 3,
+"freq": 1,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "ท่อระบายน้ำ และ รางน้ำฝน",
+"cancelled": false
+},
+"B01SB03": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "จักร แพค3",
+"cancelled": false
+},
+"B01SB04": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "จักร แพค4",
+"cancelled": false
+},
+"A01SC72": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สกรูฟีดเดอร์",
+"cancelled": false
+},
+"A02SC02": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู ถังแบทชิ่ง1",
+"cancelled": false
+},
+"A02SC03": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู ถังแบทชิ่ง2",
+"cancelled": false
+},
+"A02SC04": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู ถังแบทชิ่ง3",
+"cancelled": false
+},
+"A02SC05": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู ถังแบทชิ่ง4",
+"cancelled": false
+},
+"A02SC06": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู ถังแบทชิ่ง5",
+"cancelled": false
+},
+"A02SC07": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู ถังแบทชิ่ง6",
+"cancelled": false
+},
+"A02SC08": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู ถังแบทชิ่ง7",
+"cancelled": false
+},
+"A02SC09": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู ถังแบทชิ่ง8",
+"cancelled": false
+},
+"A02SC10": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู ถังแบทชิ่ง9",
+"cancelled": false
+},
+"A02SC11": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู ถังแบทชิ่ง10",
+"cancelled": false
+},
+"A02SC12": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู ถังแบทชิ่ง11",
+"cancelled": false
+},
+"A02SC13": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู ถังแบทชิ่ง12",
+"cancelled": false
+},
+"A02SC14": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู ถังแบทชิ่ง13",
+"cancelled": false
+},
+"A02SC15": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู ถังแบทชิ่ง14",
+"cancelled": false
+},
+"A02SC16": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู ถังแบทชิ่ง15",
+"cancelled": false
+},
+"A02SC17": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู ถังแบทชิ่ง16",
+"cancelled": false
+},
+"A02SC18": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู ถังแบทชิ่ง17",
+"cancelled": false
+},
+"A02SC19": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู ถังแบทชิ่ง18",
+"cancelled": false
+},
+"A02SC20": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู ถังแบทชิ่ง19",
+"cancelled": false
+},
+"A02SC21": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู ถังแบทชิ่ง20",
+"cancelled": false
+},
+"A02SC22": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู ถังแบทชิ่ง21",
+"cancelled": false
+},
+"A02SC23": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู ถังแบทชิ่ง22",
+"cancelled": false
+},
+"A02SC24": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู ถังแบทชิ่ง23",
+"cancelled": false
+},
+"A02SC25": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู ถังแบทชิ่ง24",
+"cancelled": false
+},
+"A02SC26": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู ถังแบทชิ่งA1",
+"cancelled": false
+},
+"A02SC27": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู ถังแบทชิ่งA2",
+"cancelled": false
+},
+"A02SC28": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู ถังแบทชิ่งA3",
+"cancelled": false
+},
+"A05SC29": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู มิกซ์หยาบ",
+"cancelled": false
+},
+"A05SC30": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรูใต้ถังบัฟเฟอร์64",
+"cancelled": false
+},
+"A05SC31": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรูใต้ถังบัฟเฟอร์65",
+"cancelled": false
+},
+"A05SC32": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรูใต้ถังบัฟเฟอร์66",
+"cancelled": false
+},
+"A05SC33": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรูใต้ถังบัฟเฟอร์67",
+"cancelled": false
+},
+"A05SC73": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สกรูลงถัง โม่ 4",
+"cancelled": false
+},
+"A05SC74": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สกรูลงถัง โม่ 4",
+"cancelled": false
+},
+"A08SC34": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู ลงถังบัฟเฟอร์64,65",
+"cancelled": false
+},
+"A09SC36": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู ลงถังบัฟเฟอร์66,67",
+"cancelled": false
+},
+"AB1SC37": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สกรู ใต้มิกซ์ละเอียด",
+"cancelled": false
+},
+"A02SC67": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรูใต้ถัง138",
+"cancelled": false
+},
+"A02SC68": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรูใต้ถัง139",
+"cancelled": false
+},
+"A02SC69": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรูใต้ถัง140",
+"cancelled": false
+},
+"A02SC70": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรูใต้ถัง141",
+"cancelled": false
+},
+"A05SC75": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สกรูลงถัง 200 /201",
+"cancelled": false
+},
+"A05SC76": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สกรูลงถัง 200 /201",
+"cancelled": false
+},
+"B01SC39": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สกรู ลงกระพ้อไลน์1",
+"cancelled": false
+},
+"B01SC40": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สกรู ตัดอาหาร",
+"cancelled": false
+},
+"B03SC44": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู ถังแพค3ถัง1",
+"cancelled": false
+},
+"B03SC45": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู ถังแพค3ถัง2",
+"cancelled": false
+},
+"B03SC46": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู ถังแพค3ถัง3",
+"cancelled": false
+},
+"B03SC47": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู ถังแพค3ถัง4",
+"cancelled": false
+},
+"B03SC48": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู ถังแพค3ถัง5",
+"cancelled": false
+},
+"B03SC49": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู ถังแพค3ถัง6",
+"cancelled": false
+},
+"B03SC50": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู ถังแพค4ถัง1",
+"cancelled": false
+},
+"B03SC51": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู ถังแพค4ถัง2",
+"cancelled": false
+},
+"B03SC52": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู ถังแพค4ถัง3",
+"cancelled": false
+},
+"B03SC53": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู ถังแพค4ถัง4",
+"cancelled": false
+},
+"B03SC54": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู ถังแพค4ถัง5",
+"cancelled": false
+},
+"B03SC55": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู ถังแพค4ถัง6",
+"cancelled": false
+},
+"B08SC60": {
+"rank": "C",
+"impact": 3,
+"freq": 1,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "สกรู กระพ้อไลน์2ลงแพค2",
+"cancelled": false
+},
+"B08SC61": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สกรู กระพ้อไลน์2ลงแพค3",
+"cancelled": false
+},
+"B03SC56": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สกรู ลงถังรออัดไลน์1",
+"cancelled": false
+},
+"A04SC01": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สกรู ใต้มิกซ์หยาบ",
+"cancelled": false
+},
+"A01SC63": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สกรู ใต้โม่ละเอียด 1",
+"cancelled": false
+},
+"A01SC64": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สกรู ใต้โม่ละเอียด 2",
+"cancelled": false
+},
+"B03SC73": {
+"rank": "A",
+"impact": 5,
+"freq": 4,
+"repair": 4,
+"safety": 3,
+"total": 16,
+"name": "สกรู ลงกระพ้อ แพ็ค 3 และแพ็ค 4",
+"cancelled": false
+},
+"C01SC01": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 5,
+"safety": 2,
+"total": 13,
+"name": "สกรู ลงกระพ้อ หลังจากโม่หยาบ ทาวเวอร์ C",
+"cancelled": false
+},
+"C03SC01": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สกรูก่อนลงถังบรรจุ 6ใบ ทาวเวอร์ C",
+"cancelled": false
+},
+"C03SC02": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 5,
+"safety": 2,
+"total": 13,
+"name": "สกรู ใต้ถังบรรจุ ทาวเวอร์ C ถังที่1",
+"cancelled": false
+},
+"C03SC03": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 5,
+"safety": 2,
+"total": 13,
+"name": "สกรู ใต้ถังบรรจุ ทาวเวอร์ C ถังที่2",
+"cancelled": false
+},
+"C03SC04": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 5,
+"safety": 2,
+"total": 13,
+"name": "สกรู ใต้ถังบรรจุ ทาวเวอร์ C ถังที่3",
+"cancelled": false
+},
+"C03SC05": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 5,
+"safety": 2,
+"total": 13,
+"name": "สกรู ใต้ถังบรรจุ ทาวเวอร์ C ถังที่4",
+"cancelled": false
+},
+"C03SC06": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 5,
+"safety": 2,
+"total": 13,
+"name": "สกรู ใต้ถังบรรจุ ทาวเวอร์ C ถังที่5",
+"cancelled": false
+},
+"C03SC07": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 5,
+"safety": 2,
+"total": 13,
+"name": "สกรู ใต้ถังบรรจุ ทาวเวอร์ C ถังที่6",
+"cancelled": false
+},
+"C02SC08": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู Load Out Tower C",
+"cancelled": false
+},
+"B02SC66": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สกรูฟีดเดอร์ลงคอนดิชันเนอร์ไลน์1",
+"cancelled": false
+},
+"B02SC65": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สกรูฟีดเดอร์ลงคอนดิชันเนอร์ไลน์2",
+"cancelled": false
+},
+"A05SC35": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรูใต้ถัง115",
+"cancelled": false
+},
+"A05SC38": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรูใต้ถัง116",
+"cancelled": false
+},
+"A05SC43": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรูใต้ถัง117",
+"cancelled": false
+},
+"A05SC56": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรูใต้ถัง118",
+"cancelled": false
+},
+"A01SC57": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สกรูใต้โม่ละเอียด3 #1",
+"cancelled": false
+},
+"A01SC58": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สกรูใต้โม่ละเอียด3 #2",
+"cancelled": false
+},
+"A02SC59": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรูใต้ถัง25",
+"cancelled": false
+},
+"A02SC65": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรูใต้ถัง26",
+"cancelled": false
+},
+"A02SC66": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรูใต้ถัง136",
+"cancelled": false
+},
+"AB1SC38": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สกรูใต้มิกซ์หยาบ#2",
+"cancelled": false
+},
+"W01SM01": {
+"rank": "C",
+"impact": 3,
+"freq": 1,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "เครื่องพันพาเลท เบอร์1",
+"cancelled": false
+},
+"B01SM10": {
+"rank": "C",
+"impact": 3,
+"freq": 1,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "เครื่องซิล แพ็ค 3",
+"cancelled": false
+},
+"B01SM11": {
+"rank": "C",
+"impact": 3,
+"freq": 1,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "เครื่องซิล แพ็ค 4",
+"cancelled": false
+},
+"B07ST02": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ตระแกรงร่อนใหญ่ ไลน์1",
+"cancelled": false
+},
+"B07ST03": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ตระแกรงร่อนเล็กไลน์1",
+"cancelled": false
+},
+"B07ST04": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ตระแกรงร่อนใหญ่ ไลน์2",
+"cancelled": false
+},
+"B08ST05": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ตระแกรงร่อนเล็กไลน์2",
+"cancelled": false
+},
+"B08ST06": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ตระแกรงร่อน ถังแพค3,4",
+"cancelled": false
+},
+"G01SR01": {
+"rank": "C",
+"impact": 3,
+"freq": 1,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "อาคาร TOWER A",
+"cancelled": false
+},
+"G01SR02": {
+"rank": "C",
+"impact": 3,
+"freq": 1,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "อาคาร TOWER B",
+"cancelled": false
+},
+"G01SR03": {
+"rank": "C",
+"impact": 3,
+"freq": 1,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "อาคาร TOWER C",
+"cancelled": false
+},
+"A01SL01": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สไลด์ มิกซ์ละเอียด",
+"cancelled": false
+},
+"A01SL03": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สไลด์ สเกลแบทชิ่ง",
+"cancelled": false
+},
+"A06SL18": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สไลด์ ฮอปเปอร์มิกซ์หยาบ",
+"cancelled": false
+},
+"A01SL04": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สไลด์มิกซ์หยาบ#2",
+"cancelled": false
+},
+"A02SL08": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สไลด์ใต้ถัง98 ลงโม่3",
+"cancelled": false
+},
+"A02SL09": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สไลด์ใต้ถัง99 ลงโม่3",
+"cancelled": false
+},
+"A02SL39": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สไลด์ใต้ถัง44",
+"cancelled": false
+},
+"A02SL40": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สไลด์ใต้ถัง45",
+"cancelled": false
+},
+"A03SL41": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สไลด์ใต้ถัง46",
+"cancelled": false
+},
+"A02SL42": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สไลด์ใต้ถัง47",
+"cancelled": false
+},
+"A02SL01": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สไลด์ถังแบทชิ่ง25",
+"cancelled": false
+},
+"A02SL02": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สไลด์ถังแบทชิ่ง26",
+"cancelled": false
+},
+"A02SL03": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สไลด์ลงแดรกเชน ใต้สเกล2",
+"cancelled": false
+},
+"A02SL04": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สไลด์ลงใต้ 200",
+"cancelled": false
+},
+"A02SL05": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สไลด์ลงใต้ 201",
+"cancelled": false
+},
+"B03SL23": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "สไลด์ถัง แพค2ถัง1",
+"cancelled": false
+},
+"B03SL24": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "สไลด์ถัง แพค2ถัง2",
+"cancelled": false
+},
+"B03SL25": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "สไลด์ถัง แพค2ถัง3",
+"cancelled": false
+},
+"B03SL26": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "สไลด์ถัง แพค2ถัง4",
+"cancelled": false
+},
+"B03SL27": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "สไลด์ถัง แพค2ถัง5",
+"cancelled": false
+},
+"B03SL28": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "สไลด์ถัง แพค2ถัง6",
+"cancelled": false
+},
+"B05SL29": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สไลด์ มิกซ์โค๊ต1",
+"cancelled": false
+},
+"B05SL30": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สไลด์ มิกซ์โค๊ต2",
+"cancelled": false
+},
+"B07SL31": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สไลด์ Drang Chain ตัวที่1ลงถัง1-2",
+"cancelled": false
+},
+"B07SL32": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สไลด์ Drang Chain ตัวที่1ลงถัง3-4",
+"cancelled": false
+},
+"B07SL33": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สไลด์ Drang Chain ตัวที่1ลงถัง5-6",
+"cancelled": false
+},
+"B07SL34": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สไลด์ Drang Chain ตัวที่1ลงถัง7-8",
+"cancelled": false
+},
+"B07SL41": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สไลด์ Drang Chain ตัวที่1ลงถัง9-10",
+"cancelled": false
+},
+"B07SL42": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สไลด์ Drang Chain ตัวที่1ลงถัง11-12",
+"cancelled": false
+},
+"B07SL35": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สไลด์ Drang Chain ตัวที่2 ลงถัง1",
+"cancelled": false
+},
+"B07SL36": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สไลด์ Drang Chain ตัวที่2 ลงถัง3",
+"cancelled": false
+},
+"B07SL37": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สไลด์ Drang Chain ตัวที่2 ลงถัง5",
+"cancelled": false
+},
+"B07SL38": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สไลด์ Drang Chain ตัวที่2 ลงถัง7",
+"cancelled": false
+},
+"B07SL39": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สไลด์ Drang Chain ตัวที่2 ลงถัง9",
+"cancelled": false
+},
+"B07SL40": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สไลด์ Drang Chain ตัวที่2 ลงถัง11",
+"cancelled": false
+},
+"B03SL49": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สไลท์ ใต้Drag chain ลงถัง11",
+"cancelled": false
+},
+"C06SL01": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สไลด์ เชนบน ตัวที่1  Tower C",
+"cancelled": false
+},
+"C06SL02": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สไลด์ เชนบน ตัวที่2 Tower C",
+"cancelled": false
+},
+"C06SL03": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สไลด์ เชนบน ตัวที่3 Tower C",
+"cancelled": false
+},
+"C06SL04": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สไลด์ เชนบน ตัวที่4 Tower C",
+"cancelled": false
+},
+"C06SL05": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สไลด์ เชนบน ตัวที่5 Tower C",
+"cancelled": false
+},
+"C06SL06": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สไลด์ เชนบน ตัวที่6 Tower C",
+"cancelled": false
+},
+"C06SL07": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สไลด์ เชนบน ตัวที่7 Tower C",
+"cancelled": false
+},
+"C06SL08": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สไลด์ เชนบน ตัวที่8 Tower C",
+"cancelled": false
+},
+"C06SL09": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สไลด์ เชนบน ตัวที่9 Tower C",
+"cancelled": false
+},
+"C06SL10": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สไลด์ เชนบน ตัวที่10 Tower C",
+"cancelled": false
+},
+"C06SL11": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สไลด์ เชนบน ตัวที่11 Tower C",
+"cancelled": false
+},
+"C06SL12": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สไลด์ เชนบน ตัวที่12 Tower C",
+"cancelled": false
+},
+"CB1SL01": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สไลด์ เชนล่าง ตัวที่1 Tower C",
+"cancelled": false
+},
+"CB1SL02": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สไลด์ เชนล่าง ตัวที่2  Tower C",
+"cancelled": false
+},
+"CB1SL03": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สไลด์ เชนล่าง ตัวที่3 Tower C",
+"cancelled": false
+},
+"CB1SL04": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สไลด์ เชนล่าง ตัวที่4 Tower C",
+"cancelled": false
+},
+"CB1SL05": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สไลด์ เชนล่าง ตัวที่5 Tower C",
+"cancelled": false
+},
+"CB1SL06": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สไลด์ เชนล่าง ตัวที่6 Tower C",
+"cancelled": false
+},
+"CB1SL07": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สไลด์ เชนล่าง ตัวที่7 Tower C",
+"cancelled": false
+},
+"CB1SL08": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สไลด์ เชนล่าง ตัวที่8 Tower C",
+"cancelled": false
+},
+"C03SL09": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สไลด์ ถังรอโม่ ถังที่1  Tower C",
+"cancelled": false
+},
+"C03SL10": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สไลด์ ถังรอโม่ ถังที่2  Tower C",
+"cancelled": false
+},
+"C02SL11": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สไลด์ใต้ สเกล Tower C",
+"cancelled": false
+},
+"C2TC01": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "รถไถเบอร์ 1",
+"cancelled": false
+},
+"C2TC02": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "รถไถเบอร์ 2",
+"cancelled": false
+},
+"C2TC03": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "รถไถเบอร์ 3",
+"cancelled": false
+},
+"C2TC05": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "รถวัตถุดิบหกล้อ",
+"cancelled": false
+},
+"C2TC06": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "รถตักเบอร์ 3  WA320",
+"cancelled": false
+},
+"A05TS01": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "เทอร์โบซีฟ โม่ละเอียด1",
+"cancelled": false
+},
+"A05TS02": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "เทอร์โบซีฟ โม่ละเอียด2",
+"cancelled": false
+},
+"G01WT01": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังกรองทราย",
+"cancelled": false
+},
+"G01WT05": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังพักน้ำ#2",
+"cancelled": false
+},
+"G01WT07": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังน้ำซอฟ",
+"cancelled": false
+},
+"G01WT08": {
+"rank": "C",
+"impact": 3,
+"freq": 1,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "ถังพักน้ำ#3  น้ำทิ้งRO",
+"cancelled": false
+},
+"G01WT09": {
+"rank": "C",
+"impact": 3,
+"freq": 1,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "ถังพักน้ำ#4  น้ำทิ้งRO",
+"cancelled": false
+},
+"G01WT10": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังพักน้ำBoiler#1",
+"cancelled": false
+},
+"G01WT11": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังพักน้ำBoiler#2",
+"cancelled": false
+},
+"G01WT12": {
+"rank": "C",
+"impact": 3,
+"freq": 1,
+"repair": 3,
+"safety": 1,
+"total": 8,
+"name": "ถังพักน้ำคอนเดนเสท",
+"cancelled": false
+},
+"G01WT13": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "SAND TANK",
+"cancelled": false
+},
+"G01WT02": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "SOFTENER TANK 1",
+"cancelled": false
+},
+"G01WT03": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "SOFTENER TANK 2",
+"cancelled": false
+},
+"G01WT14": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังพักน้ำ ลูกที่1  ถังน้ำดิบ",
+"cancelled": false
+},
+"G01WT16": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังพักน้ำ ลูกที่3 สำหรับ ลายเอ็กทรูเดอร์",
+"cancelled": false
+},
+"G01WT17": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังพักน้ำ ลูกที่4 สำหรับ ลายเอ็กทรูเดอร์",
+"cancelled": false
+},
+"G01WT18": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังพักน้ำ ลูกที่5 สำหรับ ลายบอยเลอร์",
+"cancelled": false
+},
+"G01WT19": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ถังพักน้ำ ลูกที่6 สำหรับ ลายบอยเลอร์",
+"cancelled": false
+},
+"G01WP01": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ปั้มน้ำเข้าลายผลิต ตัวที่1",
+"cancelled": false
+},
+"G01WP02": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ปั้มน้ำเข้าลายผลิต ตัวที่2",
+"cancelled": false
+},
+"G01WP03": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ปั้มน้ำเข้าเอ็กทรูเดอร์ ตัวที่1",
+"cancelled": false
+},
+"G01WP04": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ปั้มน้ำเข้าเอ็กทรูเดอร์ ตัวที่2",
+"cancelled": false
+},
+"G01WP05": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ปั้มน้ำเลี้ยงบาเรล",
+"cancelled": false
+},
+"G01WP06": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ปั้มน้ำเข้าบอยเลอร์ ตัวที่1",
+"cancelled": false
+},
+"G01WP07": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "ปั้มน้ำเข้าบอยเลอร์ ตัวที่2",
+"cancelled": false
+},
+"G01WP09": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "ปั้มน้ำคอนเดนเสท",
+"cancelled": false
+},
+"G01WP10": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ปั๊มน้ำหล่อเย็นถังไดเจ็ท#1",
+"cancelled": false
+},
+"G01WP11": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ปั๊มน้ำหล่อเย็นถังไดเจ็ท#2",
+"cancelled": false
+},
+"B01WP12": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "ปั๊มน้ำสีextuder1",
+"cancelled": false
+},
+"B01WP13": {
+"rank": "C",
+"impact": 1,
+"freq": 1,
+"repair": 1,
+"safety": 1,
+"total": 4,
+"name": "ปั๊มน้ำสีextuder2",
+"cancelled": false
+},
+"G01WP15": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ท่อดูดระบายน้ำ (โรงอาหาร)",
+"cancelled": false
+},
+"A02WS01": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สเกลแบทชิ่ง",
+"cancelled": false
+},
+"B05WS02": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สเกลมิกซ์โค้ท1",
+"cancelled": false
+},
+"B05WS03": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สเกลมิกซ์โค้ท2",
+"cancelled": false
+},
+"A02WS04": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สเกล ก่อนลงมิกซ์ละเอียด",
+"cancelled": false
+},
+"A02WS05": {
+"rank": "A",
+"impact": 5,
+"freq": 3,
+"repair": 5,
+"safety": 3,
+"total": 16,
+"name": "สเกล2 ก่อนลงมิกซ์หยาบ",
+"cancelled": false
+},
+"C02WS01": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สเกล วัตถุดิบ ทาวเวอร์ ซี",
+"cancelled": false
+},
+"G01WS06": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สเกลเครื่องชั่งรถบรรทุก",
+"cancelled": false
+},
+"G01AI42": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "เครื่องปรับอากาศ ห้องเก็บยา พรีมิกซ์ (แบบติดผนัง)",
+"cancelled": false
+},
+"G01AI43": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "เครื่องปรับอากาศ ห้องวางแผนผลิต (แบบติดผนัง)",
+"cancelled": false
+},
+"A02SC71": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "สกรู ใต้ถังโหลดเอ้าท์",
+"cancelled": false
+},
+"A02AJ11": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แอร์เจ็ทถังโหลดถังโหลดเอ้าท์",
+"cancelled": false
+},
+"A02AJ12": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "แอร์เจ็ทถังโหลดถังโหลดเอ้าท์",
+"cancelled": false
+},
+"A07DS03": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "ดรัมซีพ ถัง1-12",
+"cancelled": false
+},
+"G01AI44": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "เครื่องปรับอากาศ ห้องประชุมบลูด็อกเบอร์ 1(แบบแขวน)",
+"cancelled": false
+},
+"G01AI45": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "เครื่องปรับอากาศ ห้องประชุมบลูด็อก เบอร์ 2(แบบแขวน)",
+"cancelled": false
+},
+"G01WBS01": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "Wet Scrubber L1",
+"cancelled": false
+},
+"G01WBS02": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "Wet Scrubber L2",
+"cancelled": false
+},
+"G01WBS03": {
+"rank": "B",
+"impact": 4,
+"freq": 2,
+"repair": 4,
+"safety": 2,
+"total": 12,
+"name": "Wet Scrubber L3 อุโมงค์ลม",
+"cancelled": false
+}
+}
+}

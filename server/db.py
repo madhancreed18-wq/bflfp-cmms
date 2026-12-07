@@ -498,6 +498,29 @@ def _migrate(c):
             _log.info("[db] b600: %d air-conditioning symptoms added" % n)
         except Exception as e:
             _log.warning("[db] b600 air-con symptoms skipped: %s", e)
+    # Machine criticality A/B/C seeded once per plant from engineering's own lists,
+    # matched by asset code, criticality only; machines not in a list keep theirs.
+    #  b619 BFL   — SD-SP-ENG02-01 Rev.02 (master 17.11.69): impact + failure frequency +
+    #               repair difficulty + safety (1-5 each): 16+ A, 10-14 B, 8 or less C
+    #  b623 BFLFP — PM_Template_Complete_v2.xlsx, sheet 1_Asset Register, Criticality
+    for _flag, _file, _fcode in (("crit:bfl-b619", "bfl_criticality.json", "BFL"),
+                                 ("crit:bflfp-b623", "bflfp_criticality.json", "FP")):
+        if state_get(c, _flag) == "done":
+            continue
+        try:
+            import json as _json, os as _os
+            _f = _os.path.join(_os.path.dirname(__file__), "seed", _file)
+            _fac = c.execute("SELECT id FROM factories WHERE code=?", (_fcode,)).fetchone()
+            if _fac and _os.path.exists(_f):
+                _m = _json.load(open(_f, encoding="utf-8"))["machines"]
+                n = 0
+                for code, v in _m.items():
+                    n += c.execute("UPDATE machines SET criticality=? WHERE code=? AND factory_id=?",
+                                   (v["rank"], code, _fac["id"])).rowcount
+                state_set(c, _flag, "done")
+                _log.info("[db] %s: criticality set on %d %s machines" % (_flag, n, _fcode))
+        except Exception as e:
+            _log.warning("[db] %s criticality skipped: %s", _flag, e)
     # b459: ONE problem-type list for all three plants. Each plant kept its own copy and
     # they drifted (BFL/BFLPC 150, BFLFP 132, same symptom filed under two trades). Every
     # plant now carries the same entries, same trade, same on/off; the admin and planner

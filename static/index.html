@@ -1549,6 +1549,7 @@ dialog:has(.mdform){width:min(760px,95vw);padding:0}
   <h1 id="htitle"></h1>
   <div class="who" id="who"></div>
   <div id="hmode"></div>
+  <button class="btn sm hidden" id="langBtn" onclick="toggleLang()" title="ภาษา / Language" style="font-weight:600">EN</button>
   <button class="btn sm hidden" id="appsBtn" onclick="goApps()" title="Apps" aria-label="Apps"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style="display:block"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
   <button class="btn sm hidden" id="chatBtn" onclick="renderChat()">💬</button>
   <button class="btn sm hidden" id="helpBtn" onclick="showHelp()">❓</button>
@@ -1674,10 +1675,18 @@ const STTH={Reported:'แจ้งแล้ว',WaitingApproval:'รออนุ
  Done:'เสร็จสิ้น',Rejected:'ไม่ผ่าน',Hold:'พัก/รอ',Cancelled:'ยกเลิก'};
 const STEN={Reported:'Reported',WaitingApproval:'Awaiting cost approval',WaitingAssignment:'Awaiting assignment',Assigned:'Assigned',Released:'Assigned',InProgress:'In progress',Paused:'Paused',Rework:'Rework',ServiceCompleted:'Completed · awaiting approval',Done:'Done',Rejected:'Rejected',Hold:'Hold',Cancelled:'Cancelled'};
 const sT=s=>LANG==='TH'?(STTH[s]||s):(STEN[s]||s);
-function setLang(l){LANG=l;localStorage.setItem('bflfp_lang',l);
+function setLang(l){LANG=l;localStorage.setItem('bflfp_lang',l);langSync();
   if(!ME){renderLogin();return}
+  if(!sessionStorage.getItem('bflfp_app')&&!document.querySelector('header:not(.hidden)')){renderApps();return}   // on the Apps screen
+  try{$('#htitle').innerHTML=hTitleHtml();}catch(e){}
   buildNav();navGo(NAVI);}
 function toggleLang(){setLang(LANG==='EN'?'TH':'EN')}
+// b627: the header button shows the language you switch TO, as in the FG and PR apps
+function langSync(){const b=$('#langBtn');if(b)b.textContent=LANG==='TH'?'EN':'ไทย';const o=$('#logoutBtn');if(o)o.textContent=LANG==='TH'?'ออก':'Sign out';}
+/* b627: one language for every app. The choice is kept in this browser (bflfp_lang) and
+   an app already open in another tab switches the moment it is changed anywhere. */
+window.addEventListener('storage',e=>{if(e.key==='bflfp_lang'&&e.newValue&&e.newValue!==LANG)toggleLang();});
+
 const HELP_TH={
  operator:`<h3>🙋 หน้าจอ Operator</h3><p style="font-size:14px;line-height:1.7">พนักงานหน้างานแจ้งปัญหาเครื่องจักรจากมือถือ เลือกเครื่อง อธิบายอาการ เลือกความเร่งด่วน<br>
  • <b>ด่วน! (เครื่องหยุด)</b> = Breakdown — ระบบส่งแจ้งเตือนถึงช่างทุกคนทันที<br>
@@ -1913,7 +1922,17 @@ function monReport(kind,o){try{if(!ME)return;
    While it is on, the lists, calendars, boards and manpower ask the server for AC work only. */
 let ACV=false;
 const ACV_RX=/^\/api\/(kpi|dashboard|jobs(\?|\/counts|$)|pm\/(planned|pending|cm-calendar)|teams\/(day|save|now|by-tech|timeline)|manpower\/)/;
-const acUrl=u=>(ACV&&typeof u==='string'&&ACV_RX.test(u)&&!/[?&]ac=1/.test(u))?u+(u.includes('?')?'&':'?')+'ac=1':u;
+const acUrl0=u=>(ACV&&typeof u==='string'&&ACV_RX.test(u)&&!/[?&]ac=1/.test(u))?u+(u.includes('?')?'&':'?')+'ac=1':u;
+/* b621: breakdown figures (MTTR, MTBF, down per BD, availability, BD downtime) count Rank A
+   machines only — the server's default. BDCRIT='all' asks for every machine instead. */
+let BDCRIT=(()=>{try{return localStorage.getItem('bflfp_bdcrit')==='all'?'all':'A'}catch(e){return 'A'}})();
+const BDCRIT_RX=/^\/api\/kpi(\?|\/downtime|$)/;
+const acUrl=u=>{u=acUrl0(u);return (BDCRIT==='all'&&typeof u==='string'&&BDCRIT_RX.test(u)&&!/[?&]crit=/.test(u))?u+(u.includes('?')?'&':'?')+'crit=all':u;};
+function bdCritSet(v){BDCRIT=v==='all'?'all':'A';try{localStorage.setItem('bflfp_bdcrit',BDCRIT)}catch(e){}renderDash();}
+function bdCritBtn(){const TH=LANG==='TH',a=BDCRIT!=='all';
+  return `<span title="${TH?'ตัวเลขเครื่องเสีย (MTTR, MTBF, เวลาหยุด, Availability) คิดจากเครื่อง':'Breakdown figures (MTTR, MTBF, downtime, availability) count'}" style="display:inline-flex;border:1px solid var(--bd);border-radius:6px;overflow:hidden;font-size:12.5px">
+    <button class="btn sm" style="border:none;border-radius:0;${a?'background:#B91C1C;color:#fff':''}" onclick="bdCritSet('A')">BD: ${TH?'เครื่อง A':'A machines'}</button>
+    <button class="btn sm" style="border:none;border-radius:0;${a?'':'background:#334155;color:#fff'}" onclick="bdCritSet('all')">${TH?'ทุกเครื่อง':'All'}</button></span>`;}
 const api=async(url,opt={})=>{
   url=acUrl(url);
   const _mon0=Date.now(),_monLong=/[?&]wait=\d|\/(media|photos?|import-|upload|bundle|export|pdf|reports?\b)|\/monitor\/|\/log\/client/.test(url);
@@ -2038,7 +2057,7 @@ const patch=(u,b,o)=>api(u,{method:'PATCH',body:JSON.stringify(b),...(o||{})});
 const isNetErr=e=>{const m=(e&&e.message)||'';return m==='offline'||m==='timeout';};
 const esc=s=>(s||'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
 const P=['','ปกติ','เร่ง','ด่วน!'];
-const UIBUILD='b606';
+const UIBUILD='b627';
 /* b391 — the sliding shape under the selected tab. Every screen redraws its tabs from
    scratch, so the shape is added after each draw: it starts where the previous tab was
    (remembered per tab set) and slides to the new one; the content after the tabs slides
@@ -2170,7 +2189,7 @@ function renderChoose(){
 }
 async function renderApps(){
   clearInterval(TIMER);
-  ['#logoutBtn','#helpBtn','#chatBtn','#navBurger','#appsBtn'].forEach(k=>{const e=$(k);if(e)e.classList.add('hidden');});
+  ['#logoutBtn','#helpBtn','#chatBtn','#navBurger','#appsBtn','#langBtn'].forEach(k=>{const e=$(k);if(e)e.classList.add('hidden');});
   drawerToggle(false);hdrBack(null);document.body.classList.remove('optech');
   // b512: fetch the plant list first, with the loading screen up — the login form used to
   // stay on screen, half-styled, while this request ran
@@ -2181,7 +2200,7 @@ async function renderApps(){
   document.body.classList.remove('lgbg');
   const mine=CROSSFAC()?plants:plants.filter(p=>p.id===ME.factory_id);
   const fns=FnBar.list(ME),fg=fns.filter(f=>f!=='cmms');
-  const logo={1:'/logo.png?v=2',2:'/fac_fp.png?v=2',3:'/fac_pc.png?v=2'};
+  const logo={1:'/logo.png?v=2',2:'/fac_fp.png?v=2',3:'/logo.png?v=2'};   // b625: BFLPC uses the BFL logo
   const tile=(f,p)=>`<button class="odt" onclick="openAppAt('${f}',${p.id})" aria-label="${esc(APPNAME(f))} · ${esc(p.code)}"><span class="odi"><svg viewBox="0 0 48 48" width="46" height="46" aria-hidden="true">${APPIC[f]}</svg></span><span class="odn">${esc(APPNAME(f))}</span></button>`;
   $('#app').innerHTML=`<style>
    .odbg{position:fixed;inset:0;overflow:auto;z-index:20;background:linear-gradient(160deg,#DCE6F2 0%,#E8EEF6 40%,#F4F7FB 100%);font-family:'Sarabun',system-ui,sans-serif;color:#1E293B}
@@ -2204,18 +2223,31 @@ async function renderApps(){
    .odn{font-size:13.5px;text-align:center;line-height:1.25;color:#1E293B;font-weight:500}
    .odnone{font-size:13px;color:#6B7280;margin-left:6px}
    .odtop b,.odtop button{white-space:nowrap}
-   @media(max-width:700px){.odtop .ap,.odtop .nm{display:none}.odgrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 6px}.odi{width:64px;height:64px}.odwrap{padding:22px 12px 50px}}
+   /* b626: notebook / PC — the plants share the screen height, each plant's apps in one row, no scrolling */
+   @media(min-width:701px){.odbg{display:flex;flex-direction:column}
+     .odwrap{flex:1;min-height:0;max-width:none;width:100%;box-sizing:border-box;padding:14px 22px 16px;display:flex;flex-direction:column;gap:12px}
+     .odsec{flex:1;min-height:0;margin:0;display:flex;flex-direction:column;padding:10px 16px 8px}
+     .odhd{margin:0 0 4px 4px}
+     .odgrid{flex:1;min-height:0;grid-template-columns:repeat(var(--n,7),minmax(0,1fr));align-items:center;gap:6px 10px}
+     .odi{width:clamp(46px,8.5vh,88px);height:clamp(46px,8.5vh,88px)}.odi svg{width:62%;height:62%}
+     .odn{font-size:clamp(12px,1.65vh,15px)}}
+   .odtop .adm{display:flex;gap:6px}.odtop .adm button{display:flex;align-items:center;gap:6px}
+   @media(max-width:700px){.odtop .ap,.odtop .nm{display:none}.odtop .adm .l{display:none}.odgrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 6px}.odi{width:64px;height:64px}.odwrap{padding:22px 12px 50px}}
   </style><div class="odbg"><div class="odtop"><span class="lg"><img src="/logo.png?v=2" alt="Bluefalo"></span><b>BFL Smart Factory <span class="x">- Apps</span></b><span class="sp"></span>
+   ${admin?`<span class="adm"><button onclick="openAdmin('adm')" title="${TH?'ผู้ใช้งานทุกแอปและทุกโรงงาน':'Users for every app and plant'}">👥<span class="l"> ${TH?'ผู้ใช้งาน':'Users'}</span></button><button onclick="openAdmin('sys')" title="${TH?'ตั้งค่าระบบ: สำรองข้อมูล, LINE, เวลาทำงาน, Log':'System settings: backup, LINE, hours, logs'}">⚙<span class="l"> ${TH?'ตั้งค่าระบบ':'System settings'}</span></button></span>`:''}
    <span class="nm">${esc(meName())}</span>
-   <button onclick="LANG=LANG==='TH'?'EN':'TH';try{localStorage.setItem('bflfp_lang',LANG)}catch(e){}renderApps()">${TH?'EN':'ไทย'}</button>
+   <button onclick="LANG=LANG==='TH'?'EN':'TH';try{localStorage.setItem('bflfp_lang',LANG)}catch(e){}langSync();renderApps()">${TH?'EN':'ไทย'}</button>
    <button onclick="logout()">${TH?'ออกจากระบบ':'Sign out'}</button></div>
    <div class="odwrap">${mine.map(p=>{
      const list=['cmms'].filter(()=>fns.includes('cmms')).concat(p.fg?fg.filter(f=>f!=='pr'):[]).concat(fns.includes('pr')?['pr']:[]);  // b589: PR does not depend on FG Stock
      return `<div class="odsec"><div class="odhd"><img src="${logo[p.id]||'/logo.png?v=2'}" alt=""><div><div class="t">${esc(p.code==='FP'?'BFLFP':p.code==='PC'?'BFLPC':p.code)} ${p.id===ME.factory_id?`<span class="cur">${TH?'โรงงานปัจจุบัน':'current'}</span>`:''}</div><div class="s">${esc(p.name)}</div></div>
        ${admin?`<button class="tg ${p.fg?'on':''}" onclick="plantFg(${p.id},${p.fg?0:1})" title="${TH?'เปิด/ปิด FG Stock ในโรงงานนี้':'Turn FG Stock on/off for this plant'}">FG Stock: ${p.fg?(TH?'เปิด':'on'):(TH?'ปิด':'off')}</button>`:''}</div>
-       ${list.length?`<div class="odgrid">${list.map(f=>tile(f,p)).join('')}</div>`:`<div class="odnone">${TH?'ไม่มีแอปในโรงงานนี้':'No apps for you in this plant'}</div>`}</div>`;}).join('')}
+       ${list.length?`<div class="odgrid" style="--n:${Math.max(list.length,6)}">${list.map(f=>tile(f,p)).join('')}</div>`:`<div class="odnone">${TH?'ไม่มีแอปในโรงงานนี้':'No apps for you in this plant'}</div>`}</div>`;}).join('')}
    </div></div>`;
 }
+/* b626: Users and System settings are set up once for every app and plant, so the admin
+   reaches them from the Apps screen; they open the CMMS on that page. */
+function openAdmin(k){try{sessionStorage.setItem('bflfp_go',k)}catch(e){}openApp('cmms');}
 async function plantFg(id,on){try{await post('/api/fg/plants',{factory_id:id,enabled:!!on});}catch(e){alert(e.message);}renderApps();}
 async function openAppAt(f,fid){
   if(fid&&fid!==ME.factory_id){
@@ -2229,7 +2261,7 @@ function renderLogin(){
   clearInterval(TIMER);{const fb=$('#fnbar');if(fb){fb.innerHTML='';fb.className='';}}
   $('#who').textContent='';$('#logoutBtn').classList.add('hidden');
   $('#helpBtn').classList.add('hidden');$('#chatBtn').classList.add('hidden');
-  $('#navBurger').classList.add('hidden');$('#appsBtn').classList.add('hidden');drawerToggle(false);
+  $('#navBurger').classList.add('hidden');$('#appsBtn').classList.add('hidden');$('#langBtn').classList.add('hidden');drawerToggle(false);
   hdrBack(null);document.body.classList.remove('optech');{const hm=$('#hmode');if(hm)hm.innerHTML='';}
   $('#foot').classList.add('hidden');
   $('#bnav').classList.add('hidden');
@@ -2247,7 +2279,7 @@ function renderLogin(){
       <div class="lgfacs">
         <div class="lgfac ${FACSEL===1?'on':''}" onclick="pickFac(1)"><img src="/logo.png?v=2" alt="BFL"><div class="c">BFL</div></div>
         <div class="lgfac ${FACSEL===2?'on':''}" onclick="pickFac(2)"><img src="/fac_fp.png?v=2" alt="BFLFP"><div class="c">BFLFP</div></div>
-        <div class="lgfac ${FACSEL===3?'on':''}" onclick="pickFac(3)"><img src="/fac_pc.png?v=2" alt="BFLPC"><div class="c">BFLPC</div></div>
+        <div class="lgfac ${FACSEL===3?'on':''}" onclick="pickFac(3)"><img src="/logo.png?v=2" alt="BFLPC"><div class="c">BFLPC</div></div>
       </div>
       <div class="lgfield"><span>👤</span>
         <input id="u" placeholder="${t('lg_user')}" value="${esc(savedUser)}" autocomplete="username"></div>
@@ -2358,6 +2390,7 @@ async function afterLogin(){
     document.body.classList.remove('lgbg');
     document.querySelector('header').classList.remove('hidden');
     $('#logoutBtn').classList.remove('hidden');
+    $('#langBtn').classList.remove('hidden');langSync();     // b627: language in the CMMS header too
     $('#helpBtn').classList.remove('hidden');
     $('#chatBtn').classList.remove('hidden');
     $('#navBurger').classList.remove('hidden');   // CSS decides whether a phone shows it
@@ -2386,6 +2419,7 @@ async function afterLogin(){
     liveStart();                                 // screens keep themselves current from here
     try{hbInit();}catch(e){}                     // the help button, on every page
     try{if(/[?&]page=health/.test(location.search)){history.replaceState(null,'',location.pathname);setTimeout(()=>navGoKey('health'),300);}}catch(e){}
+    try{const g=sessionStorage.getItem('bflfp_go');if(g){sessionStorage.removeItem('bflfp_go');setTimeout(()=>navGoKey(g),300);}}catch(e){}   // b626: Apps › Users / System settings
     try{const jm=/[?&]job=(\d+)/.exec(location.search);if(jm){history.replaceState(null,'',location.pathname);openJobById(jm[1]);}}catch(e){}
     try{const em=/[?&]elec=(\d+)/.exec(location.search);if(em){history.replaceState(null,'',location.pathname);renderElecJob(+em[1]);}}catch(e){}
     // a machine's QR label, scanned with any phone camera
@@ -3331,11 +3365,11 @@ async function prjRebase(){
 /* ---------------- BOTTOM NAVIGATION ---------------- */
 let NAV=[],NAVI=0;
 // sidebar tree: parent nav key -> child nav keys (rendered nested + collapsible)
-const NAVKIDS={prod:['mdata'],jobs:['asgjobs','reports','dash'],plan:['pm','cm','prj'],assets:['ahist','qr','mach','imp'],sys:['ptypes','hours','audit','logs','health','backup','dbview'],elplan:['elec','elcm','elprj']};
+const NAVKIDS={prod:['mdata'],jobs:['asgjobs','reports','dash'],plan:['pm','cm','prj'],assets:['ahist','qr','mach','imp'],sys:['ptypes','hours','audit','logs','health','backup','dbview','line'],elplan:['elec','elcm','elprj']};
 /* b407: these always sit under their parent, whatever menu order was saved before —
    Dashboard under Reports; Checklists and Import assets under Assets. */
 // b500: Reports / Assigned jobs / Dashboard live under Jobs; Problem types, Hours, Logs, Health under System settings
-const NAVPIN={mdata:'prod',asgjobs:'jobs',reports:'jobs',dash:'jobs',ptypes:'sys',hours:'sys',audit:'sys',logs:'sys',health:'sys',backup:'sys',mach:'assets',imp:'assets'};
+const NAVPIN={mdata:'prod',asgjobs:'jobs',reports:'jobs',dash:'jobs',ptypes:'sys',hours:'sys',audit:'sys',logs:'sys',health:'sys',backup:'sys',line:'sys',mach:'assets',imp:'assets'};
 const NAVGROUP=new Set(['sys']);   // a heading only — its own page is its first item
 const NAVLOGS=['audit','logs'];     // shown under a small "Logs" caption inside System settings          // default nesting, before any saved layout
 let NAVOPEN={};try{NAVOPEN=JSON.parse(localStorage.getItem('bflfp_nav')||'{}')||{}}catch(e){NAVOPEN={}}
@@ -3504,7 +3538,8 @@ const APPTITLE='BFL Smart Factory <span style="color:var(--orange)">- CMMS</span
 /* b501: inside the app the header shows the PLANT — its own logo and its badge — and no
    app name. "BFL Smart Factory" is said on the login page, the loading screen and the
    app-choice screen, where you have not picked a plant yet. */
-const FACLOGO={BFL:'/logo.png?v=2',FP:'/fac_fp.png?v=2',PC:'/fac_pc.png?v=2'};
+const FACLOGO={BFL:'/logo.png?v=2',FP:'/fac_fp.png?v=2',PC:'/logo.png?v=2'};   // b625: BFLPC uses the BFL logo
+const RPLOGO=()=>(ME&&ME.factory_code==='FP')?'/fac_fp.png?v=2':'/logo.png?v=2';   // b625: reports — FP prints its mark only (no text)
 function hTitleHtml(){
   const code=ME&&ME.factory_code||'';
   try{const im=document.querySelector('header .logo img');
@@ -4448,6 +4483,10 @@ function buildNav(){
   if(ME.role==='admin'&&!NAV.some(n=>n[3]==='backup')){const at=NAV.findIndex(n=>n[3]==='health');
     NAV.splice(at<0?NAV.length:at+1,0,[svgIcon('<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>'),
       (LANG==='TH'?'สำรองข้อมูล (Backup)':'Backup'),renderBackup,'backup']);}
+  // b613: System settings › LINE — admin only
+  if(ME.role==='admin'&&!NAV.some(n=>n[3]==='line')){const at=NAV.findIndex(n=>n[3]==='backup');
+    NAV.splice(at<0?NAV.length:at+1,0,[svgIcon('<path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9.6 9.6 0 0 1-3.2-.5L4 21l1.2-3.6A7.9 7.9 0 0 1 3 11.5 8.6 8.6 0 0 1 12 3a8.6 8.6 0 0 1 9 8.5z"/>'),
+      (LANG==='TH'?'แจ้งเตือน LINE':'LINE alerts'),renderLine,'line']);}
   // b583: System settings › Database — admin only, read-only
   if(ME.role==='admin'&&!NAV.some(n=>n[3]==='dbview')){const at=NAV.findIndex(n=>n[3]==='backup');
     NAV.splice(at<0?NAV.length:at+1,0,[svgIcon('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M9 9v11M15 9v11"/>'),
@@ -9222,7 +9261,7 @@ function ngDrawSheet(){
   box.innerHTML=`<label style="font-weight:600">3) ${TH?'รายการตรวจเช็ค — คลิกช่อง Week / 1M / 3M / 6M / 1Y / ทุกครั้ง เพื่อกำหนดความถี่':'Checklist — click Week / 1M / 3M / 6M / 1Y / every-time to set each item’s frequency'} <span style="color:#DC2626">*</span></label>
   <style>.xls td,.xls th{border:1px solid #8a94a6;padding:4px 6px;vertical-align:middle;font-size:12px;line-height:1.4}.xls th{background:#f1f4f8;font-weight:600;text-align:center}</style>
   <div style="overflow:auto;margin-top:6px"><table class="xls" style="border-collapse:collapse;width:100%;background:#fff;min-width:720px;table-layout:fixed"><colgroup><col style="width:46px"><col><col style="width:17%"><col style="width:22px"><col style="width:22px"><col style="width:22px"><col style="width:22px"><col style="width:22px"><col style="width:38px"><col style="width:38px"><col style="width:38px"><col style="width:38px"><col style="width:56px"><col style="width:86px"><col style="width:40px"></colgroup>
-    <tr><td rowspan="2" style="width:54px;text-align:center"><img src="/logo.png" style="height:38px" onerror="this.style.display='none'"></td>
+    <tr><td rowspan="2" style="width:54px;text-align:center"><img src="${RPLOGO()}" style="height:38px" onerror="this.style.display='none'"></td>
       <td colspan="12" style="text-align:center;font-weight:700;font-size:14px">บริษัท บลูฟาโล่ ฟู้ด โปรดักส์ จำกัด</td><td colspan="2" style="font-size:10px">${esc(NG.form||'')}</td></tr>
     <tr><td colspan="14" style="text-align:center;font-weight:600">บันทึก การตรวจเช็คเครื่องจักร อุปกรณ์ · ${TH?'กลุ่ม':'group'}: <b>${esc(NG.name||'…')}</b></td></tr>
     <tr><td style="text-align:center;font-weight:700;background:#f1f4f8">PM</td><td colspan="14">${TH?'เครื่องในกลุ่ม':'Machines'} (${NG.sel.size}): <b>${esc(mtxt)}</b></td></tr>
@@ -9561,7 +9600,7 @@ function pmDrawSheet(){
   <div id="pmPrintArea" class="card" style="padding:10px;overflow:auto;${ASHEET.edit?'display:none':''}">
     <table class="xls" style="border-collapse:collapse;width:100%;background:#fff;min-width:820px">
       <tr>
-        <td rowspan="2" style="width:54px;text-align:center"><img src="/logo.png" style="height:38px" onerror="this.style.display='none'"></td>
+        <td rowspan="2" style="width:54px;text-align:center"><img src="${RPLOGO()}" style="height:38px" onerror="this.style.display='none'"></td>
         <td colspan="11" style="text-align:center;font-weight:700;font-size:14px">บริษัท บลูฟาโล่ ฟู้ด โปรดักส์ จำกัด</td>
         <td colspan="2" style="font-size:10px">${esc(d.template.form_no)}</td></tr>
       <tr><td colspan="13" style="text-align:center;font-weight:600">บันทึก การตรวจเช็คเครื่องจักร อุปกรณ์</td></tr>
@@ -9820,7 +9859,7 @@ function qrLabel(a,z){
     <div class="qtx" style="padding:1.6mm 2mm 1.4mm .5mm;gap:.7mm">
       ${S.stripe==='crit'&&a.criticality?`<span style="position:absolute;top:1mm;right:1.2mm;font-size:${z.lf}mm;font-weight:800;color:#fff;background:${st};border-radius:1mm;padding:0 .9mm;line-height:1.35">${esc(a.criticality)}</span>`:''}
       <div class="qid" style="font-size:${idf.toFixed(2)}mm;${S.stripe==='crit'&&a.criticality?`padding-right:${z.lf*1.3+1.2}mm`:''}">${esc(a.code)}</div>
-      ${S.logo?`<img src="/logo.png?v=2" alt="" style="position:absolute;right:1.4mm;bottom:1.2mm;height:${(z.lf*2.4).toFixed(2)}mm;opacity:.9">`:''}
+      ${S.logo?`<img src="${RPLOGO()}" alt="" style="position:absolute;right:1.4mm;bottom:1.2mm;height:${(z.lf*2.4).toFixed(2)}mm;opacity:.9">`:''}
       ${S.min?'':`${S.f.name?`<div class="qnm" style="font-size:${z.nmf}mm">${esc(a.name)}</div>`:''}
       ${S.f.loc||S.f.floor?`<div class="qloc" style="font-size:${z.lf}mm">${S.f.loc?`${TH?'ตำแหน่ง':'Location'}: <b>${esc(a.line||'—')}</b>`:''}${S.f.loc&&S.f.floor?' · ':''}${S.f.floor?`${TH?'ชั้น':'Floor'} <b>${esc(a.floor||'—')}</b>`:''}</div>`:''}
       ${S.f.dept&&a.department?`<div class="qloc" style="font-size:${z.lf}mm">${TH?'แผนก':'Dept'}: ${esc(a.department)}</div>`:''}
@@ -14343,6 +14382,123 @@ async function dbvRun(){
   catch(e){DBV.qres=null;DBV.qerr=(e&&e.detail&&(typeof e.detail==='string'?e.detail:JSON.stringify(e.detail)))||(e&&e.message)||String(e);}
   DBV.busy=0;if(DBV.tab==='query')dbvRight();
 }
+/* ════════ b613 — System settings › LINE (alerts to a LINE group) ════════
+   LINE Notify closed (31 Mar 2025) — this uses a LINE Official Account + Messaging API. Save the channel
+   access token + secret, set the webhook URL in LINE, invite the account into the group: the group shows
+   up here, pick it, Test. Every push costs one message PER GROUP MEMBER (free plan quota shown). */
+async function renderLine(){
+  const TH=LANG==='TH';
+  let d;try{d=await api('/api/line');}catch(e){$('#app').innerHTML=`<div class="card">${esc(e.message||e)}</div>`;return;}
+  const hook=location.origin+'/api/line/webhook',https=location.protocol==='https:';
+  const st=(ok,t)=>`<span style="display:inline-block;width:20px">${ok?'✅':'⬜'}</span>${t}`;
+  const step=[d.has_token&&d.has_secret,d.seen.length>0,!!d.target,d.last&&d.last.ok];
+  const q=d.quota==null?'–':d.quota<0?(TH?'ไม่จำกัด':'unlimited'):n0f(d.quota);
+  $('#app').innerHTML=`<div class="card" style="padding:10px 12px;border-top:3px solid ${d.enabled&&d.target?'#06C755':'#CBD5E1'}">
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="font-size:15px">💬 ${TH?'แจ้งเตือน LINE':'LINE alerts'}</b>
+     <span class="muted" style="font-size:12px">${TH?'ส่งข้อความเข้ากลุ่ม LINE ผ่าน LINE Official Account (Messaging API) — LINE Notify ปิดบริการแล้ว':'Messages to a LINE group through a LINE Official Account (Messaging API) — LINE Notify has closed'}</span>
+     <span style="flex:1"></span><button class="btn sm" onclick="renderLine()">↻</button></div></div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-top:10px">
+   <div class="card" style="margin:0;padding:10px 12px"><div class="muted" style="font-size:11.5px">${TH?'ใช้ไปเดือนนี้':'Used this month'}</div><div style="font-size:20px;font-weight:700">${d.used==null?'–':n0f(d.used)} / ${q}</div><div class="muted" style="font-size:11.5px">${TH?'ส่งเข้ากลุ่ม 1 ครั้ง = นับตามจำนวนสมาชิก':'1 group push = 1 per member'}</div></div>
+   <div class="card" style="margin:0;padding:10px 12px"><div class="muted" style="font-size:11.5px">${TH?'กลุ่มที่ส่ง':'Sends to'}</div><div style="font-size:15px;font-weight:700">${esc(d.target_name||(d.target?d.target.slice(0,10)+'…':'—'))}</div><div class="muted" style="font-size:11.5px">${d.enabled?(TH?'เปิดใช้งาน':'on'):(TH?'ปิดอยู่':'off')}</div></div>
+   <div class="card" style="margin:0;padding:10px 12px"><div class="muted" style="font-size:11.5px">${TH?'ส่งล่าสุด':'Last send'}</div><div style="font-size:15px;font-weight:700;color:${d.last.at?(d.last.ok?'#16A34A':'#DC2626'):'inherit'}">${d.last.at?(d.last.ok?'OK':(TH?'ไม่สำเร็จ':'Failed')):'—'}</div><div class="muted" style="font-size:11.5px">${esc(d.last.at?fmtTs(d.last.at):'')}${d.last.msg?' · '+esc(d.last.msg):''}</div></div></div>
+  <div class="card" style="margin-top:10px;padding:12px">
+   <b>${TH?'ขั้นตอนตั้งค่า':'Set-up'}</b>
+   <div style="display:grid;gap:6px;margin-top:8px;font-size:13.5px">
+    <div>${st(step[0],TH?'1. LINE Developers › ช่อง Messaging API: ออก <b>Channel access token (long-lived)</b> และคัดลอก <b>Channel secret</b> มาใส่ด้านล่าง':'1. LINE Developers › your Messaging API channel: issue a <b>Channel access token (long-lived)</b> and copy the <b>Channel secret</b> into the boxes below')}</div>
+    <div style="padding-left:20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px">
+     <label style="margin:0">Channel access token <span class="muted">${esc(d.token)}</span><input id="lnT" type="password" name="ln-token" placeholder="${d.has_token?(TH?'บันทึกแล้ว — ว่างไว้ = ใช้ตัวเดิม':'saved — leave blank to keep'):(TH?'วาง token ที่นี่':'paste the token here')}" autocomplete="new-password" data-lpignore="true"></label>
+     <label style="margin:0">Channel secret <span class="muted">${esc(d.secret)}</span><input id="lnS" type="password" name="ln-secret" placeholder="${d.has_secret?(TH?'บันทึกแล้ว — ว่างไว้ = ใช้ตัวเดิม':'saved — leave blank to keep'):(TH?'วาง secret ที่นี่':'paste the secret here')}" autocomplete="new-password" data-lpignore="true"></label></div>
+    <div>${st(d.seen.length>0,TH?'2. ช่อง Messaging API › <b>Webhook URL</b> = ที่อยู่นี้ แล้วเปิด <b>Use webhook</b> · ใน LINE OA Manager › ตั้งค่า: อนุญาตให้บัญชี <b>เข้าร่วมกลุ่ม</b>':'2. Messaging API tab › <b>Webhook URL</b> = this address, switch <b>Use webhook</b> on · LINE OA Manager › Settings: allow the account to <b>join groups</b>')}</div>
+    <div style="padding-left:20px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><code style="background:#F1F5F9;padding:4px 8px;border-radius:6px">${esc(hook)}</code><button class="btn sm" onclick="navigator.clipboard&&navigator.clipboard.writeText('${esc(hook)}');this.textContent='✓'">${TH?'คัดลอก':'Copy'}</button>
+     ${https?'':`<span style="color:#B91C1C;font-size:12.5px">⚠ ${TH?'LINE ต้องใช้ https และที่อยู่ที่เข้าถึงจากอินเทอร์เน็ตได้ — เปิดหน้านี้ผ่านลิงก์สาธารณะ (Cloudflare / Caddy) แล้วคัดลอกอีกครั้ง':'LINE needs https and an address reachable from the internet — open this page through the public link (Cloudflare / Caddy) and copy again'}</span>`}</div>
+    <div style="padding-left:20px;font-size:12.5px">${lnHook(d.hook,TH)}</div>
+    <div>${st(step[1],TH?'3. เชิญบัญชี LINE OA เข้ากลุ่ม LINE — กลุ่มจะขึ้นด้านล่าง และบอทจะตอบในกลุ่มว่าเชื่อมต่อแล้ว':'3. Invite the LINE OA into the LINE group — the group appears below and the bot answers "connected" in it')}</div>
+    <div style="padding-left:20px">${d.seen.length?d.seen.slice().reverse().map(x=>`<label style="display:flex;gap:8px;align-items:center;margin:2px 0;font-weight:400"><input type="radio" name="lnG" value="${esc(x.id)}" data-n="${esc(x.name||x.type)}" style="width:auto" ${x.id===d.target?'checked':''}>
+      <b>${esc(x.name||(x.type==='user'?(TH?'แชท 1:1':'1:1 chat'):x.type))}</b> <span class="muted" style="font-size:12px">${esc(x.type)} · ${esc(x.id.slice(0,12))}… · ${esc(fmtTs(x.at))}</span></label>`).join('')
+      :`<span class="muted">${TH?'ยังไม่มีกลุ่ม — ทำข้อ 2 แล้วเชิญบัญชีเข้ากลุ่ม (หรือพิมพ์อะไรก็ได้ในกลุ่มที่บัญชีอยู่แล้ว)':'No group yet — do step 2, then invite the account (or type anything in a group it is already in)'}</span>`}</div>
+    <div>${st(step[3],TH?'4. เลือกกลุ่ม เปิดใช้งาน บันทึก แล้วกด ทดสอบ':'4. Pick the group, switch it on, save, press Test')}</div>
+    <div style="padding-left:20px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+     <label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" id="lnE" style="width:auto" ${d.enabled?'checked':''}> ${TH?'เปิดการแจ้งเตือน LINE':'LINE alerts on'}</label>
+     <button class="btn primary" onclick="lnSave()">${TH?'บันทึก':'Save'}</button><button class="btn" onclick="lnTest()">📨 ${TH?'ทดสอบส่ง':'Send a test'}</button><span id="lnM" class="muted" style="font-size:12.5px"></span></div>
+   </div></div>
+  ${lnRepCard(d,TH)}
+  <div class="card muted" style="margin-top:10px;padding:10px 12px;font-size:12.5px">${TH?'ค่าใช้จ่าย: แพ็กเกจฟรีของ LINE OA (ไทย) มีโควตาข้อความต่อเดือนน้อย และการส่งเข้ากลุ่ม 1 ครั้งนับตามจำนวนสมาชิกในกลุ่ม — ใช้กับเหตุการณ์สำคัญเท่านั้น การแจ้งเตือนทั่วไปใช้การแจ้งเตือนในแอป (ฟรี ไม่จำกัด)':'Cost: the free LINE OA plan (Thailand) has a small monthly quota and one group push counts once per group member — use it for important events only. Everyday alerts stay on the app\'s own notifications (free, unlimited).'}</div>`;
+}
+// b616: what the server last heard FROM LINE — shows where the chain breaks
+function lnHook(h,TH){
+  if(!h||!h.at)return `<span style="color:#B91C1C">⚠ ${TH?'ยังไม่เคยได้รับสัญญาณจาก LINE — เปิด Use webhook แล้วกด Verify ใน LINE Developers (ถ้ายังไม่มา: LINE เข้าถึงที่อยู่นี้ไม่ได้)':'Nothing received from LINE yet — switch Use webhook on and press Verify in LINE Developers (if still nothing: LINE cannot reach this address)'}</span>`;
+  const R={ok:['#16A34A',TH?'ได้รับแล้ว':'received'],bad_signature:['#B91C1C',TH?'ปฏิเสธ — Channel secret ไม่ตรงกับช่องที่ LINE ส่งมา ใส่ secret ใหม่จากช่องเดียวกับ token':'refused — the Channel secret does not match the channel LINE calls from; paste the secret of the SAME channel as the token'],
+    no_signature:['#B91C1C',TH?'ปฏิเสธ — ไม่มีลายเซ็น LINE (ไม่ใช่ LINE เรียก)':'refused — no LINE signature (not called by LINE)'],no_secret:['#92400E',TH?'ได้รับ แต่ยังไม่ได้บันทึก Channel secret':'received, but no Channel secret saved yet']}[h.result]||['#475569',h.result];
+  const ev=h.result==='ok'?(h.events?` · ${h.events} ${TH?'เหตุการณ์':'event(s)'}: ${esc((h.types||[]).join(', '))}`:` · ${TH?'ทดสอบ Verify (ไม่มีเหตุการณ์)':'Verify test (no events)'}`):'';
+  return `${TH?'สัญญาณล่าสุดจาก LINE':'Last call from LINE'}: <b>${esc(fmtTs(h.at))}</b> · <b style="color:${R[0]}">${esc(R[1])}</b>${ev}`;
+}
+/* b617 — daily packing report card (LINE Flex) */
+function lnRepCard(d,TH){
+  const r=d.report||{},pl=d.plants||[];
+  return `<div class="card" style="margin-top:10px;padding:12px">
+   <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>📦 ${TH?'รายงานแพคกิ้งประจำวัน → LINE':'Daily packing report → LINE'}</b>
+    <span class="muted" style="font-size:12.5px">${TH?'ส่งการ์ดสรุปวันผลิตที่จบแล้ว (08:00 → 08:00) เข้ากลุ่มทุกเช้า — ตัวเลขเดียวกับแดชบอร์ดการบรรจุ':'Every morning, a card for the production day that just ended (08:00 → 08:00) — same numbers as the Packing dashboard'}</span></div>
+   <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-top:10px">
+    <label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" id="lrOn" style="width:auto" ${r.on?'checked':''}> ${TH?'ส่งอัตโนมัติทุกวัน':'Send every day'}</label>
+    <label style="margin:0">${TH?'เวลา':'At'}<input id="lrT" type="time" value="${esc(r.time||'08:15')}" style="width:120px"></label>
+    <label style="margin:0">${TH?'โรงงาน':'Plant'}<select id="lrF">${pl.map(p=>`<option value="${p.id}" ${+r.fac===p.id?'selected':''}>${esc(p.code)} · ${esc(p.name||'')}</option>`).join('')}</select></label>
+    <label style="margin:0">${TH?'วันผลิต (ดูตัวอย่าง / ส่ง)':'Production day (preview / send)'}<input id="lrD" type="date" value="${lnYday()}" style="width:160px"></label>
+    <button class="btn primary" onclick="lrSave()">${TH?'บันทึก':'Save'}</button>
+    <button class="btn" onclick="lrPreview()">👁 ${TH?'ดูตัวอย่าง':'Preview'}</button>
+    <button class="btn" onclick="lrSend()">📨 ${TH?'ส่งตอนนี้':'Send now'}</button>
+    <span id="lrM" class="muted" style="font-size:12.5px"></span></div>
+   ${r.last_at?`<div class="muted" style="font-size:12.5px;margin-top:8px">${TH?'ส่งล่าสุด':'Last sent'}: <b>${esc(fmtTs(r.last_at))}</b> · ${TH?'วันผลิต':'day'} ${esc(r.last_day||'')} · <b style="color:${r.last_ok?'#16A34A':'#DC2626'}">${r.last_ok?'OK':esc(r.last_msg||'failed')}</b>${r.last_by?' · '+esc(r.last_by):''}</div>`:''}
+   ${!d.public_url&&location.protocol!=='https:'?`<div class="muted" style="font-size:12px;margin-top:6px">${TH?'ปุ่ม "เปิดแดชบอร์ด" ในการ์ดต้องใช้ที่อยู่ https — เปิดหน้านี้ผ่านลิงก์สาธารณะแล้วกดบันทึกด้านบนหนึ่งครั้ง':'The card\'s "open dashboard" button needs the https address — open this page through the public link and press Save above once'}</div>`:''}
+   <div id="lrP" style="margin-top:10px"></div></div>`;
+}
+function lnYday(){const t=new Date(Date.now()-864e5);return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');}
+async function lrSave(){
+  try{await post('/api/line',{report:{on:$('#lrOn').checked,time:$('#lrT').value,fac:+$('#lrF').value||0}},{soft:1});
+    $('#lrM').innerHTML=`<span style="color:#16A34A">✓ ${LANG==='TH'?'บันทึกแล้ว':'Saved'}</span>`;}catch(e){$('#lrM').innerHTML=`<span style="color:#B91C1C">⚠ ${esc(lnErr(e))}</span>`;}
+}
+async function lrPreview(){
+  const P=$('#lrP');P.innerHTML=`<span class="muted">${LANG==='TH'?'กำลังโหลด…':'Loading…'}</span>`;
+  let r;try{r=await api(`/api/line/report/preview?d=${$('#lrD').value}&fac=${+$('#lrF').value||0}`,{soft:1});}catch(e){P.innerHTML=`<span style="color:#B91C1C">⚠ ${esc(lnErr(e))}</span>`;return;}
+  P.innerHTML=`<div class="muted" style="font-size:12px;margin-bottom:6px">${LANG==='TH'?'ตัวอย่างการ์ดในกลุ่ม LINE (ยังไม่ได้ส่ง)':'How the card looks in the LINE group (not sent)'} · ${LANG==='TH'?'ข้อความแจ้งเตือน':'notification text'}: <i>${esc(r.flex.altText)}</i></div>`+lnFlexHtml(r.flex.contents);
+}
+async function lrSend(){
+  if(!confirm(LANG==='TH'?`ส่งรายงานวันผลิต ${$('#lrD').value} เข้ากลุ่ม LINE ตอนนี้?`:`Send the report for ${$('#lrD').value} to the LINE group now?`))return;
+  $('#lrM').textContent=LANG==='TH'?'กำลังส่ง…':'Sending…';
+  try{await post('/api/line/report/send',{d:$('#lrD').value,fac:+$('#lrF').value||0},{soft:1});$('#lrM').innerHTML=`<span style="color:#16A34A">✓ ${LANG==='TH'?'ส่งแล้ว — ดูในกลุ่ม LINE':'Sent — check the LINE group'}</span>`;}
+  catch(e){$('#lrM').innerHTML=`<span style="color:#B91C1C">⚠ ${esc(lnErr(e))}</span>`;}
+}
+/* a small renderer for the Flex boxes this card uses (box / text / separator / button) — close to LINE's look */
+function lnFlexHtml(b){
+  const SZ={xxs:10,xs:11,sm:13,md:14,lg:16,xl:18,xxl:24,'3xl':30};
+  const el=x=>{
+    if(x.type==='separator')return '<div style="border-top:1px solid #E2E8F0;margin:8px 0"></div>';
+    if(x.type==='text')return `<div style="font-size:${SZ[x.size]||14}px;color:${x.color||'#111'};${x.weight==='bold'?'font-weight:700;':''}text-align:${x.align||'left'};${x.flex!=null?'flex:'+x.flex+';min-width:0;':''}${x.margin?'margin-top:8px;':''}">${esc(x.text)}</div>`;
+    if(x.type==='button')return `<div style="background:${x.color||'#1B75BC'};color:#fff;border-radius:8px;text-align:center;padding:9px;font-size:13px;font-weight:600">${esc(x.action.label)}</div>`;
+    if(x.type==='box')return `<div style="display:flex;flex-direction:${x.layout==='horizontal'?'row':'column'};gap:${x.layout==='horizontal'?'6px':'3px'};${x.backgroundColor?'background:'+x.backgroundColor+';':''}${x.paddingAll?'padding:'+x.paddingAll+';':''}">${x.contents.map(el).join('')}</div>`;
+    return '';};
+  return `<div style="max-width:360px;border-radius:14px;overflow:hidden;border:1px solid #E2E8F0;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.08)">
+    ${b.header?el(b.header):''}<div style="padding:14px">${el(b.body)}</div>${b.footer?`<div style="padding:0 14px 14px">${el(b.footer)}</div>`:''}</div>`;
+}
+function fmtTs(s){return s?s.slice(8,10)+'/'+s.slice(5,7)+' '+s.slice(11,16):'';}
+// b614: the server's own reason (e.detail), not the bare "api" of a refused call
+const lnErr=e=>{const d=e&&e.detail;return (d&&typeof d==='object'?d.msg:d)||(e&&e.status?`HTTP ${e.status}`:'')||(e&&e.message)||String(e);};
+const lnBad=e=>{$('#lnM').innerHTML=`<span style="color:#B91C1C">⚠ ${esc(lnErr(e))}</span>`;};
+async function lnSave(again){
+  const g=document.querySelector('input[name=lnG]:checked'),b={token:$('#lnT').value.trim(),secret:$('#lnS').value.trim(),enabled:$('#lnE').checked};
+  if(location.protocol==='https:')b.public_url=location.origin;   // b617: the card's "open dashboard" button
+  if(g){b.target=g.value;b.target_name=g.dataset.n||'';}
+  if(b.token&&b.token.length<100){lnBad({detail:LANG==='TH'?'Token สั้นเกินไป — ต้องเป็น Channel access token (long-lived) จากแท็บ Messaging API (ยาวประมาณ 170 ตัวอักษร)':'That token is too short — it must be the Channel access token (long-lived) from the Messaging API tab (about 170 characters)'});return false;}
+  if(b.secret&&!/^[0-9a-f]{32}$/i.test(b.secret)){lnBad({detail:LANG==='TH'?'Channel secret ต้องเป็นตัวอักษร 32 ตัว (0-9, a-f)':'The channel secret is 32 characters (0-9, a-f)'});return false;}
+  try{await post('/api/line',b,{soft:1});}catch(e){lnBad(e);return false;}
+  if(again)return true;
+  $('#lnM').innerHTML=`<span style="color:#16A34A">✓ ${LANG==='TH'?'บันทึกแล้ว':'Saved'}</span>`;setTimeout(renderLine,700);return true;
+}
+async function lnTest(){
+  if(!(await lnSave(true)))return;          // save what is typed first, then test
+  $('#lnM').textContent=LANG==='TH'?'กำลังส่ง…':'Sending…';
+  try{await post('/api/line/test',{},{soft:1});$('#lnM').innerHTML=`<span style="color:#16A34A">✓ ${LANG==='TH'?'ส่งแล้ว — ดูในกลุ่ม LINE':'Sent — check the LINE group'}</span>`;setTimeout(renderLine,900);}
+  catch(e){lnBad(e);setTimeout(()=>{const m=$('#lnM'),k=m&&m.innerHTML;renderLine().then(()=>{const n=$('#lnM');if(n&&k)n.innerHTML=k;});},900);}
+}
 async function renderBackup(){
   const TH=LANG==='TH';clearTimeout(BKT);
   let d;try{d=await api('/api/admin/backup');}catch(e){$('#app').innerHTML=`<div class="card">${esc(e.message||e)}</div>`;return;}
@@ -15718,8 +15874,9 @@ async function saveUser(id){
 
 /* ---------------- MACHINES KPI + HISTORY ---------------- */
 // b586: minutes read "m" in Thai too — a lone "น" after a number was not read as minutes
-const fmin=v=>{if(v==null)return '—';const h=LANG==='TH'?'ชม ':'h ',mn='m';
-  return v>=60?Math.floor(v/60)+h+Math.round(v%60)+mn:Math.round(v)+' '+mn};
+/* b619: same h/m units in Thai and English (Thai showed "4ชม 0m", half Thai, half English). */
+const fmin=v=>{if(v==null)return '—';v=Math.round(v);
+  return v>=60?Math.floor(v/60)+'h '+String(v%60).padStart(2,'0')+'m':v+'m'};
 const fpct=v=>v==null?'—':v+'%';
 const pctColor=v=>v==null?'var(--gray)':v>=80?'var(--green)':v>=50?'var(--amber)':'var(--red)';
 async function renderMachines(){
@@ -15993,6 +16150,7 @@ async function renderDash(){
     <button class="btn" onclick="renderMachines()">📈 ${t('nv_mach')}/OEE</button>
     <button class="btn dark" onclick="dashReport()">${t('db_pdf')}</button>
     <button class="btn" onclick="MTUNIT=(MTUNIT==='days'?'hm':'days');localStorage.setItem('bflfp_mtunit',MTUNIT);renderDash()">⏱ ${MTUNIT==='days'?(LANG==='TH'?'วัน':'days'):'h:mm'}</button>
+    ${bdCritBtn()}
     ${dtPickHtml()}</div>
   ${/* 1 — the three rings lead. They are the only thing on this page that answers
         "did we keep the schedule and were the machines there" in one look. */''}
@@ -16010,6 +16168,11 @@ async function renderDash(){
         so BOTH are on the card and the second is named, not implied. Reporting the
         first while the floor experiences the second is how a KPI loses the room. */''}
   <div class="card" style="padding:11px 13px;margin-bottom:6px">
+    ${pk.crit_scope==='A'?`<div style="font-size:12px;margin:-2px 0 6px;color:${pk.machines_in_scope?'#B91C1C':'#B45309'}">${pk.machines_in_scope
+      ?(LANG==='TH'?`ตัวเลขเครื่องเสียคิดจาก <b>เครื่อง Rank A</b> เท่านั้น (${pk.machines_in_scope} จาก ${pk.machines_all} เครื่อง)`
+                   :`Breakdown figures count <b>Rank A machines</b> only (${pk.machines_in_scope} of ${pk.machines_all})`)
+      :(LANG==='TH'?'โรงงานนี้ยังไม่มีเครื่อง Rank A — ตั้งความสำคัญ A/B/C ในหน้า Assets หรือกด “ทุกเครื่อง”'
+                   :'This plant has no Rank A machines yet — set A/B/C on the Assets page, or press “All”')}</div>`:''}
     <div class="kpis">
       ${tcard(pk.fleet_mttr_min,'Fleet MTTR',tg.mttr_min,
           `${LANG==='TH'?'ชม.ซ่อมรวม (กด Start→Stop) ÷ จำนวน BD'
@@ -16031,12 +16194,12 @@ async function renderDash(){
             failures — because 152 machines that never failed were in the numerator.
             The card now says which machines it is built from and names the worst one,
             because that is the part of it a planner can act on. */''}
-      <div class="kpi"><div class="v">${fdur(pk.fleet_mtbf_min)}</div><div class="l">Fleet MTBF</div>
-        <div class="muted">${LANG==='TH'?'ชม.เดินเครื่องของเครื่องที่เสีย ÷ จำนวน BD'
+      <div class="kpi"><div class="v" style="color:${pk.fleet_mtbf_min==null||!tg.mtbf_min?'inherit':pk.fleet_mtbf_min>=tg.mtbf_min?'var(--green)':'var(--red)'}">${fdur(pk.fleet_mtbf_min)}</div><div class="l">Fleet MTBF</div>
+        <div class="muted">${tg.mtbf_min?`${t('target')} ≥ ${Math.round(tg.mtbf_min/60)}h · `:''}${LANG==='TH'?'ชม.เดินเครื่องของเครื่องที่เสีย ÷ จำนวน BD'
           :'running hours of the machines that failed ÷ BD'}</div>
         ${pk.fleet_mtbf_machines?`<div class="muted" style="margin-top:3px">${LANG==='TH'
-          ?`เครื่องที่เสีย <b>${pk.fleet_mtbf_machines}</b> จาก ${pk.machines_in_scope} เครื่อง · ${pk.bd_count} ครั้ง`
-          :`<b>${pk.fleet_mtbf_machines}</b> of ${pk.machines_in_scope} machines failed · ${pk.bd_count} BD`}</div>`:''}
+          ?`เครื่องที่เสีย <b>${pk.fleet_mtbf_machines}</b> จาก ${pk.machines_in_scope} เครื่อง${pk.crit_scope==='A'?' (A)':''} · ${pk.bd_count} ครั้ง`
+          :`<b>${pk.fleet_mtbf_machines}</b> of ${pk.machines_in_scope}${pk.crit_scope==='A'?' A':''} machines failed · ${pk.bd_count} BD`}</div>`:''}
         ${(pk.mtbf_worst&&pk.mtbf_worst.length)?`<div class="muted" style="margin-top:3px">${
           LANG==='TH'?'แย่ที่สุด':'worst'} <b>${esc(pk.mtbf_worst[0].code||'')}</b> ${
           fdur(pk.mtbf_worst[0].mtbf_min)} · ${pk.mtbf_worst[0].bd_count} ${LANG==='TH'?'ครั้ง':'BD'}</div>`:''}

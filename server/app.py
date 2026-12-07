@@ -11,6 +11,8 @@ from . import backup                 # b573: one-click / nightly backup of the l
 from . import dbview                 # b583: System settings › Database (read-only viewer)
 from . import manpower               # b585: technicians available vs work needed
 from . import pr                     # b587: PR — purchase requests (was the stand-alone PR app)
+from . import sales2                 # b607: FG Stock › Sales2 truck loads (own-brand loading)
+from . import linebot                # b613: System settings › LINE (alerts to a LINE group)
 
 import logging
 # the app's own logger — the file handler is attached by logs.setup(), and everything
@@ -110,7 +112,9 @@ def create_app():
               teams, logs, live, projects, help, qrlabels, signature, elec, wms, fg, master,
               audit, monitor, backup, dbview,   # b573 Backup · b583 Database
               manpower,                         # b585 Manpower
-              pr):                              # b587 PR (purchase requests)
+              pr,                               # b587 PR (purchase requests)
+              sales2,                           # b607 Sales2 truck loads
+              linebot):                         # b613 LINE alerts
         app.include_router(m.router)
     # …and the middleware that writes an unhandled exception to the log instead of
     # losing it to a console nobody is watching. Defined since the log was written,

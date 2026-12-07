@@ -138,7 +138,12 @@ let ME=null,PAGE='home',SET={warn_days:90,crit_days:30};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const can=k=>!!(ME&&ME.can.includes(k));
-function toggleLang(){LANG=TH()?'EN':'TH';try{localStorage.setItem('bflfp_lang',LANG)}catch(e){}buildNav();go(PAGE,true);}
+function toggleLang(){LANG=TH()?'EN':'TH';try{localStorage.setItem('bflfp_lang',LANG)}catch(e){}langLbl();buildNav();go(PAGE,true);}
+function langLbl(){const b=document.getElementById('langBtn');if(b)b.textContent=TH()?'EN':'ไทย';}
+document.addEventListener('DOMContentLoaded',langLbl);
+/* b627: one language for every app. The choice is kept in this browser (bflfp_lang) and
+   an app already open in another tab switches the moment it is changed anywhere. */
+window.addEventListener('storage',e=>{if(e.key==='bflfp_lang'&&e.newValue&&e.newValue!==LANG)toggleLang();});
 
 async function api(url,opt){
   const r=await fetch(url,Object.assign({credentials:'same-origin',headers:{'Content-Type':'application/json'}},opt||{}));

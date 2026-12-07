@@ -672,7 +672,7 @@ DR_CSS = """<!doctype html><meta charset="utf-8"><title>@@title@@</title>
 """
 
 DR_HEAD = """<div class="sheet">
- <div class="hd"><img src="/BFL260.png" alt="Bluefalo">
+ <div class="hd"><img src="@@logo@@" alt="Bluefalo">
    <div><h1>แผนงานประจำวัน · Daily Work Plan</h1><div class="sub">@@company@@</div></div>
    <div class="rt"><b>@@date@@</b><br><span style="font-weight:700;color:#1B75BC">เลขที่แผน / Plan no. @@planno@@</span><br>กะ @@shift@@<br>ผู้วางแผน: @@planner@@@@pageno@@</div></div>
  <div class="strip">@@strip@@</div>
@@ -885,6 +885,7 @@ async def plan_daily(req: Request):
             plan_no = "%s-PLAN-%s-%02d" % (_code, d[2:4] + d[5:7] + d[8:10], _n + 1)
     ctx = {"title": "แผนงาน %s · %s" % (d, plan_no), "stamp": stamp, "planno": _e(plan_no),
            "fac": _e((f["code"] if f else "BFL")),
+           "logo": "/fac_fp.png" if (f and (f["code"] or "").upper() == "FP") else "/BFL260.png",   # b625
            # the legal entity, not the plant's working name — this sheet is filed
            "company": _e(_company),
            "date": _thdate(d), "shift": _e(shift), "planner": _e(u.get("name") or ""),
