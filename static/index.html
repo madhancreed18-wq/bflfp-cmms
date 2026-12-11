@@ -1922,7 +1922,11 @@ function monReport(kind,o){try{if(!ME)return;
    While it is on, the lists, calendars, boards and manpower ask the server for AC work only. */
 let ACV=false;
 const ACV_RX=/^\/api\/(kpi|dashboard|jobs(\?|\/counts|$)|pm\/(planned|pending|cm-calendar)|teams\/(day|save|now|by-tech|timeline)|manpower\/)/;
-const acUrl0=u=>(ACV&&typeof u==='string'&&ACV_RX.test(u)&&!/[?&]ac=1/.test(u))?u+(u.includes('?')?'&':'?')+'ac=1':u;
+let MEV=false;   // b663: an admin in Mechanical › Jobs / Assigned jobs / Planning / CM Plan sees the plant planner's list (?mech=1)
+let CEV=false;   // b660: an admin in ⚡ Electrical jobs / assigned jobs sees what the CE planner sees (?ce=1)
+const acUrl0=u=>{if(ACV&&typeof u==='string'&&ACV_RX.test(u)&&!/[?&]ac=1/.test(u))return u+(u.includes('?')?'&':'?')+'ac=1';
+  if(CEV&&typeof u==='string'&&ACV_RX.test(u)&&!/[?&]ce=1/.test(u))return u+(u.includes('?')?'&':'?')+'ce=1';
+  if(MEV&&typeof u==='string'&&/^\/api\/(jobs(\?|\/counts|$)|pm\/cm-calendar|teams\/(day|now|by-tech|timeline))/.test(u)&&!/[?&]mech=1/.test(u))return u+(u.includes('?')?'&':'?')+'mech=1';return u;};
 /* b621: breakdown figures (MTTR, MTBF, down per BD, availability, BD downtime) count Rank A
    machines only — the server's default. BDCRIT='all' asks for every machine instead. */
 let BDCRIT=(()=>{try{return localStorage.getItem('bflfp_bdcrit')==='all'?'all':'A'}catch(e){return 'A'}})();
@@ -2057,7 +2061,7 @@ const patch=(u,b,o)=>api(u,{method:'PATCH',body:JSON.stringify(b),...(o||{})});
 const isNetErr=e=>{const m=(e&&e.message)||'';return m==='offline'||m==='timeout';};
 const esc=s=>(s||'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
 const P=['','ปกติ','เร่ง','ด่วน!'];
-const UIBUILD='b627';
+const UIBUILD='b663';
 /* b391 — the sliding shape under the selected tab. Every screen redraws its tabs from
    scratch, so the shape is added after each draw: it starts where the previous tab was
    (remembered per tab set) and slides to the new one; the content after the tabs slides
@@ -2127,7 +2131,7 @@ function hasApps(){return !!(ME&&ME.fg_role);}
 function fgHome(){return FG_OFFICE.includes(ME.fg_role)&&!FG_FLOOR.includes(ME.fg_role)?'/fg.html?app=wh':'/fg.html?app=fg';}
 // an FG-only login (FG › Users › "FG only") never sees the CMMS — straight to the FG Stock app
 function fgOnly(){return !!(ME&&ME.fg_only&&ME.fg_role&&ME.fg_role!=='admin');}
-function goApps(){try{sessionStorage.removeItem('bflfp_app')}catch(e){}location.href='/?apps=1';}
+function goApps(){if(typeof pmPendLive==='function'&&pmPendLive()){pmPendAsk(goApps);return;}try{sessionStorage.removeItem('bflfp_app')}catch(e){}location.href='/?apps=1';}
 function openApp(a){
   if(a!=='cmms'){FnBar.go(a);return;}
   try{sessionStorage.setItem('bflfp_fn','cmms')}catch(e){}
@@ -2349,7 +2353,7 @@ async function doLogin(){
   if(d&&d.captcha_required){await loadCaptcha();$('#capMsg').textContent=d.msg||'';lgError(d.msg||'กรุณากรอกรหัสจากภาพ');return;}
   lgError(typeof d==='string'?d:(d.msg||'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง'));
 }
-async function logout(){try{liveStop()}catch(e){}try{sessionStorage.removeItem('bflfp_fn')}catch(e){}await post('/api/logout',{});ME=null;NAVHIST=[];renderLogin()}
+async function logout(){if(typeof pmPendLive==='function'&&pmPendLive()){pmPendAsk(logout);return;}try{liveStop()}catch(e){}try{sessionStorage.removeItem('bflfp_fn')}catch(e){}await post('/api/logout',{});ME=null;NAVHIST=[];renderLogin()}
 
 /* THE APP IS NOT USABLE WITHOUT THIS ONE CALL. It carries the plant's machines, its
    technicians and its symptom list, and half the screens dereference it directly. It
@@ -2414,7 +2418,7 @@ async function afterLogin(){
     // On a desk the planner opens on the month calendar — it is the shape of the job.
     // On a phone a month grid is 50px a day and tells you nothing you can act on, so a
     // phone opens where the work is: today, and what still has no crew.
-    const home=(PHONE()&&PPBAR[ME.role])?Math.max(0,NAV.findIndex(n=>n[3]==='jobs')):0;
+    const home=(PHONE()&&PPBAR[ME.role])?Math.max(0,NAV.findIndex(n=>/^(jobs|eljobs|acjobs)$/.test(n[3]))):0;
     await navGo(home);
     liveStart();                                 // screens keep themselves current from here
     try{hbInit();}catch(e){}                     // the help button, on every page
@@ -3365,11 +3369,16 @@ async function prjRebase(){
 /* ---------------- BOTTOM NAVIGATION ---------------- */
 let NAV=[],NAVI=0;
 // sidebar tree: parent nav key -> child nav keys (rendered nested + collapsible)
-const NAVKIDS={prod:['mdata'],jobs:['asgjobs','reports','dash'],plan:['pm','cm','prj'],assets:['ahist','qr','mach','imp'],sys:['ptypes','hours','audit','logs','health','backup','dbview','line'],elplan:['elec','elcm','elprj']};
+const NAVKIDS={prod:['mdata'],jobs:['asgjobs','reports','dash'],plan:['pm','cm','prj'],assets:['ahist','qr','mach','imp'],sys:['ptypes','hours','audit','logs','health','backup','dbview','line','retro'],elplan:['elec','elcm','elprj','eljobs','elasg']};
 /* b407: these always sit under their parent, whatever menu order was saved before —
    Dashboard under Reports; Checklists and Import assets under Assets. */
 // b500: Reports / Assigned jobs / Dashboard live under Jobs; Problem types, Hours, Logs, Health under System settings
-const NAVPIN={mdata:'prod',asgjobs:'jobs',reports:'jobs',dash:'jobs',ptypes:'sys',hours:'sys',audit:'sys',logs:'sys',health:'sys',backup:'sys',line:'sys',mach:'assets',imp:'assets'};
+const NAVPIN={mdata:'prod',asgjobs:'jobs',reports:'jobs',dash:'jobs',ptypes:'sys',hours:'sys',audit:'sys',logs:'sys',health:'sys',backup:'sys',line:'sys',retro:'sys',mach:'assets',imp:'assets'};
+// b662: the Jobs group is the mechanical team's — its heading reads "Mechanical", its
+// first item stays "Jobs", and Planning with its PM plan / CM Plan / Project sits inside it
+const NAVHEAD={jobs:['Mechanical','งานช่างกล (Mechanical)']};
+const navHead=k=>{const h=NAVHEAD[k];return h?(LANG==='TH'?h[1]:h[0]):null;};
+const NAVSEP=new Set(['plan']);   // a divider above this item inside a group
 const NAVGROUP=new Set(['sys']);   // a heading only — its own page is its first item
 const NAVLOGS=['audit','logs'];     // shown under a small "Logs" caption inside System settings          // default nesting, before any saved layout
 let NAVOPEN={};try{NAVOPEN=JSON.parse(localStorage.getItem('bflfp_nav')||'{}')||{}}catch(e){NAVOPEN={}}
@@ -3432,13 +3441,19 @@ function navLayout(){
     lay.top.splice(Math.min(at,lay.top.length),0,k);});
   // the CE planner's Electrical Planning group always holds its two plans, whatever
   // order a saved menu put them in
-  if(lay.top.includes('elplan')){const EK=['elec','elcm','elprj'];Object.keys(lay.kids).forEach(p=>{lay.kids[p]=lay.kids[p].filter(x=>!EK.includes(x));if(!lay.kids[p].length)delete lay.kids[p];});
+  if(lay.top.includes('elplan')){const EK=['elec','elcm','elprj','eljobs','elasg'];Object.keys(lay.kids).forEach(p=>{lay.kids[p]=lay.kids[p].filter(x=>!EK.includes(x));if(!lay.kids[p].length)delete lay.kids[p];});
     lay.top=lay.top.filter(x=>!EK.includes(x));lay.kids.elplan=EK.filter(k=>NAV.some(n=>n[3]===k));}
   // b601: the ❄️ Air-con Planning group, right after Electrical Planning
   if(NAV.some(n=>n[3]==='acplan')){const AK=['acdash','acpm','accm','acjobs','acasg','acassets'];
     Object.keys(lay.kids).forEach(p=>{lay.kids[p]=lay.kids[p].filter(x=>!AK.includes(x)&&x!=='acplan');if(!lay.kids[p].length)delete lay.kids[p];});
     lay.top=lay.top.filter(x=>!AK.includes(x)&&x!=='acplan');
-    const e=lay.top.indexOf('elplan');lay.top.splice(e<0?1:e+1,0,'acplan');lay.kids.acplan=AK.filter(k=>NAV.some(n=>n[3]===k));}
+    const e=lay.top.indexOf('elplan');lay.top.splice(e<0?(ME&&ME.role==='admin'?1:0):e+1,0,'acplan');lay.kids.acplan=AK.filter(k=>NAV.some(n=>n[3]===k));}
+  // b662: Planning (and its PM plan / CM Plan / Project) lives inside the Mechanical (Jobs) group
+  if(lay.top.includes('jobs')&&lay.top.includes('plan')){
+    const PK=['plan',...(lay.kids.plan||[])];delete lay.kids.plan;
+    lay.top=lay.top.filter(x=>x!=='plan');
+    Object.keys(lay.kids).forEach(p=>{lay.kids[p]=lay.kids[p].filter(x=>!PK.includes(x));});
+    lay.kids.jobs=(lay.kids.jobs||[]).concat(PK);}
   // b500: Chat and More always close the menu, after any group a saved layout did not know about
   ['chat','more'].forEach(k=>{const i=lay.top.indexOf(k);if(i>=0){lay.top.splice(i,1);lay.top.push(k);}});
   NAVLAY=lay;return lay;
@@ -3540,6 +3555,11 @@ const APPTITLE='BFL Smart Factory <span style="color:var(--orange)">- CMMS</span
    app-choice screen, where you have not picked a plant yet. */
 const FACLOGO={BFL:'/logo.png?v=2',FP:'/fac_fp.png?v=2',PC:'/logo.png?v=2'};   // b625: BFLPC uses the BFL logo
 const RPLOGO=()=>(ME&&ME.factory_code==='FP')?'/fac_fp.png?v=2':'/logo.png?v=2';   // b625: reports — FP prints its mark only (no text)
+/* b629: the company that owns the plant, on every checklist sheet header — the PM sheet
+   screens had BFLFP's name written in, so BFL and BFLPC sheets showed the wrong company.
+   Same names as the printed forms (server/config.py COMPANY_TH_BY_CODE). */
+const COMPANY_TH={BFL:'บริษัท บลูฟาโล่ จำกัด',FP:'บริษัท บลูฟาโล่ ฟู้ด โปรดักส์ จำกัด',PC:'บริษัท บลูฟาโล่ เพ็ทแคร์ จำกัด'};
+const companyTH=()=>COMPANY_TH[(ME&&ME.factory_code)||'']||'บริษัท บลูฟาโล่ จำกัด';
 function hTitleHtml(){
   const code=ME&&ME.factory_code||'';
   try{const im=document.querySelector('header .logo img');
@@ -4479,6 +4499,9 @@ function buildNav(){
       [IC.dash,(LANG==='TH'?'สถานะระบบ':'System health'),renderHealth,'health'],
       [IC.chat,t('nv_chat'),()=>renderChat(),'chat'],[IC.more,t('nv_more'),renderMore,'more']]};
   NAV=M[ME.role]||[];
+  // b651: Machine status (ShareIO → MQTT) — running / stopped of the Rank A machines
+  if(['admin','engcenter','manager','planner','technician'].includes(ME.role)&&!NAV.some(n=>n[3]==='ms')){const at=NAV.findIndex(n=>n[3]==='dash');
+    NAV.splice(at<0?NAV.length:at+1,0,[svgIcon('<path d="M3 12h4l3-8 4 16 3-8h4"/>'),(LANG==='TH'?'สถานะเครื่องจักร':'Machine status'),renderMS,'ms']);}
   // b573: System settings › Backup — admin only
   if(ME.role==='admin'&&!NAV.some(n=>n[3]==='backup')){const at=NAV.findIndex(n=>n[3]==='health');
     NAV.splice(at<0?NAV.length:at+1,0,[svgIcon('<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>'),
@@ -4487,6 +4510,10 @@ function buildNav(){
   if(ME.role==='admin'&&!NAV.some(n=>n[3]==='line')){const at=NAV.findIndex(n=>n[3]==='backup');
     NAV.splice(at<0?NAV.length:at+1,0,[svgIcon('<path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9.6 9.6 0 0 1-3.2-.5L4 21l1.2-3.6A7.9 7.9 0 0 1 3 11.5 8.6 8.6 0 0 1 12 3a8.6 8.6 0 0 1 9 8.5z"/>'),
       (LANG==='TH'?'แจ้งเตือน LINE':'LINE alerts'),renderLine,'line']);}
+  // b645: System settings › Cleaning-point review — admin only
+  if(ME.role==='admin'&&!NAV.some(n=>n[3]==='retro')){const at=NAV.findIndex(n=>n[3]==='line');
+    NAV.splice(at<0?NAV.length:at+1,0,[svgIcon('<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>'),
+      (LANG==='TH'?'ทบทวนจุดทำความสะอาด (PM เก่า)':'Cleaning-point review'),renderRetro,'retro']);}
   // b583: System settings › Database — admin only, read-only
   if(ME.role==='admin'&&!NAV.some(n=>n[3]==='dbview')){const at=NAV.findIndex(n=>n[3]==='backup');
     NAV.splice(at<0?NAV.length:at+1,0,[svgIcon('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M9 9v11M15 9v11"/>'),
@@ -4501,12 +4528,15 @@ function buildNav(){
     // b424: …and every other planner page as well (Assigned jobs, Questions, Dashboard,
     // Checklists, Assets, Asset history, QR labels, Project, Stages, Reports, Hours) —
     // only the plant's own Plan / PM plan / CM Plan are swapped for the electrical ones.
-    if(ME.role==='planner'){const rest=M.planner.filter(n=>!['jobs','plan','pm','cm'].includes(n[3]));
-      NAV=[[IC.jobs,(LANG==='TH'?'งาน':'Jobs'),renderPlanner,'jobs'],
+    // b661: Jobs and Planning are the mechanical planner's — the CE planner works only
+    // inside ⚡ Electrical Planning (its Electrical jobs list is his home page)
+    if(ME.role==='planner'){const rest=M.planner.filter(n=>!['jobs','asgjobs','plan','pm','cm','prj'].includes(n[3]));
+      NAV=[[IC.jobs,'⚡ '+(LANG==='TH'?'งานไฟฟ้า':'Electrical jobs'),renderPlanner,'eljobs'],
       [IC.plan,'⚡ '+(LANG==='TH'?'แผนงานไฟฟ้า':'Electrical Planning'),renderElecPlan,'elplan'],
       [IC.pm,(LANG==='TH'?'แผน PM':'PM plan'),renderElecPlan,'elec'],
       [IC.cm,(LANG==='TH'?'แผน CM':'CM Plan'),renderElecCM,'elcm'],
-      [IC.prj,(LANG==='TH'?'โปรเจกต์':'Project'),renderProject,'elprj']].concat(rest);}
+      [IC.prj,(LANG==='TH'?'โปรเจกต์':'Project'),renderProject,'elprj'],
+      [IC.asg,'⚡ '+(LANG==='TH'?'งานที่มอบหมาย (ไฟฟ้า)':'Electrical assigned jobs'),renderAsgJobs,'elasg']].concat(rest);}
     // b5xx: a CE technician opens on the same 3-tab job list as every technician (his
     // electrical PM work is merged into it); the Electrical PM page stays one tap away
     else if(ME.role==='technician')NAV.splice(1,0,[IC.pm,'⚡ '+(LANG==='TH'?'งาน PM ไฟฟ้า':'Electrical PM'),renderElecTech,'elecjobs']);
@@ -4517,7 +4547,9 @@ function buildNav(){
       [IC.plan,'⚡ '+(LANG==='TH'?'แผนงานไฟฟ้า':'Electrical Planning'),renderElecPlan,'elplan'],
       [IC.pm,(LANG==='TH'?'แผน PM ไฟฟ้า':'Electrical PM plan'),renderElecPlan,'elec'],
       [IC.cm,(LANG==='TH'?'แผน CM ไฟฟ้า':'Electrical CM Plan'),renderElecCM,'elcm'],
-      [IC.prj,(LANG==='TH'?'โปรเจกต์':'Project'),renderProject,'elprj']);   // b438: Project in both groups
+      [IC.prj,(LANG==='TH'?'โปรเจกต์':'Project'),renderProject,'elprj'],   // b438: Project in both groups
+      [IC.jobs,'⚡ '+(LANG==='TH'?'งานไฟฟ้า':'Electrical jobs'),renderPlanner,'eljobs'],          // b660
+      [IC.asg,'⚡ '+(LANG==='TH'?'งานที่มอบหมาย (ไฟฟ้า)':'Electrical assigned jobs'),renderAsgJobs,'elasg']);
   // b601: …and ❄️ Air-con Planning — the Central Air Conditioning team's plan, PM, CM, jobs
   if(ME.role==='admin'){const at=NAV.findIndex(n=>n[3]==='elprj')+1;
     NAV.splice(at,0,
@@ -4529,8 +4561,16 @@ function buildNav(){
       [IC.report,(LANG==='TH'?'รายการเครื่องแอร์ (Asset list)':'Air-con asset list'),renderAcAssets,'acassets'],
       [IC.dash,(LANG==='TH'?'แดชบอร์ดทีมแอร์':'Air-con dashboard'),renderAcDash,'acdash']);}
   // b603: the AC planner gets the same asset list, after Assets
-  if(ISAC()&&ME.role==='planner'){const at=NAV.findIndex(n=>n[3]==='assets');
-    NAV.splice(at<0?NAV.length:at+1,0,[IC.report,'❄️ '+(LANG==='TH'?'รายการเครื่องแอร์':'Air-con asset list'),renderAcAssets,'acassets']);}
+  // b661: …and works only inside ❄️ Air-con Planning — Jobs and Planning are the mechanical
+  // planner's. Same pages as the admin's Air-con group (the server scopes them to AC by team).
+  if(ISAC()&&ME.role==='planner'){
+    NAV=[[IC.jobs,(LANG==='TH'?'งานแอร์':'Air-con jobs'),renderPlanner,'acjobs'],
+      [IC.plan,'❄️ '+(LANG==='TH'?'แผนงานแอร์':'Air-con Planning'),renderPlanCal,'acplan'],
+      [IC.pm,(LANG==='TH'?'แผน PM แอร์':'Air-con PM plan'),()=>renderPM(false),'acpm'],
+      [IC.cm,(LANG==='TH'?'แผน CM แอร์':'Air-con CM Plan'),renderCMPlan,'accm'],
+      [IC.asg,(LANG==='TH'?'งานที่มอบหมาย (แอร์)':'Air-con assigned jobs'),renderAsgJobs,'acasg'],
+      [IC.report,(LANG==='TH'?'รายการเครื่องแอร์ (Asset list)':'Air-con asset list'),renderAcAssets,'acassets']]
+      .concat(NAV.filter(n=>!['jobs','asgjobs','plan','pm','cm','acassets'].includes(n[3])));}
   // b495: Production → Master Data, for the Production department (PRD) and admin
   if(ME.master_see&&!OPTECH()){const at=NAV.findIndex(n=>n[3]==='chat');
     NAV.splice(at<0?NAV.length:at,0,
@@ -4551,7 +4591,7 @@ function buildNav(){
   // A planner has twelve pages and a phone has room for five. The rest are not lost —
   // they move to More, which lists every page this role has. Twelve buttons squeezed
   // into 390px is a row nobody can hit and a label nobody can read.
-  const keep=PHONE()&&(ISCE()&&ME.role==='planner'?['jobs','elplan','chat','more']:ISCE()&&ME.role==='technician'?null:PPBAR[ME.role]);
+  const keep=PHONE()&&(ISCE()&&ME.role==='planner'?['eljobs','elplan','chat','more']:ISAC()&&ME.role==='planner'?['acjobs','acplan','dash','chat','more']:ISCE()&&ME.role==='technician'?null:PPBAR[ME.role]);
   const bar=NAV.map((n,i)=>i).filter(i=>!keep||keep.includes(NAV[i][3]));
   $('#bnav').innerHTML=bar.map(i=>`<button id="bn${i}" onclick="navGo(${i})"><span class="ic">${NAV[i][0]}</span>${NAV[i][1]}</button>`).join('');
   $('#bnav').classList.toggle('hidden',OPTECH());
@@ -4582,8 +4622,8 @@ function navTreeHtml(){
     if(!kids.length){html+=btn(k);return}
     const open=NAVOPEN[k]!==false;                                      // groups start expanded
     html+=`<div class="sgrp${open?' open':''}" id="sg_${k}">`
-      +btn(k,'sparent').replace('</button>',`<span class="schev" onclick="event.stopPropagation();navToggle('${k}')" title="${TH?'ย่อ/ขยาย':'Collapse / expand'}">${CHEV}</span></button>`)
-      +`<div class="skids">`+kids.map((c,j)=>(NAVLOGS.includes(c)&&!NAVLOGS.includes(kids[j-1])?`<div class="sksec">${TH?'บันทึก (Logs)':'Logs'}</div>`:'')+btn(c)).join('')+`</div></div>`;
+      +(navHead(k)?btn(k,'sparent').replace(`</span>${NAV[KI[k]][1]}</button>`,`</span>${navHead(k)}</button>`):btn(k,'sparent')).replace('</button>',`<span class="schev" onclick="event.stopPropagation();navToggle('${k}')" title="${TH?'ย่อ/ขยาย':'Collapse / expand'}">${CHEV}</span></button>`)
+      +`<div class="skids">`+kids.map((c,j)=>(NAVSEP.has(c)&&j?'<div style="height:1px;background:rgba(255,255,255,.1);margin:4px 10px"></div>':'')+(NAVLOGS.includes(c)&&!NAVLOGS.includes(kids[j-1])?`<div class="sksec">${TH?'บันทึก (Logs)':'Logs'}</div>`:'')+btn(c)).join('')+`</div></div>`;
   });
   return html;
 }
@@ -4902,7 +4942,10 @@ function acaCsv(){
   const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='aircon_assets'+(ACA.plant?'_'+ACA.plant:'')+'.csv';document.body.appendChild(a);a.click();a.remove();
 }
 async function navGo(i){
+  if(typeof pmPendLive==='function'&&pmPendLive()){pmPendAsk(()=>navGo(i));return;}   // b636: unsaved checklist changes
   {const k=(NAV[i]||[])[3]||'';const was=ACV;ACV=/^ac(plan|pm|cm|jobs|asg|assets|dash)$/.test(k);
+   CEV=/^el(jobs|asg)$/.test(k)&&ME&&ME.role==='admin';                 // b660
+   MEV=/^(jobs|asgjobs|plan|cm)$/.test(k)&&ME&&ME.role==='admin';      // b663
    if(was!==ACV){try{PMR.loaded=0;}catch(e){}}}
   // light the pressed item first, and on a phone keep the drawer open a moment so the
   // person SEES which one they pressed before it slides away (b380)
@@ -5032,7 +5075,7 @@ function renderMore(){
   const installRow=installRowHtml();
   const TH=LANG==='TH';
   const ppl=(ME.people||[]);
-  const keep=PHONE()&&(ISCE()&&ME.role==='planner'?['jobs','elplan','chat','more']:ISCE()&&ME.role==='technician'?null:PPBAR[ME.role]);
+  const keep=PHONE()&&(ISCE()&&ME.role==='planner'?['eljobs','elplan','chat','more']:ISAC()&&ME.role==='planner'?['acjobs','acplan','dash','chat','more']:ISCE()&&ME.role==='technician'?null:PPBAR[ME.role]);
   const rest=keep?NAV.map((n,i)=>[n,i]).filter(([n])=>!keep.includes(n[3])):[];
   const pages=rest.length?`<div class="card" style="padding:0;overflow:hidden">
     <div style="padding:9px 13px;font-size:12px;font-weight:600;color:#94A3B8;background:#F8FAFC">${TH?'หน้าอื่น ๆ':'Other pages'}</div>
@@ -5651,6 +5694,7 @@ const lampIf=on=>on?'<span class="tvlamp"></span>':'';
 let VIEWFAC='';
 async function setViewFac(v,noDraw){
   if(!v||String(v)===String(ME&&ME.factory_id))return;
+  if(typeof pmPendLive==='function'&&pmPendLive()){pmPendAsk(()=>setViewFac(v,noDraw));return;}   // b636
   try{
     const r=await post('/api/factory',{factory_id:+v});
     ME.factory_id=r.factory_id;ME.factory_code=r.factory_code;ME.factory_name=r.factory_name;
@@ -5673,7 +5717,7 @@ async function setViewFac(v,noDraw){
 const facQ=(sep)=>CROSSFAC()?`${sep}fac=${VIEWFAC||(ME&&ME.factory_id)||'all'}`:'';
 function facBarHtml(){
   if(!CROSSFAC())return '';
-  const TH=LANG==='TH',fs=(window._facs||[]).filter(f=>!(ISCE()&&ME.role!=='admin')||[1,3].includes(+f.id));   // b417: CE covers BFL + BFLPC
+  const TH=LANG==='TH',fs=(window._facs||[]).filter(f=>!(ISCE()&&ME.role!=='admin')||[1,2,3].includes(+f.id));   // b417: CE covers BFL + BFLPC · b657: + BFLFP
   if(fs.length<2)return '';
   const cur=String((ME&&ME.factory_id)||'');
   const chip=f=>`<button class="btn sm ${cur===String(f.id)?'on':''}" onclick="setViewFac('${f.id}')">${esc(facLabel(f.code)||f.name||('#'+f.id))}</button>`;
@@ -5972,7 +6016,16 @@ async function opDoApprove(id){
 }
 function opReject(id){
   const TH=LANG==='TH';
+  // b659: a PM with plant AND electrical points — say which part goes back
+  const _j=window._twJob,_cl=_j&&_j.id===id&&_j.jobtype==='PM'&&_j.checklist;
+  const two=!!(_cl&&_cl.el_total&&_cl.total>_cl.el_total);
+  const opt=(v,th,en,sub)=>`<label style="display:flex;gap:8px;align-items:flex-start;margin:4px 0;font-weight:400;cursor:pointer"><input type="radio" name="rj_part" value="${v}" style="width:auto;margin-top:3px"><span><b>${TH?th:en}</b><br><span class="muted" style="font-size:12px">${sub}</span></span></label>`;
   $('#dlg').innerHTML=`<h3>${TH?'ตีกลับงาน — เหตุผล':'Reject — reason'}</h3>
+    ${two?`<div style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:9px;padding:8px 10px;margin-bottom:10px">
+      <div style="font-weight:600;margin-bottom:4px">${TH?'ตีกลับส่วนไหน?':'Which part goes back?'}</div>
+      ${opt('plant','ส่วนช่างโรงงาน','Plant part',TH?'ช่างโรงงานแก้และกดเสร็จใหม่':'the plant crew corrects it and stops again')}
+      ${opt('elec','⚡ ส่วนไฟฟ้า (ช่างไฟฟ้าส่วนกลาง)','⚡ Electrical part (Central Electrical)',TH?'เฉพาะข้อไฟฟ้า — ช่างไฟฟ้าส่วนกลางแก้และส่งใหม่':'electrical points only — Central Electrical corrects and submits again')}
+      ${opt('both','ทั้งสองส่วน','Both parts',TH?'ทั้งช่างโรงงานและช่างไฟฟ้าส่วนกลาง':'plant crew and Central Electrical')}</div>`:''}
     <p class="muted" style="margin-bottom:8px">${TH?'ต้องระบุเหตุผลก่อนตีกลับ':'A reason is required to reject.'}</p>
     <textarea id="rj_reason" style="min-height:76px" placeholder="${TH?'เหตุผลที่ตีกลับ...':'Why is this rejected?...'}"></textarea>
     <div class="row" style="margin-top:14px">
@@ -5984,9 +6037,11 @@ function opReject(id){
 async function doReject(id){
   const TH=LANG==='TH';const reason=($('#rj_reason').value||'').trim();
   if(!reason){alert(TH?'กรุณาระบุเหตุผล':'Please enter a reason');return;}
+  const _pp=document.querySelector('input[name=rj_part]'),_pc=document.querySelector('input[name=rj_part]:checked');
+  if(_pp&&!_pc){alert(TH?'กรุณาเลือกว่าจะตีกลับส่วนไหน':'Please choose which part goes back');return;}
   if(_sgBusy)return;
   _sgBusy=1;_sgLock(true);
-  try{await post('/api/jobs/'+id+'/signoff',{action:'reject',reason});}
+  try{await post('/api/jobs/'+id+'/signoff',{action:'reject',reason,part:_pc?_pc.value:'plant'});}
   catch(e){_sgLock(false);return;}
   finally{_sgBusy=0;}
   dlg.close();alert(TH?'ตีกลับให้แก้ไขแล้ว':'Rejected and sent back');goBack();
@@ -9262,7 +9317,7 @@ function ngDrawSheet(){
   <style>.xls td,.xls th{border:1px solid #8a94a6;padding:4px 6px;vertical-align:middle;font-size:12px;line-height:1.4}.xls th{background:#f1f4f8;font-weight:600;text-align:center}</style>
   <div style="overflow:auto;margin-top:6px"><table class="xls" style="border-collapse:collapse;width:100%;background:#fff;min-width:720px;table-layout:fixed"><colgroup><col style="width:46px"><col><col style="width:17%"><col style="width:22px"><col style="width:22px"><col style="width:22px"><col style="width:22px"><col style="width:22px"><col style="width:38px"><col style="width:38px"><col style="width:38px"><col style="width:38px"><col style="width:56px"><col style="width:86px"><col style="width:40px"></colgroup>
     <tr><td rowspan="2" style="width:54px;text-align:center"><img src="${RPLOGO()}" style="height:38px" onerror="this.style.display='none'"></td>
-      <td colspan="12" style="text-align:center;font-weight:700;font-size:14px">บริษัท บลูฟาโล่ ฟู้ด โปรดักส์ จำกัด</td><td colspan="2" style="font-size:10px">${esc(NG.form||'')}</td></tr>
+      <td colspan="12" style="text-align:center;font-weight:700;font-size:14px">${esc(companyTH())}</td><td colspan="2" style="font-size:10px">${esc(NG.form||'')}</td></tr>
     <tr><td colspan="14" style="text-align:center;font-weight:600">บันทึก การตรวจเช็คเครื่องจักร อุปกรณ์ · ${TH?'กลุ่ม':'group'}: <b>${esc(NG.name||'…')}</b></td></tr>
     <tr><td style="text-align:center;font-weight:700;background:#f1f4f8">PM</td><td colspan="14">${TH?'เครื่องในกลุ่ม':'Machines'} (${NG.sel.size}): <b>${esc(mtxt)}</b></td></tr>
     <tr><th rowspan="2">ลำดับ</th><th rowspan="2">รายการตรวจเช็ค</th><th rowspan="2">สถานะปกติ</th><th colspan="5">Week</th><th rowspan="2">1M</th><th rowspan="2">3M</th><th rowspan="2">6M</th><th rowspan="2">1Y</th><th rowspan="2">${TH?'ทุกครั้ง':'Each'}</th><th rowspan="2">วิธีการ<br>บำรุงรักษา</th><th rowspan="2"></th></tr>
@@ -9321,21 +9376,31 @@ function mlAssetHide(){const dd=document.getElementById('mlAssetDD');if(dd)dd.st
 function mlAssetType(){clearTimeout(mlST);const v=(document.getElementById('mlAsset')||{}).value||'';mlST=setTimeout(async()=>{await mlLoadAssets(v);mlAssetShow();},180);}
 function mlStep(dir){
   if(!MLASSETS.length)return;
+  if(pmPendLive()){pmPendAsk(()=>mlStep(dir));return;}   // b636
   let idx=MLASSETS.findIndex(m=>m.id===MLSEL);if(idx<0)idx=0;
   let ni=idx+dir;if(ni<0)ni=0;if(ni>=MLASSETS.length)ni=MLASSETS.length-1;
   mlSelectAsset(MLASSETS[ni].id);
 }
-async function mlSelectAsset(id){if(!id)return;MLSEL=parseInt(id);const m=MLASSETS.find(x=>x.id===MLSEL);const inp=document.getElementById('mlAsset');if(inp&&m)inp.value=m.code;await mlShowSheet(MLSEL,null);}
-async function mlSelectGroup(tid){const TH=LANG==='TH';if(!MLSEL){alert(TH?'เลือกเครื่องก่อน':'Pick a machine first');return;}await mlShowSheet(MLSEL,tid||null);}
+async function mlSelectAsset(id){if(!id)return;if(pmPendLive()){pmPendAsk(()=>mlSelectAsset(id));return;}MLSEL=parseInt(id);const m=MLASSETS.find(x=>x.id===MLSEL);const inp=document.getElementById('mlAsset');if(inp&&m)inp.value=m.code;await mlShowSheet(MLSEL,null);}
+async function mlSelectGroup(tid){const TH=LANG==='TH';if(!MLSEL){alert(TH?'เลือกเครื่องก่อน':'Pick a machine first');return;}
+  // b635: picking a group no longer re-links the machine on the spot — it waits for Save
+  if(tid&&ASHEET&&ASHEET.mid===MLSEL&&ASHEET.d&&ASHEET.d.template)await pmPickSheet(tid);
+  const g=document.getElementById('mlGroup');if(g&&ASHEET&&ASHEET.d&&ASHEET.d.template)g.value=String(ASHEET.d.template.id);}
+/* b638: the checklist-group picker — this machine's group and the name matches first,
+   then every other group of the plant, so any group can be chosen */
+function pmCandOpts(cands,selId){const TH=LANG==='TH';
+  const o=c=>`<option value="${c.id}" ${String(c.id)===String(selId)?'selected':''}>${esc(c.machine_type)}${c.member?' ✓':''}</option>`;
+  const top=cands.filter(c=>!c.other),rest=cands.filter(c=>c.other);
+  return (top.length?`<optgroup label="${TH?'แนะนำสำหรับเครื่องนี้':'Suggested for this machine'}">${top.map(o).join('')}</optgroup>`:'')
+    +(rest.length?`<optgroup label="${TH?'กลุ่มเช็คลิสต์ทั้งหมด':'All checklist groups'}">${rest.map(o).join('')}</optgroup>`:'');}
 async function mlShowSheet(mid,tid){
   const TH=LANG==='TH';
-  if(tid){try{await post('/api/pm/assign',{machine_id:mid,template_id:parseInt(tid)});}catch(e){}}
   let d={};try{d=await api('/api/pm/machine-template?machine_id='+mid+(tid?'&template_id='+tid:''));}catch(e){}
   const gsel=document.getElementById('mlGroup');
   if(gsel){const cands=d.candidates||[];
-    gsel.innerHTML=`<option value="">${TH?'— กลุ่มเช็คลิสต์ —':'— checklist group —'}</option>`+cands.map(c=>`<option value="${c.id}" ${d.template&&c.id===d.template.id?'selected':''}>${esc(c.machine_type)}${c.member?' ✓':''}</option>`).join('');
+    gsel.innerHTML=`<option value="">${TH?'— กลุ่มเช็คลิสต์ —':'— checklist group —'}</option>`+pmCandOpts(cands,d.template&&d.template.id);
   }
-  ASHEET={mid,d,target:'#mlSheet',header:false};
+  ASHEET={mid,d,target:'#mlSheet',header:false,pend:{freq:{},tid:null}};
   pmDrawSheet();
 }
 const FORMC={weekly:['#FFC000','#000'],monthly:['#FF0000','#fff'],q3m:['#00B050','#fff'],m6:['#00B0F0','#000'],yearly:['#7030A0','#fff'],each_op:['#FFFF00','#000']};
@@ -9345,10 +9410,84 @@ async function renderAssetSheet(mid,tid){
   // remember which calendar day this sheet was opened from, so the header can offer
   // that day's planned list and the back button returns to the PM calendar
   const day=(ASHEET&&ASHEET.day)||PMDAYSEL||null;
-  if(tid){try{await post('/api/pm/assign',{machine_id:mid,template_id:parseInt(tid)});}catch(e){}}
+  // b633: picking another sheet no longer re-links the machine on the spot — it is a
+  // change waiting for Save, like a frequency click (see pmPend*)
   let d={};try{d=await api('/api/pm/machine-template?machine_id='+mid+(tid?'&template_id='+tid:''));}catch(e){}
-  ASHEET={mid,d,day};
+  ASHEET={mid,d,day,pend:{freq:{},tid:null}};
   pmDrawSheet();
+}
+/* ════════ b633 — checklist sheet: changes wait for Save, then a confirm list ════════
+   Clicking a frequency box, the number cell, or picking another sheet for the machine
+   used to save at once, with nothing to stop a slip. They are now held on the page;
+   Save shows every change — and how many machines share the sheet — before anything
+   is written. Leaving the page with changes asks first. */
+function pmPend(){if(!ASHEET.pend)ASHEET.pend={freq:{},tid:null};return ASHEET.pend;}
+function pmPendN(){const p=ASHEET&&ASHEET.pend;return p?Object.keys(p.freq).length+(p.tid?1:0):0;}
+function pmPendFreq(it,to){const p=pmPend();const was=p.freq[it.id]?p.freq[it.id].from:it.freq;
+  it.freq=to;if(to===was)delete p.freq[it.id];else p.freq[it.id]={from:was,to,seq:it.seq,item:it.item};pmDrawSheet();}
+async function pmPickSheet(tid){
+  const TH=LANG==='TH',p=pmPend();
+  if(Object.keys(p.freq).length&&!confirm(TH?'มีการเปลี่ยนความถี่ที่ยังไม่บันทึก — ทิ้งการเปลี่ยนนั้นแล้วเลือกเช็คลิสต์อื่น?':'Frequency changes are not saved yet — discard them and pick another sheet?'))return pmDrawSheet();
+  const cur=ASHEET.d.template,cands=ASHEET.d.candidates||[];
+  const from=p.tid?p.tid.from:{id:cur.id,name:cur.machine_type};
+  const toName=(cands.find(c=>String(c.id)===String(tid))||{}).machine_type||'';
+  let d={};try{d=await api('/api/pm/machine-template?machine_id='+ASHEET.mid+'&template_id='+tid);}catch(e){return;}
+  ASHEET.d=d;ASHEET.pend={freq:{},tid:String(from.id)===String(tid)?null:{from,to:{id:parseInt(tid),name:toName||(d.template&&d.template.machine_type)||''}}};
+  pmDrawSheet();
+}
+function pmPendBar(){
+  const TH=LANG==='TH',n=pmPendN();
+  if(!n)return (ME&&['planner','admin'].includes(ME.role))?`<div class="muted" style="font-size:12px;margin:2px 2px 6px">💾 ${TH?'การเปลี่ยนความถี่หรือกลุ่มเช็คลิสต์จะยังไม่บันทึก จนกว่าจะกด “บันทึก” และยืนยัน':'Frequency or checklist-group changes are not saved until you press Save and confirm'}</div>`:'';
+  return `<div class="card" style="padding:8px 12px;margin:6px 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#FFF7ED;border:1px solid #FDBA74">
+    <b style="color:#9A3412">✎ ${n} ${TH?'การเปลี่ยนแปลงที่ยังไม่บันทึก':(n>1?'unsaved changes':'unsaved change')}</b><span style="flex:1"></span>
+    <button class="btn sm" onclick="pmPendDiscard()">${TH?'ยกเลิก':'Discard'}</button>
+    <button class="btn sm" onclick="pmPendReview()" style="background:#16A34A;border-color:#16A34A;color:#fff">💾 ${TH?'บันทึก':'Save'}</button></div>`;
+}
+async function pmPendDiscard(){ASHEET.pend={freq:{},tid:null};await pmPendReload();}
+/* b636: leaving the checklist sheet with unsaved changes — by the menu, Apps, sign-out,
+   another plant, a back button, another machine — opens the same pop-up as Save, with
+   "Save and continue", "Leave without saving" and "Stay". Closing or reloading the
+   browser tab gets the browser's own warning. Only while the sheet is on screen. */
+function pmPendLive(){return !!(pmPendN()&&document.getElementById('pmPrintArea'));}
+function pmPendAsk(next){if(!pmPendLive()){if(ASHEET)ASHEET.pend={freq:{},tid:null};next();return;}pmPendReview(next);}
+function pmPendReload(){return (ASHEET&&ASHEET.target==='#mlSheet')?mlShowSheet(ASHEET.mid,null):renderAssetSheet(ASHEET.mid);}
+function pmPendLeave(fn){pmPendAsk(fn);}
+function pmPendDrop(){const n=PMPEND_NEXT;PMPEND_NEXT=null;if(ASHEET)ASHEET.pend={freq:{},tid:null};dlg.close();if(n)n();}
+let PMPEND_NEXT=null;
+window.addEventListener('beforeunload',e=>{if(pmPendLive()){e.preventDefault();e.returnValue='';}});
+async function pmPendReview(next){PMPEND_NEXT=next||null;
+  const TH=LANG==='TH',p=pmPend(),t=ASHEET.d.template,m=ASHEET.d.machine||{};
+  let us={machines:0,codes:[]};if(Object.keys(p.freq).length){try{us=await api(`/api/pm/templates/${t.id}/usage`);}catch(e){}}
+  const FL=f=>TH?({weekly:'ประจำสัปดาห์',monthly:'1 เดือน',q3m:'3 เดือน',m6:'6 เดือน',yearly:'ประจำปี',each_op:'ทุกครั้งที่ปฏิบัติงาน'}[f]||f):(PMED_FEN[f]||f);
+  const li=[];
+  if(p.tid)li.push(`<li style="margin:6px 0"><b>${esc(m.code||'')}</b> ${TH?'ใช้เช็คลิสต์':'uses the checklist'}: <s style="color:#94A3B8">${esc(p.tid.from.name||'—')}</s> → <b style="color:#15803D">${esc(p.tid.to.name)}</b>
+    <div class="muted" style="font-size:12px">${TH?'งาน PM ที่ยังไม่เริ่มของเครื่องนี้จะใช้เช็คลิสต์ใหม่':'PMs of this machine not started yet will use the new checklist'}</div></li>`);
+  Object.values(p.freq).sort((a,b)=>a.seq-b.seq).forEach(c=>li.push(`<li style="margin:6px 0">#${c.seq} ${esc((c.item||'').slice(0,70))}<br>
+    <span class="muted">${TH?'ความถี่':'Frequency'}:</span> <s style="color:#94A3B8">${esc(FL(c.from))}</s> → <b style="color:#15803D">${esc(FL(c.to))}</b></li>`));
+  const shared=Object.keys(p.freq).length&&us.machines>1?`<div style="background:#FEF3C7;border:1px solid #FCD34D;border-radius:8px;padding:8px 10px;margin-top:8px;font-size:12.5px;color:#92400E">⚠ ${TH?`เช็คลิสต์ “${esc(t.machine_type)}” ใช้ร่วมกัน ${us.machines} เครื่อง — การเปลี่ยนความถี่มีผลกับทุกเครื่อง`:`The checklist “${esc(t.machine_type)}” is shared by ${us.machines} machines — frequency changes apply to all of them`}${(us.codes||[]).length?`<div style="margin-top:3px">${esc(us.codes.slice(0,12).join(', '))}${us.codes.length>12?' …':''}</div>`:''}</div>`:'';
+  const leaving=!!next;
+  $('#dlg').innerHTML=`<div class="dlgbar2"><span style="font-size:20px">${leaving?'⚠️':'💾'}</span><div style="font-size:15px;font-weight:700">${leaving?(TH?'ยังไม่ได้บันทึกการเปลี่ยนแปลง':'You have unsaved changes'):(TH?'ยืนยันการบันทึก':'Confirm changes')}</div></div>
+    <div style="font-size:13.5px;margin-top:8px">${leaving?(TH?'คุณกำลังออกจากหน้านี้ — การเปลี่ยนแปลงต่อไปนี้ยังไม่ได้บันทึก:':'You are leaving this page — these changes are not saved yet:'):(TH?'ตรวจสอบรายการเปลี่ยนแปลงก่อนบันทึก:':'Check these changes before saving:')}<ol style="padding-left:20px;margin:6px 0">${li.join('')}</ol>${shared}</div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;flex-wrap:wrap">
+      <button class="btn" style="white-space:nowrap" onclick="PMPEND_NEXT=null;dlg.close()">${leaving?(TH?'อยู่หน้านี้':'Stay on this page'):(TH?'กลับไปแก้':'Go back')}</button>
+      ${leaving?`<button class="btn" onclick="pmPendDrop()" style="white-space:nowrap;color:#B91C1C;border-color:#FCA5A5">${TH?'ออกโดยไม่บันทึก':'Leave without saving'}</button>`:''}
+      <button class="btn" id="pmPendGo" onclick="pmPendCommit()" style="white-space:nowrap;background:#16A34A;border-color:#16A34A;color:#fff">${leaving?(TH?'บันทึกแล้วไปต่อ':'Save and continue'):(TH?'ยืนยันบันทึก':'Confirm and save')}</button></div>`;
+  // b637: wide enough for the three buttons side by side (a phone still wraps them)
+  const D=$('#dlg');D.style.width='min(640px,94vw)';D.style.maxWidth='94vw';
+  D.addEventListener('close',()=>{D.style.width='';D.style.maxWidth='';},{once:true});
+  if(!dlg.open)dlg.showModal();
+}
+async function pmPendCommit(){
+  const TH=LANG==='TH',p=pmPend(),b=$('#pmPendGo');if(b){b.disabled=true;b.textContent='…';}
+  const bad=[];
+  try{
+    if(p.tid)await post('/api/pm/assign',{machine_id:ASHEET.mid,template_id:p.tid.to.id});
+    for(const [id,c] of Object.entries(p.freq)){try{await api('/api/pm/items/'+id,{method:'PATCH',body:JSON.stringify({freq:c.to})});}catch(e){bad.push('#'+c.seq);}}
+  }catch(e){dlg.close();alert((TH?'บันทึกไม่สำเร็จ: ':'Not saved: ')+e.message);return;}
+  dlg.close();ASHEET.pend={freq:{},tid:null};
+  const nx=PMPEND_NEXT;PMPEND_NEXT=null;
+  if(bad.length){await pmPendReload();alert((TH?'บันทึกไม่สำเร็จ: ':'Not saved: ')+bad.join(', '));return;}
+  if(nx)nx();else await pmPendReload();
 }
 function pmPlannedPicker(mid){
   const TH=LANG==='TH';
@@ -9376,18 +9515,14 @@ function pmFreqCell(it,col){
   return `<td onclick="pmSetCellFreq(${it.id},'${col}')" style="text-align:center;cursor:pointer;${active?'background:'+fc[0]:''}">${active?`<span style="color:${fc[1]};font-weight:900;font-size:14px">✓</span>`:''}</td>`;
 }
 const PMCOLFREQ={w1:'weekly',w2:'weekly',w3:'weekly',w4:'weekly',w5:'weekly','1M':'monthly','3M':'q3m','6M':'m6','1Y':'yearly'};
-async function pmSetCellFreq(id,col){
+function pmSetCellFreq(id,col){      // b633: held until Save
   const fq=PMCOLFREQ[col];const it=ASHEET.d.template.items.find(x=>x.id===id);if(!it)return;
-  it.freq=(it.freq===fq)?'each_op':fq;
-  pmDrawSheet();
-  try{await api('/api/pm/items/'+id,{method:'PATCH',body:JSON.stringify({freq:it.freq})});}catch(e){}
+  pmPendFreq(it,(it.freq===fq)?'each_op':fq);
 }
-async function pmCycleFreq(id){
+function pmCycleFreq(id){             // b633: held until Save
   const order=['weekly','monthly','q3m','m6','yearly','each_op'];
   const it=ASHEET.d.template.items.find(x=>x.id===id);if(!it)return;
-  it.freq=order[(order.indexOf(it.freq)+1)%order.length];
-  pmDrawSheet();
-  try{await api('/api/pm/items/'+id,{method:'PATCH',body:JSON.stringify({freq:it.freq})});}catch(e){}
+  pmPendFreq(it,order[(order.indexOf(it.freq)+1)%order.length]);
 }
 /* ── Editing a checklist in the app ──────────────────────────────────────────────
    Planner and admin. The whole sheet is edited as a draft and saved in one go, after
@@ -9563,16 +9698,16 @@ function pmDrawSheet(){
   const TH=LANG==='TH';const d=ASHEET.d;const mid=ASHEET.mid;
   const target=ASHEET.target||'#app';const showHeader=ASHEET.header!==false;const box=document.querySelector(target);if(!box)return;
   const back=(ASHEET&&ASHEET.day)
-    ? `<button class="btn sm" onclick="renderPM()" style="white-space:nowrap">‹ ${TH?'ปฏิทิน PM':'PM plan'}</button>`
-    : `<button class="btn sm" onclick="renderMachineList()" style="white-space:nowrap">‹ ${TH?'เช็คลิสต์':'Checklists'}</button>`;
+    ? `<button class="btn sm" onclick="pmPendLeave(()=>renderPM())" style="white-space:nowrap">‹ ${TH?'ปฏิทิน PM':'PM plan'}</button>`
+    : `<button class="btn sm" onclick="pmPendLeave(()=>renderMachineList())" style="white-space:nowrap">‹ ${TH?'เช็คลิสต์':'Checklists'}</button>`;
   if(!d.template){box.innerHTML=`<div class="card" style="padding:12px">${showHeader?back+' '+pmPlannedPicker(mid):''}<p class="muted" style="margin-top:10px;text-align:center;color:#94A3B8">${TH?'ไม่พบเช็คลิสต์สำหรับเครื่องนี้ — เลือกกลุ่มด้านบน':'No checklist for this asset — pick a group above.'}</p></div>`;return;}
   const cand=(d.candidates||[]);
-  const sel=cand.length>1?`<select onchange="renderAssetSheet(${mid},this.value)" style="margin-left:8px">${cand.map(c=>`<option value="${c.id}" ${c.id===d.template.id?'selected':''}>${esc(c.machine_type)}</option>`).join('')}</select>`:'';
+  const sel=cand.length>1?`<select onchange="pmPickSheet(this.value)" style="margin-left:8px">${pmCandOpts(cand,d.template.id)}</select>`:'';
   const rows=d.template.items.map(it=>{const fc=FORMC[it.freq]||FORMC.each_op;
     return `<tr>
       <td onclick="pmCycleFreq(${it.id})" title="${TH?'คลิกเพื่อเปลี่ยนหมวดความถี่ (สี)':'click to change frequency category (colour)'}" style="background:${fc[0]};color:${fc[1]};text-align:center;font-weight:700;cursor:pointer">${it.seq}</td>
       <td style="text-align:center;padding:2px">${it.img?`<img src="/pmimg/${it.img}" style="width:66px;height:50px;object-fit:cover;display:block;margin:auto">`:''}</td>
-      <td style="text-align:left">${esc(it.item)}</td>
+      <td style="text-align:left">${esc(it.item)}${it.elec?` <span title="${TH?'จุดไฟฟ้า — ทีมไฟฟ้าส่วนกลางเป็นผู้ตรวจ':'electrical point — checked by Central Electrical'}" style="white-space:nowrap;font-size:11px;font-weight:600;color:#B45309;background:#FEF3C7;border:1px solid #FCD34D;border-radius:4px;padding:0 4px">⚡ ${TH?'ไฟฟ้า':'Electrical'}</span>`:''}</td>
       <td style="text-align:left">${esc(it.normal_status||'')}</td>
       ${pmFreqCell(it,'w1')}${pmFreqCell(it,'w2')}${pmFreqCell(it,'w3')}${pmFreqCell(it,'w4')}${pmFreqCell(it,'w5')}
       ${pmFreqCell(it,'1M')}${pmFreqCell(it,'3M')}${pmFreqCell(it,'6M')}${pmFreqCell(it,'1Y')}
@@ -9596,12 +9731,12 @@ function pmDrawSheet(){
       <p class="muted" style="margin:0;font-size:12px;flex:1 1 300px">${TH?'ช่องถูกติ๊กอัตโนมัติตามสีความถี่ทางซ้าย — คลิกช่อง Week/1M/3M/6M/1Y เพื่อเปลี่ยนความถี่ (สีจะเปลี่ยนตาม)':'Boxes tick automatically by the frequency colour on the left — click a Week/1M/3M/6M/1Y box to change the frequency (colour follows).'}</p>
       ${pmEdButtons()}</div>
   </div>`:`<div style="display:flex;align-items:center;margin-bottom:8px"><span class="muted" style="font-size:12px">${TH?'ช่องติ๊กอัตโนมัติตามสี · คลิกช่องเพื่อเปลี่ยนความถี่':'Boxes tick by colour · click a box to change frequency'}</span><span style="flex:1"></span>${pmEdButtons()}<button class="btn sm" onclick="window.print()">🖨 ${TH?'พิมพ์':'Print'}</button></div>`}
-  ${ASHEET.edit?pmEdHtml():''}
+  ${ASHEET.edit?pmEdHtml():pmPendBar()}
   <div id="pmPrintArea" class="card" style="padding:10px;overflow:auto;${ASHEET.edit?'display:none':''}">
     <table class="xls" style="border-collapse:collapse;width:100%;background:#fff;min-width:820px">
       <tr>
         <td rowspan="2" style="width:54px;text-align:center"><img src="${RPLOGO()}" style="height:38px" onerror="this.style.display='none'"></td>
-        <td colspan="11" style="text-align:center;font-weight:700;font-size:14px">บริษัท บลูฟาโล่ ฟู้ด โปรดักส์ จำกัด</td>
+        <td colspan="11" style="text-align:center;font-weight:700;font-size:14px">${esc(companyTH())}</td>
         <td colspan="2" style="font-size:10px">${esc(d.template.form_no)}</td></tr>
       <tr><td colspan="13" style="text-align:center;font-weight:600">บันทึก การตรวจเช็คเครื่องจักร อุปกรณ์</td></tr>
       <tr><td style="text-align:center;font-weight:700;background:#f1f4f8">PM</td>
@@ -10155,7 +10290,7 @@ function scPill(st){const e=SCSTP[st]||[st,st,'#F1F5F9','#475569'];return `<span
 function scHomeIdx(){
   if(!ME)return 0;
   if(ME.role==='admin'){const k=NAV.findIndex(n=>n[3]==='adm');if(k>=0)return k;}
-  return (PHONE()&&PPBAR[ME.role])?Math.max(0,NAV.findIndex(n=>n[3]==='jobs')):0;
+  return (PHONE()&&PPBAR[ME.role])?Math.max(0,NAV.findIndex(n=>/^(jobs|eljobs|acjobs)$/.test(n[3]))):0;
 }
 function scanCloseBtn(){                       // ✕ — through history, so Back and ✕ are one path
   if(history.state&&history.state.scan)history.back(); else scanClose();
@@ -10671,11 +10806,19 @@ function asDrawCk(){
       :ANEW.checklist==='auto'?(ASUG.name?(TH?'เครื่องนี้จะใช้เช็คลิสต์ของกลุ่ม ':'This machine will use the checklist of ')+'<b>'+esc(ASUG.name)+'</b>':(TH?'ไม่มีกลุ่มที่ตรงชื่อ — เลือกกลุ่ม หรือ “ยังไม่มีกลุ่ม”':'No group matches the name — pick one, or “No group yet”'))
       :(TH?'เครื่องนี้จะถูกผูกกับกลุ่มที่เลือก':'This machine is pinned to the chosen group')}</div>`;
 }
-function asAddFld(k,label,ph,list){return `<div style="display:flex;flex-direction:column;gap:3px"><label style="font-size:12px;color:#64748B">${label}</label><input value="${esc(ANEW[k])}" placeholder="${ph||''}" ${list?'list="'+list+'"':''} oninput="ANEW['${k}']=this.value${['name','code','category','asset_group'].includes(k)?';asSugLater()':''}"></div>`;}
+function asAddFld(k,label,ph,list){return `<div style="display:flex;flex-direction:column;gap:3px"><label style="font-size:12px;color:#64748B">${label}</label><input value="${esc(ANEW[k])}" placeholder="${ph||''}" ${list?'list="'+list+'"':''} oninput="ANEW['${k}']=this.value${['name','code','category','asset_group'].includes(k)?';asSugLater()':''}${k==='code'?';asDupShow()':''}">${k==='code'?'<div id="asDupW" style="font-size:11.5px;color:#B91C1C;font-weight:600"></div>':''}</div>`;}
+// b647: an Asset ID already used in this plant (active or retired) — case and spaces ignored.
+const asNorm=v=>String(v||'').trim().toUpperCase();
+function asDupOf(code){const k=asNorm(code);return k?(AST||[]).find(a=>asNorm(a.code)===k):null;}
+function asDupShow(){const TH=LANG==='TH',w=document.getElementById('asDupW');if(!w)return;const d=ANEW&&asDupOf(ANEW.code);
+  w.textContent=d?(TH?`⚠ รหัสนี้มีอยู่แล้วในโรงงานนี้: ${d.code} — ${d.name||''}${asLive(d)?'':' (เลิกใช้แล้ว)'}`:`⚠ This Asset ID already exists in this plant: ${d.code} — ${d.name||''}${asLive(d)?'':' (retired)'}`):'';
+  const i=w.previousElementSibling;if(i)i.style.borderColor=d?'#DC2626':'';}
+// b646: Add asset / Delete asset close only with ✕ or Cancel — a click outside no longer
+// throws away what was typed.
 function asDrawAdd(){
   const TH=LANG==='TH';const box=document.getElementById('asEditWrap');if(!box)return;
   if(!ANEW){box.innerHTML='';return;}
-  box.innerHTML=`<div onclick="if(event.target===this){ANEW=null;asDrawAdd();}" style="position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px">
+  box.innerHTML=`<div style="position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px">
     <div style="background:#fff;border-radius:8px;max-width:540px;width:100%;padding:16px 18px;box-shadow:0 14px 44px rgba(0,0,0,.28)">
       <div class="popbar"><b style="font-size:15px">${TH?'เพิ่มสินทรัพย์ใหม่':'Add new asset'}</b><button class="asgx" onclick="ANEW=null;asDrawAdd()">✕</button></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
@@ -10690,11 +10833,12 @@ function asDrawAdd(){
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><button class="btn sm" onclick="ANEW=null;asDrawAdd()">${TH?'ยกเลิก':'Cancel'}</button><button class="btn sm" style="background:#2563EB;border:none;color:#fff" onclick="asAddSave()">${TH?'เพิ่ม':'Add asset'}</button></div>
     </div></div>`;
-  asDrawCk();
+  asDrawCk();asDupShow();
 }
 async function asAddSave(){
   const TH=LANG==='TH';
   if(!(ANEW.code||'').trim()){alert(TH?'กรอกรหัส Asset ID':'Enter an Asset ID');return;}
+  {const d=asDupOf(ANEW.code);if(d){asDupShow();alert(TH?`รหัส ${d.code} มีอยู่แล้วในโรงงานนี้ (${d.name||''}${asLive(d)?'':' — เลิกใช้แล้ว'}) — บันทึกไม่ได้ กรุณาใช้รหัสอื่น`:`Asset ID ${d.code} already exists in this plant (${d.name||''}${asLive(d)?'':' — retired'}). It can't be saved — use another ID.`);return;}}
   if(ANEW.checklist==='auto'&&!ASUG.name){alert(TH?'ไม่มีกลุ่มเช็คลิสต์ที่ตรงกับชื่อนี้ — เลือกกลุ่ม หรือ “ยังไม่มีกลุ่ม”':'No checklist group matches this name — pick a group, or “No group yet”');return;}
   let r;try{r=await post('/api/pm/assets',ANEW);}catch(e){return;}
   const none=ANEW.checklist==='none';ANEW=null;
@@ -10728,7 +10872,7 @@ function asDelDraw(){
     ?(TH?`เป็นเครื่องสุดท้ายในกลุ่มเช็คลิสต์ <b>${esc(g.name)}</b> (${g.items} รายการ)`:`It is the last machine in checklist group <b>${esc(g.name)}</b> (${g.items} items)`)
     :(TH?`ออกจากกลุ่มเช็คลิสต์ <b>${esc(g.name)}</b> — เช็คลิสต์ยังอยู่สำหรับอีก ${g.others} เครื่อง (${esc(g.other_codes.join(', '))}${g.others>8?' …':''})`:`Leaves checklist group <b>${esc(g.name)}</b> — the checklist stays for its other ${g.others} machine(s) (${esc(g.other_codes.join(', '))}${g.others>8?' …':''})`)));
   else rows.push(li(TH?'ไม่ได้อยู่ในกลุ่มเช็คลิสต์ใด':'Not in any checklist group'));
-  box.innerHTML=`<div onclick="if(event.target===this){ADEL=null;asDelDraw();}" style="position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px">
+  box.innerHTML=`<div style="position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px">
     <div style="background:#fff;border-radius:8px;max-width:560px;width:100%;padding:16px 18px;box-shadow:0 14px 44px rgba(0,0,0,.28);border-top:4px solid #DC2626">
       <div class="popbar"><b style="font-size:15px">🗑 ${TH?'ลบสินทรัพย์':'Delete asset'} · ${esc(d.code)}</b><button class="asgx" onclick="ADEL=null;asDelDraw()">✕</button></div>
       <div style="font-size:13px;color:#334155;margin-bottom:6px">${esc(d.name||'')}</div>
@@ -13284,7 +13428,9 @@ async function jdDeptSave(){
   let r=null;try{r=await post('/api/jobs/'+j.id+'/trade',{trade:sel.value});}catch(e){if(b){b.disabled=false;b.textContent=TH?'บันทึก':'Save';}return;}
   j.trade=r.trade;
   const el=document.getElementById('jdDept');if(el)el.innerHTML=jdDeptHtml(j,true,false);
-  if(r.to_ce)alert(TH?'บันทึกแล้ว — งานนี้ย้ายไปทีมไฟฟ้าส่วนกลาง (Central Electrical)':'Saved — this job now goes to the Central Electrical team');
+  if(r.to_ce)alert((TH?'บันทึกแล้ว — งานนี้ย้ายไปทีมไฟฟ้าส่วนกลาง (Central Electrical)':'Saved — this job now goes to the Central Electrical team')
+    +(r.moved?(TH?'\nนำออกจากทีมช่างของโรงงานแล้ว (ยังไม่ได้เริ่มงาน)':'\nTaken off the plant crew (not started yet).'):'')
+    +(r.kept?(TH?'\nงานเริ่มแล้ว — ยังอยู่กับทีมช่างโรงงานจนเสร็จ ทีมไฟฟ้ากลางได้รับแจ้งแล้ว':'\nAlready started — it stays with the plant crew to finish; Central Electrical has been told.'):''));
   if(r.to_ac)alert(TH?'บันทึกแล้ว — งานนี้ย้ายไปทีมแอร์ส่วนกลาง (Central Air Conditioning)':'Saved — this job now goes to the Central Air Conditioning team');
 }
 async function renderDetail(id){
@@ -13636,14 +13782,14 @@ async function jdClToggle(id){
     const pts=String(J.descr||'').split(/\s(?=\d+\.\s)/).slice(1).map(x=>x.replace(/^\d+\.\s*/,''));
     d.innerHTML=shell(pts.length?`<table class="jdclt"><tr><th>#</th><th>${TH?'รายการ':'Point'}</th></tr>${pts.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(p)}</td></tr>`).join('')}</table>`
       :`<div class="muted" style="padding:10px">${TH?'ไม่มีรายการตรวจเช็ค':'No checklist for this job'}</div>`);return;}
-  const res=r=>r==='OK'?`<span class="ok">✓ OK</span>`:r==='NG'?`<span class="ng">✗ NG</span>`:`<span class="wt">${TH?'รอ':'waiting'}</span>`;
+  const res=(r,i)=>r==='OK'?`<span class="ok">✓ OK</span>`:r==='NG'?`<span class="ng">✗ NG</span>`:(i&&i.hist_blank)?'':`<span class="wt">${TH?'รอ':'waiting'}</span>`;   // b640: old PM's empty cleaning row
   const sum=document.getElementById('jdClSum');
-  const st=` · ${TH?'ทำแล้ว':'done'} ${cl.done}/${cl.total}${cl.ng?` · NG ${cl.ng}`:''}`;if(sum)sum.textContent=st;
+  const st=` · ${TH?'ทำแล้ว':'done'} ${cl.done}/${(cl.items||[]).length}${cl.ng?` · NG ${cl.ng}`:''}`;if(sum)sum.textContent=st;
   d.innerHTML=shell(`<div style="font-size:12.5px;color:#475569;margin-bottom:6px">${cl.label||''}${st}</div>
     <table class="jdclt"><tr><th>#</th><th>${TH?'รายการ':'Point'}</th><th>${TH?'วิธี':'Method'}</th><th>${TH?'ค่าปกติ':'Normal'}</th>
       <th>${TH?'ผล':'Result'}</th><th>${TH?'หมายเหตุ':'Remark'}</th><th>${TH?'โดย':'By'}</th></tr>
     ${cl.items.map(i=>`<tr><td>${i.seq}</td><td>${i.elec?'<span title="'+(TH?'จุดไฟฟ้า (ไฟฟ้าส่วนกลาง)':'electrical point (Central Electrical)')+'">⚡</span> ':''}${esc(i.item||'')}</td>
-      <td>${esc(i.method||'')}</td><td>${esc(i.normal||'')}</td><td style="white-space:nowrap">${res(i.result)}</td>
+      <td>${esc(i.method||'')}</td><td>${esc(i.normal||'')}</td><td style="white-space:nowrap">${res(i.result,i)}</td>
       <td>${esc(i.remark||'')}</td><td style="white-space:nowrap;color:#64748B">${esc(i.tech_name||'')}${i.at?`<br><small>${esc(String(i.at).slice(5,16))}</small>`:''}</td></tr>`).join('')}</table>`);
 }
 function jdIssueCard(j){
@@ -14267,6 +14413,69 @@ let ADMLOGLV='ERROR',ADMLOGN=300;
 /* ══════ b474 SYSTEM HEALTH (admin only) ══════
    Is the app slow, failing or hanging right now — and for whom. Refreshes every 30 s. */
 let HLT=null,HLTT=null;
+/* ════════ b645 — System settings › Cleaning-point review (admin) ════════
+   Finished PMs that were never asked the cleaning point print it as an empty row. Where
+   management has approved it, the admin confirms them here: the row then prints OK with
+   "ยืนยันย้อนหลังโดย <admin> <date> — approved". The technician's own answers are never
+   touched, and a confirmation can be undone from the "Confirmed" tab. */
+let RTR={show:'open',from:'',to:'',rows:[],sel:new Set()};
+async function renderRetro(){
+  const TH=LANG==='TH';
+  if(!RTR.to){const d=new Date(),f=x=>`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`;RTR.to=f(d);d.setDate(d.getDate()-90);RTR.from=f(d);}  // local date, not UTC
+  $('#app').innerHTML=facBarHtml()+`<div class="card" style="padding:12px 14px">
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <b style="font-size:15px">🧹 ${TH?'ทบทวนจุดทำความสะอาด — PM ที่ทำเสร็จแล้ว':'Cleaning-point review — finished PMs'}</b><span style="flex:1"></span>
+      <div class="tabs" style="margin:0"><button class="btn sm ${RTR.show==='open'?'primary':''}" onclick="RTR.show='open';RTR.sel.clear();retroLoad()">${TH?'รอทบทวน':'Waiting review'}</button>
+        <button class="btn sm ${RTR.show==='done'?'primary':''}" onclick="RTR.show='done';RTR.sel.clear();retroLoad()">${TH?'ยืนยันแล้ว':'Confirmed'}</button></div>
+      <label style="margin:0;font-size:12.5px">${TH?'จาก':'From'} <input type="date" value="${RTR.from}" onchange="RTR.from=this.value;retroLoad()"></label>
+      <label style="margin:0;font-size:12.5px">${TH?'ถึง':'To'} <input type="date" value="${RTR.to}" onchange="RTR.to=this.value;retroLoad()"></label></div>
+    <p class="muted" style="font-size:12.5px;margin:8px 0 0">${TH
+      ?'PM ที่ทำเสร็จก่อนมีจุด “การเคลียร์สิ่งแปลกปลอม/ความสะอาด” จะพิมพ์จุดนี้เป็นแถวว่าง เมื่อได้รับอนุมัติแล้ว ผู้ดูแลระบบยืนยันได้ที่นี่ — แถวนั้นจะแสดง ✓ OK ผู้ยืนยันและเวลาถูกเก็บในบันทึกการตรวจสอบ (Audit log) ยกเลิกได้ในแท็บ “ยืนยันแล้ว”'
+      :'Finished PMs from before the cleaning point existed print it as an empty row. Where it has been approved, confirm them here — the row then shows ✓ OK. Who confirmed it and when is kept in the Audit log. A confirmation can be undone in the “Confirmed” tab.'}</p></div>
+  <div id="rtrBody" style="margin-top:8px"><div class="card" style="padding:24px;text-align:center;color:#94A3B8">${TH?'กำลังโหลด…':'Loading…'}</div></div>`;
+  retroLoad(true);
+}
+async function retroLoad(keep){
+  const TH=LANG==='TH',b=$('#rtrBody');if(!b)return;
+  if(!keep){document.querySelectorAll('#app .tabs .btn').forEach((x,k)=>x.classList.toggle('primary',(k===0)===(RTR.show==='open')));}
+  b.innerHTML=`<div class="card" style="padding:24px;text-align:center;color:#94A3B8">${TH?'กำลังโหลด…':'Loading…'}</div>`;
+  let r={rows:[]};try{r=await api(`/api/pm/retro?d_from=${RTR.from}&d_to=${RTR.to}&show=${RTR.show}`);}catch(e){b.innerHTML=`<div class="card" style="padding:16px;color:#B91C1C">${esc(e.message||e)}</div>`;return;}
+  RTR.rows=r.rows||[];RTR.sel=new Set([...RTR.sel].filter(id=>RTR.rows.some(x=>x.id===id)));retroDraw();
+}
+function retroDraw(){
+  const TH=LANG==='TH',b=$('#rtrBody');if(!b)return;const R=RTR.rows,open=RTR.show==='open';
+  if(!R.length){b.innerHTML=`<div class="card" style="padding:24px;text-align:center;color:#94A3B8">${open?(TH?'ไม่มี PM ที่รอทบทวนในช่วงนี้':'No PMs waiting review in this period'):(TH?'ยังไม่มีการยืนยันในช่วงนี้':'No confirmations in this period')}</div>`;return;}
+  const all=R.every(x=>RTR.sel.has(x.id));
+  b.innerHTML=`<div class="card" style="padding:8px 10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <b>${R.length} PM</b><span class="muted">· ${TH?'เลือก':'selected'} ${RTR.sel.size}</span><span style="flex:1"></span>
+      ${open?`<button class="btn sm" ${RTR.sel.size?'':'disabled'} onclick="retroAsk()" style="background:#16A34A;border-color:#16A34A;color:#fff">✓ ${TH?'ยืนยันที่เลือก':'Confirm selected'} (${RTR.sel.size})</button>`
+            :`<button class="btn sm" ${RTR.sel.size?'':'disabled'} onclick="retroUndo()" style="color:#B91C1C;border-color:#FCA5A5">↶ ${TH?'ยกเลิกการยืนยันที่เลือก':'Undo selected'} (${RTR.sel.size})</button>`}</div>
+    <div class="card" style="padding:0;overflow:auto;margin-top:6px"><table class="tbl" style="width:100%;font-size:13px"><tr>
+      <th style="width:34px"><input type="checkbox" style="width:auto" ${all?'checked':''} onchange="RTR.sel=this.checked?new Set(RTR.rows.map(x=>x.id)):new Set();retroDraw()"></th>
+      <th>${TH?'เสร็จเมื่อ':'Done'}</th><th>Job</th><th>${TH?'เครื่อง':'Machine'}</th><th>${TH?'ความถี่':'Frequency'}</th><th>${TH?'ช่าง':'Technician'}</th><th>${TH?'จุดทำความสะอาด':'Cleaning point'}</th>${open?'':`<th>${TH?'ยืนยันโดย':'Confirmed by'}</th>`}</tr>
+      ${R.map(x=>`<tr><td><input type="checkbox" style="width:auto" ${RTR.sel.has(x.id)?'checked':''} onchange="this.checked?RTR.sel.add(${x.id}):RTR.sel.delete(${x.id});retroDraw()"></td>
+        <td style="white-space:nowrap">${esc(String(x.done_at||'').slice(0,16))}</td><td style="white-space:nowrap"><b>${esc(x.jobid)}</b></td>
+        <td><b>${esc(x.code)}</b> <span class="muted">${esc(x.name)}</span></td><td>${esc(x.freq)}</td><td>${esc(x.tech||'')}</td>
+        <td>${x.items.map(i=>`#${i.seq}`).join(', ')}</td>${open?'':`<td style="white-space:nowrap">${esc(x.items[0].by||'')} <span class="muted">${esc(String(x.items[0].at||'').slice(0,16))}</span></td>`}</tr>`).join('')}</table></div>`;
+}
+function retroAsk(){
+  const TH=LANG==='TH',n=RTR.sel.size,who=(ME&&(ME.name||ME.username))||'admin';
+  const d=new Date(),dd=`${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()+543}`;
+  $('#dlg').innerHTML=`<div class="dlgbar2"><span style="font-size:20px">✓</span><div style="font-size:15px;font-weight:700">${TH?'ยืนยันย้อนหลัง':'Confirm retroactively'}</div></div>
+    <div style="font-size:13.5px;margin-top:8px">${TH?`ยืนยันจุดทำความสะอาดใน <b>${n}</b> PM ที่เลือก?`:`Confirm the cleaning point on the <b>${n}</b> selected PMs?`}
+      <div style="background:#F1F5F9;border-radius:8px;padding:8px 10px;margin:8px 0">${TH?'แถวนี้จะพิมพ์เป็น':'The row will print as'}: <b>✓ OK</b></div>
+      <span class="muted" style="font-size:12.5px">${TH?`บันทึกในบันทึกการตรวจสอบ: ${esc(who)} · ${dd} · ยกเลิกได้ในแท็บ “ยืนยันแล้ว”`:`Logged in the Audit log: ${esc(who)} · ${dd} · can be undone in the “Confirmed” tab.`}</span></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn" onclick="dlg.close()">${TH?'ยกเลิก':'Cancel'}</button>
+      <button class="btn" id="rtrGo" onclick="retroGo()" style="background:#16A34A;border-color:#16A34A;color:#fff">${TH?'ยืนยัน':'Confirm'}</button></div>`;
+  if(!dlg.open)dlg.showModal();
+}
+async function retroGo(){const b=$('#rtrGo');if(b){b.disabled=true;b.textContent='…';}
+  try{await post('/api/pm/retro/confirm',{job_ids:[...RTR.sel]});}catch(e){alert(e.message||e);}
+  dlg.close();RTR.sel.clear();retroLoad(true);}
+async function retroUndo(){const TH=LANG==='TH';
+  if(!confirm(TH?`ยกเลิกการยืนยันใน ${RTR.sel.size} PM? แถวจะกลับเป็นแถวว่าง`:`Undo the confirmation on ${RTR.sel.size} PMs? The row goes back to empty.`))return;
+  try{await post('/api/pm/retro/undo',{job_ids:[...RTR.sel]});}catch(e){alert(e.message||e);}
+  RTR.sel.clear();retroLoad(true);}
 /* ════════ b573 — System settings › Backup (admin) ════════
    One zip = the live databases (safe online copy) + photos / reports / settings, in data\backups on the
    server. Make one now, or every night at a set hour; keep the newest N; optional second folder
@@ -14386,6 +14595,192 @@ async function dbvRun(){
    LINE Notify closed (31 Mar 2025) — this uses a LINE Official Account + Messaging API. Save the channel
    access token + secret, set the webhook URL in LINE, invite the account into the group: the group shows
    up here, pick it, Test. Every push costs one message PER GROUP MEMBER (free plan quota shown). */
+/* b651 — Machine status: running / stopped from ShareIO over MQTT (server/machstate.py).
+   Live tiles of the Rank A machines, the stops to explain (Breakdown or Planned), a report with
+   availability · MTBF · MTTR from the signal, and (admin) the broker + which tag is which machine. */
+let MS={tab:'live',timer:0,all:0,unm:0,d1:'',d2:'',cfg:null,groups:[],explain:false,m:''};
+const msDur=s=>{s=Math.max(0,Math.round(+s||0));const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?`${h} h ${String(m).padStart(2,'0')} m`:m?`${m} m`:`${s} s`;};
+const msAgo=t=>{if(!t)return '';const d=(Date.now()-new Date(t.replace(' ','T')).getTime())/1000;return msDur(d);};
+const MSC={run:['#16A34A','#DCFCE7',LANG==='TH'?'เดิน':'Running'],stop:['#DC2626','#FEE2E2',LANG==='TH'?'หยุด':'Stopped'],
+  nosig:['#64748B','#F1F5F9',LANG==='TH'?'ไม่มีสัญญาณ':'No signal'],'':['#64748B','#F8FAFC',LANG==='TH'?'รอค่าแรก':'Waiting'],unmapped:['#94A3B8','#FFFFFF',LANG==='TH'?'ยังไม่ผูกแท็ก':'No tag']};
+const MSCSS=`<style>.ms-tab{border:1px solid #CBD5E1;background:#fff;border-radius:8px;padding:7px 12px;min-height:38px;font:inherit;font-size:13px;font-weight:600;color:#334155;cursor:pointer}
+.ms-tab.on{background:#1B75BC;border-color:#1B75BC;color:#fff}.ms-tbl{border-collapse:collapse}.ms-tbl th{text-align:left;background:#F1F5F9;font-size:12px;padding:6px 8px;border-bottom:1px solid #CBD5E1;white-space:nowrap}
+.ms-tbl td{padding:6px 8px;border-bottom:1px solid #E2E8F0;vertical-align:top}#app .mono{font-family:ui-monospace,Consolas,monospace}</style>`;
+function msOn(){return NAV[NAVI]&&NAV[NAVI][3]==='ms';}
+async function renderMS(){
+  const TH=LANG==='TH';clearTimeout(MS.timer);
+  // b655: the signal gives running hours; breakdowns come from BD jobs — "Stops to explain" only when switched on
+  const tabs=[['live',TH?'สถานะตอนนี้':'Live'],['month',TH?'สรุปรายเดือน':'Monthly review']];
+  if(MS.explain)tabs.push(['stops',TH?'หยุดที่ต้องระบุ':'Stops to explain'],['report',TH?'รายงานการหยุด':'Stop report']);
+  if(ME.role==='admin')tabs.push(['set',TH?'ตั้งค่า':'Settings']);
+  $('#app').innerHTML=MSCSS+`<div class="card" style="padding:10px 12px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    <b style="font-size:15px">⚙️ ${TH?'สถานะเครื่องจักร (Rank A)':'Machine status (Rank A)'}</b>
+    <span class="muted" style="font-size:12px">${TH?'สัญญาณเดิน/หยุดจาก ShareIO ผ่าน MQTT':'running / stopped from ShareIO over MQTT'}</span><span style="flex:1"></span>
+    ${tabs.map(t=>`<button class="ms-tab ${MS.tab===t[0]?'on':''}" onclick="MS.tab='${t[0]}';renderMS()">${t[1]}<span id="msTb_${t[0]}"></span></button>`).join('')}</div>
+    <div id="msLink" style="font-size:12.5px;margin-top:6px"></div></div><div id="msB">${LOADH0()}</div>`;
+  ({live:msLive,month:msMonthly,stops:msStops,report:msReport,set:msSet}[MS.tab]||msLive)();
+}
+function msLinkHtml(l,TH){
+  if(!l)return '';
+  const st=!l.enabled?`<span style="color:#64748B">● ${TH?'ปิดอยู่':'switched off'}</span>`:l.connected?`<span style="color:#16A34A">● ${TH?'เชื่อมต่อแล้ว':'connected'}</span>`:`<span style="color:#DC2626">● ${esc(l.err||(TH?'ไม่ได้เชื่อมต่อ':'not connected'))}</span>`;
+  return `MQTT ${st} · ${esc(l.host||'-')}:${esc(String(l.port||''))} · ${n0f(l.msgs)} ${TH?'ข้อความ':'messages'} · ${n0f(l.tags)} ${TH?'แท็ก':'tags'}${l.last?` · ${TH?'ล่าสุด':'last'} ${esc(l.last.slice(11))}`:''}${l.lib===false?` · <b style="color:#DC2626">${TH?'ยังไม่ได้ติดตั้ง paho-mqtt':'paho-mqtt not installed'}</b>`:''}`;
+}
+async function msLive(){
+  const TH=LANG==='TH';let r;try{r=await api('/api/ms/status',{soft:1});}catch(e){$('#msB').innerHTML=`<div class="card">${esc(e.message||String(e))}</div>`;return;}
+  if(!msOn()||MS.tab!=='live')return;
+  $('#msLink').innerHTML=msLinkHtml(r.link,TH);
+  const tb=$('#msTb_stops');if(tb)tb.innerHTML=r.pending?` <b style="background:#DC2626;color:#fff;border-radius:9px;padding:0 6px;font-size:11px">${r.pending}</b>`:'';
+  MS.groups=r.groups||[];if(!!r.explain_stops!==!!MS.explain){MS.explain=!!r.explain_stops;renderMS();return;}
+  const map=r.machines.filter(m=>m.mapped),cnt=(L,k)=>L.filter(m=>m.state===k).length;
+  /* b652: one vertical list per area, the areas side by side */
+  const G=[...MS.groups.map(g=>[g[0],TH?g[1]:g[2]]),['',TH?'อื่นๆ (ยังไม่จัดกลุ่ม)':'Other (no area)']];
+  const row=m=>{const c=MSC[m.state]||MSC[''];const tot=m.run_s+m.stop_s,un=!m.mapped;
+    return `<div style="display:flex;gap:6px;align-items:center;padding:4px 6px;border-bottom:1px solid #EEF2F6;${un?'opacity:.55':''}" title="${esc(m.code+' · '+m.name)}">
+      <span style="flex:none;width:9px;height:9px;border-radius:50%;background:${un?'transparent':c[0]};border:1.5px ${un?'dashed #94A3B8':'solid '+c[0]}"></span>
+      <div style="min-width:0;flex:1"><div style="display:flex;gap:6px;align-items:baseline"><b class="mono" style="font-size:12px">${esc(m.code)}</b>
+        <span style="flex:1"></span><span style="font-size:11px;font-weight:700;color:${c[0]};white-space:nowrap">${un?(TH?'ไม่มีแท็ก':'no tag'):c[2]}</span></div>
+       <div style="font-size:11.5px;color:#475569;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(m.name)}</div>
+       ${un?'':`<div class="muted" style="font-size:10.5px">${m.since?msAgo(m.since):''}${tot?` · ${Math.round(100*m.run_s/tot)}% ${TH?'เดิน':'run'}`:''}${m.stops?` · ${m.stops} ${TH?'หยุด':'stops'}`:''}</div>`}</div></div>`;};
+  const cols=G.map(([k,name])=>{const L=r.machines.filter(m=>(m.grp||'')===k);if(!L.length)return '';
+    const ms=L.filter(m=>m.mapped);L.sort((a,b)=>(a.mapped?0:1)-(b.mapped?0:1)||(a.state==='stop'?0:1)-(b.state==='stop'?0:1)||a.code.localeCompare(b.code));
+    return `<div style="border:1px solid #E2E8F0;border-radius:10px;overflow:hidden;background:#fff;min-width:0;align-self:start">
+     <div style="background:#F1F5F9;padding:7px 8px;border-bottom:1px solid #E2E8F0"><b style="font-size:13px">${esc(name)}</b> <span class="muted" style="font-size:11.5px">${L.length}</span>
+      <div style="font-size:11.5px;margin-top:2px"><b style="color:#16A34A">${cnt(ms,'run')}</b> ${MSC.run[2]} · <b style="color:#DC2626">${cnt(ms,'stop')}</b> ${MSC.stop[2]}${ms.length<L.length?` · <span class="muted">${L.length-ms.length} ${TH?'ไม่มีแท็ก':'no tag'}</span>`:''}</div></div>
+     ${L.map(row).join('')}</div>`;}).join('');
+  $('#msB').innerHTML=`<div class="card" style="padding:10px 12px">
+    <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:13.5px;margin-bottom:10px">
+     <span><b style="color:#16A34A">${cnt(map,'run')}</b> ${MSC.run[2]}</span><span><b style="color:#DC2626">${cnt(map,'stop')}</b> ${MSC.stop[2]}</span>
+     <span><b style="color:#64748B">${cnt(map,'nosig')+cnt(map,'')}</b> ${MSC.nosig[2]}</span><span class="muted">${map.length} / ${r.machines.length} ${TH?'เครื่องที่ผูกแท็ก':'machines with a tag'}</span>
+     ${r.pending?`<a href="javascript:void 0" onclick="MS.tab='stops';renderMS()" style="color:#DC2626;font-weight:700">⚠ ${r.pending} ${TH?'การหยุดรอระบุสาเหตุ':'stops to explain'}</a>`:''}</div>
+    <div style="overflow-x:auto"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;min-width:0">${cols}</div></div></div>`;
+  MS.timer=setTimeout(()=>{if(msOn()&&MS.tab==='live')msLive();},5000);
+}
+/* b655 — Monthly review: running hours of each Rank A machine (signal) with its BD jobs and BD downtime
+   (same count as the KPI page) → MTBF, MTTR, availability. Excel for the monthly meeting. */
+async function msMonthly(){
+  const TH=LANG==='TH';const td=new Date();
+  if(!MS.m)MS.m=td.getFullYear()+'-'+String(td.getMonth()+1).padStart(2,'0');
+  let r;try{r=await api(`/api/ms/monthly?m=${MS.m}`,{soft:1});}catch(e){$('#msB').innerHTML=`<div class="card">${esc(e.message||String(e))}</div>`;return;}
+  const T=r.total,nv=(v,u)=>v==null?'–':v+(u||'');
+  const kp=(l,v,c,t)=>`<div class="card" style="margin:0;padding:10px 12px" title="${esc(t||'')}"><div class="muted" style="font-size:11.5px">${l}</div><div style="font-size:20px;font-weight:700;${c?'color:'+c:''}">${v}</div></div>`;
+  const G=[...(r.groups||[]).map(g=>[g[0],TH?g[1]:g[2]]),['',TH?'อื่นๆ':'Other']];
+  const row=x=>`<tr><td><b class="mono">${esc(x.code)}</b> <span class="muted" style="font-size:12px">${esc(x.name)}</span></td>
+    <td style="text-align:right"><b>${x.run_h.toFixed(1)}</b></td><td style="text-align:right">${x.starts}</td>
+    <td style="text-align:right;color:${x.cover<90?'#B45309':''}">${x.cover}%</td>
+    <td style="text-align:right;color:${x.bd_n?'#DC2626':''}">${x.bd_n}</td><td style="text-align:right">${x.bd_h.toFixed(1)}</td>
+    <td style="text-align:right"><b>${nv(x.mtbf_h)}</b></td><td style="text-align:right">${nv(x.mttr_h)}</td><td style="text-align:right">${nv(x.avail,'%')}</td></tr>`;
+  const body=G.map(([k,n])=>{const L=r.rows.filter(x=>(x.grp||'')===k);return L.length?`<tr><td colspan="9" style="background:#F8FAFC;font-weight:700">${esc(n)} <span class="muted" style="font-weight:400">${L.length}</span></td></tr>`+L.map(row).join(''):'';}).join('');
+  $('#msB').innerHTML=`<div class="card" style="padding:10px 12px">
+   <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
+    <label style="margin:0">${TH?'เดือน':'Month'}<input type="month" value="${MS.m}" onchange="MS.m=this.value;msMonthly()" style="width:170px"></label>
+    <a class="ms-tab" style="text-decoration:none;display:inline-flex;align-items:center" href="/api/ms/monthly.xlsx?m=${MS.m}" download>⬇ Excel</a>
+    <span class="muted" style="font-size:12px;flex:1;min-width:260px">${TH?'ชั่วโมงเดินจากสัญญาณเครื่อง · จำนวนและเวลาเบรกดาวน์จากใบงาน BD (นับแบบเดียวกับหน้า KPI) · MTBF = ชม.เดิน ÷ จำนวน BD · MTTR = เวลา BD ÷ จำนวน BD':'Running hours from the machine signal · BD jobs and BD downtime from the BD jobs (same count as the KPI page) · MTBF = running h ÷ BD jobs · MTTR = BD downtime ÷ BD jobs'}${r.partial?` · ${TH?'ถึง':'to'} ${esc(r.to)}`:''}${r.since?` · ${TH?'มีสัญญาณตั้งแต่':'signal since'} ${esc(r.since)}`:''}</span></div>
+   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px">
+    ${kp(TH?'ชั่วโมงเดินรวม':'Running hours',T.run_h.toFixed(1)+' h')}${kp(TH?'จำนวนเบรกดาวน์':'Breakdowns (BD jobs)',T.bd_n,T.bd_n?'#DC2626':'')}${kp(TH?'เวลาเบรกดาวน์':'BD downtime',T.bd_h.toFixed(1)+' h')}
+    ${kp('MTBF',nv(T.mtbf_h,' h'),'',TH?'ชม.เดิน ÷ จำนวน BD':'running h ÷ BD jobs')}${kp('MTTR',nv(T.mttr_h,' h'),'',TH?'เวลา BD ÷ จำนวน BD':'BD downtime ÷ BD jobs')}${kp(TH?'ความพร้อมใช้งาน':'Availability',nv(T.avail,'%'),'','run ÷ (run + BD downtime)')}</div>
+   <div style="overflow-x:auto;margin-top:10px"><table class="ms-tbl" style="width:100%;min-width:860px;font-size:13px"><thead><tr>
+    <th>${TH?'เครื่อง':'Machine'}</th><th style="text-align:right">${TH?'ชม.เดิน':'Running h'}</th><th style="text-align:right">${TH?'ครั้งที่สตาร์ท':'Starts'}</th>
+    <th style="text-align:right" title="${TH?'สัดส่วนเวลาที่มีสัญญาณ':'share of the month with a signal'}">${TH?'มีสัญญาณ':'Signal'}</th>
+    <th style="text-align:right">${TH?'ใบงาน BD':'BD jobs'}</th><th style="text-align:right">${TH?'เวลา BD (ชม.)':'BD downtime h'}</th>
+    <th style="text-align:right">MTBF h</th><th style="text-align:right">MTTR h</th><th style="text-align:right">${TH?'พร้อมใช้':'Avail.'}</th></tr></thead>
+    <tbody>${body||`<tr><td colspan="9" class="muted">${TH?'ยังไม่มีเครื่องที่ผูกแท็ก':'No machine has a tag yet'}</td></tr>`}</tbody></table></div>
+   <div class="muted" style="font-size:12px;margin-top:8px">${TH?'สัญญาณต่ำกว่า 90% = ชั่วโมงเดินอาจต่ำกว่าจริง (ShareIO หรือการเชื่อมต่อหยุดบางช่วง)':'Signal under 90% = the running hours may be low (ShareIO or the link was down part of the month)'}</div></div>`;
+}
+async function msStops(){
+  const TH=LANG==='TH';let r;try{r=await api(`/api/ms/stops?pending=${MS.all?0:1}`,{soft:1});}catch(e){$('#msB').innerHTML=`<div class="card">${esc(e.message||String(e))}</div>`;return;}
+  const can=['admin','engcenter','manager','planner'].includes(ME.role);
+  const CL={bd:['#DC2626',TH?'เบรกดาวน์':'Breakdown'],planned:['#2563EB',TH?'หยุดตามแผน':'Planned'],'':['#B45309',TH?'รอระบุ':'To explain']};
+  $('#msB').innerHTML=`<div class="card" style="padding:10px 12px">
+   <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+    <span class="muted" style="font-size:12.5px">${TH?`การหยุดตั้งแต่ ${r.explain_min} นาทีขึ้นไป — ระบุว่าเป็นเบรกดาวน์ หรือหยุดตามแผน (สั้นกว่านี้นับเป็นหยุดสั้น)`:`Stops of ${r.explain_min} min or longer — mark each as a breakdown or a planned stop (shorter ones count as micro-stops)`}</span>
+    <span style="flex:1"></span><label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" style="width:auto" ${MS.all?'checked':''} onchange="MS.all=this.checked?1:0;msStops()"> ${TH?'แสดงที่ระบุแล้วด้วย':'show explained too'}</label></div>
+   ${r.stops.length?`<div style="overflow-x:auto"><table class="ms-tbl" style="width:100%;min-width:760px;font-size:13px"><thead><tr><th>${TH?'เครื่อง':'Machine'}</th><th>${TH?'หยุด':'Stopped'}</th><th>${TH?'เดินต่อ':'Restarted'}</th><th>${TH?'นาน':'Lasted'}</th><th>${TH?'สถานะ':'Status'}</th><th>${TH?'ระบุ':'Explain'}</th></tr></thead><tbody>
+   ${r.stops.map(s=>{const c=CL[s.cls]||CL[''];const sj=s.suggest_job;
+     return `<tr><td><b class="mono">${esc(s.code)}</b><div class="muted" style="font-size:12px">${esc(s.name)}</div></td>
+      <td class="mono">${esc(fmtTs(s.start_at))}</td><td class="mono">${esc(fmtTs(s.end_at))}</td><td><b>${msDur(s.secs)}</b></td>
+      <td><b style="color:${c[0]}">${c[1]}</b>${s.reason?`<div style="font-size:12px">${esc(s.reason)}</div>`:''}${s.jobid?`<div class="mono" style="font-size:12px">${esc(s.jobid)}</div>`:''}${s.by_name?`<div class="muted" style="font-size:11.5px">${esc(s.by_name)}</div>`:''}</td>
+      <td>${can?`<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+        <button class="btn sm" style="border-color:#DC2626;color:#DC2626" onclick="msCls(${s.id},'bd',${sj?sj.id:0})">${TH?'เบรกดาวน์':'Breakdown'}${sj?` · ${esc(sj.jobid)}`:''}</button>
+        <select id="msR${s.id}" style="width:auto;max-width:190px">${r.reasons.map(x=>`<option ${x===s.reason?'selected':''}>${esc(x)}</option>`).join('')}</select>
+        <button class="btn sm" onclick="msCls(${s.id},'planned',0)">${TH?'หยุดตามแผน':'Planned'}</button>
+        ${s.cls?`<button class="btn sm" onclick="msCls(${s.id},'',0)" title="${TH?'กลับไปรอระบุ':'back to the list'}">↺</button>`:''}</div>`:''}</td></tr>`;}).join('')}</tbody></table></div>`
+     :`<div class="muted">${MS.all?(TH?'ยังไม่มีการหยุด':'No stops yet'):(TH?'ไม่มีการหยุดที่รอระบุ ✓':'Nothing to explain ✓')}</div>`}</div>`;
+}
+async function msCls(id,cls,job){
+  const sel=$('#msR'+id);
+  try{await post('/api/ms/stops/'+id,{cls,job_id:job,reason:cls==='planned'&&sel?sel.value:''},{soft:1});}catch(e){alert(e.message||e);return;}
+  msStops();
+}
+async function msReport(){
+  const TH=LANG==='TH';const td=new Date(),iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  if(!MS.d1){MS.d2=iso(td);const a=new Date(td);a.setDate(a.getDate()-6);MS.d1=iso(a);}
+  let r;try{r=await api(`/api/ms/report?d1=${MS.d1}&d2=${MS.d2}`,{soft:1});}catch(e){$('#msB').innerHTML=`<div class="card">${esc(e.message||String(e))}</div>`;return;}
+  const T=r.total,h=s=>(s/3600).toFixed(1),pc=v=>v==null?'–':v+'%',nv=v=>v==null?'–':v;
+  const kp=(l,v,c)=>`<div class="card" style="margin:0;padding:10px 12px"><div class="muted" style="font-size:11.5px">${l}</div><div style="font-size:20px;font-weight:700;${c?'color:'+c:''}">${v}</div></div>`;
+  $('#msB').innerHTML=`<div class="card" style="padding:10px 12px">
+   <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
+    <label style="margin:0">${TH?'ตั้งแต่':'From'}<input type="date" value="${MS.d1}" onchange="MS.d1=this.value;msReport()" style="width:160px"></label>
+    <label style="margin:0">${TH?'ถึง':'To'}<input type="date" value="${MS.d2}" onchange="MS.d2=this.value;msReport()" style="width:160px"></label>
+    <span class="muted" style="font-size:12px">${TH?'จากสัญญาณเครื่องจักรเท่านั้น · หยุดตามแผนไม่นับเป็นเวลาเสีย · ไม่มีสัญญาณไม่นับ':'From the machine signal only · planned stops are not lost time · no-signal time is left out'}</span></div>
+   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px">
+    ${kp(TH?'ความพร้อมใช้งาน':'Availability',pc(T.avail))}${kp(TH?'เวลาเบรกดาวน์':'Breakdown time',h(T.bd)+' h','#DC2626')}${kp(TH?'จำนวนเบรกดาวน์':'Breakdowns',T.bd_n)}
+    ${kp('MTBF',T.mtbf_h==null?'–':T.mtbf_h+' h')}${kp('MTTR',T.mttr_min==null?'–':T.mttr_min+' min')}${kp(TH?'หยุดรอระบุ':'Unexplained stops',h(T.open)+' h',T.open?'#B45309':'')}</div>
+   <div style="overflow-x:auto;margin-top:10px"><table class="ms-tbl" style="width:100%;min-width:900px;font-size:13px"><thead><tr>
+    <th>${TH?'เครื่อง':'Machine'}</th><th>${TH?'เดิน (ชม.)':'Run h'}</th><th>${TH?'เบรกดาวน์ (ชม.)':'Breakdown h'}</th><th>${TH?'ตามแผน (ชม.)':'Planned h'}</th><th>${TH?'หยุดสั้น (ชม.)':'Micro h'}</th><th>${TH?'รอระบุ (ชม.)':'To explain h'}</th><th>${TH?'ไม่มีสัญญาณ (ชม.)':'No signal h'}</th><th>${TH?'ครั้ง BD':'BD #'}</th><th>${TH?'พร้อมใช้':'Avail.'}</th><th>MTBF h</th><th>MTTR min</th></tr></thead><tbody>
+    ${msGrpRows(r.rows,r.groups,TH,x=>`<tr><td><b class="mono">${esc(x.code)}</b> <span class="muted" style="font-size:12px">${esc(x.name)}</span></td><td>${h(x.run)}</td><td style="color:${x.bd?'#DC2626':''}">${h(x.bd)}</td><td>${h(x.planned)}</td><td>${h(x.micro)}</td><td style="color:${x.open?'#B45309':''}">${h(x.open)}</td><td class="muted">${h(x.nosig)}</td><td>${x.bd_n}</td><td><b>${pc(x.avail)}</b></td><td>${nv(x.mtbf_h)}</td><td>${nv(x.mttr_min)}</td></tr>`)
+      ||`<tr><td colspan="11" class="muted">${TH?'ยังไม่มีเครื่องที่ผูกแท็ก':'No machine has a tag yet'}</td></tr>`}</tbody></table></div></div>`;
+}
+/* b652: rows under an area header, areas in the plant's order */
+function msGrpRows(rows,groups,TH,fn){
+  const G=[...(groups||[]).map(g=>[g[0],TH?g[1]:g[2]]),['',TH?'อื่นๆ':'Other']];
+  return G.map(([k,n])=>{const L=rows.filter(x=>(x.grp||'')===k);return L.length?`<tr><td colspan="11" style="background:#F8FAFC;font-weight:700">${esc(n)} <span class="muted" style="font-weight:400">${L.length}</span></td></tr>`+L.map(fn).join(''):'';}).join('');
+}
+async function msSet(){
+  const TH=LANG==='TH';let r;try{r=await api('/api/ms/config',{soft:1});}catch(e){$('#msB').innerHTML=`<div class="card">${esc(e.message||String(e))}</div>`;return;}
+  MS.cfg=r;const c=r.cfg;$('#msLink').innerHTML=msLinkHtml(r.link,TH);
+  $('#msB').innerHTML=`<div class="card" style="padding:12px"><b>1. ${TH?'MQTT broker (Mosquitto)':'MQTT broker (Mosquitto)'}</b>
+   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:8px">
+    <label style="margin:0">${TH?'ที่อยู่ (IP)':'Address (IP)'}<input id="msH" value="${esc(c.host)}" placeholder="192.168.1.20"></label>
+    <label style="margin:0">Port<input id="msP" type="number" value="${esc(String(c.port))}"></label>
+    <label style="margin:0">${TH?'ชื่อผู้ใช้':'User'}<input id="msU" value="${esc(c.username)}" autocomplete="off"></label>
+    <label style="margin:0">${TH?'รหัสผ่าน':'Password'}<input id="msW" type="password" autocomplete="new-password" placeholder="${c.has_password?(TH?'บันทึกแล้ว — เว้นว่างไว้ถ้าไม่เปลี่ยน':'saved — leave empty to keep'):''}"></label>
+    <label style="margin:0">Topics<input id="msTo" value="${esc((c.topics||[]).join(', '))}"></label>
+    <label style="margin:0">${TH?'หยุดนานกี่นาทีต้องระบุ':'Explain stops from (min)'}<input id="msX" type="number" value="${esc(String(c.explain_min))}"></label>
+    <label style="margin:0" title="${TH?'0 = ใช้ค่าล่าสุดตลอดเวลาที่ยังเชื่อมต่อ broker อยู่ (ShareIO ส่งเมื่อค่าเปลี่ยนเท่านั้น)':'0 = keep the last value while the broker is connected (ShareIO sends on change only)'}">${TH?'ไม่มีค่ากี่วินาที = ไม่มีสัญญาณ (0 = ไม่ใช้)':'No value for (s) = no signal (0 = off)'}<input id="msS" type="number" min="0" value="${esc(String(c.stale_s))}"></label></div>
+   <div style="display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap"><label style="display:flex;gap:6px;align-items:center;margin:0"><input id="msE" type="checkbox" style="width:auto" ${c.enabled?'checked':''}> ${TH?'เปิดใช้งาน':'Switched on'}</label>
+    <label style="display:flex;gap:6px;align-items:center;margin:0" title="${TH?'ปิด = ใช้สัญญาณเป็นชั่วโมงเดินเท่านั้น เบรกดาวน์นับจากใบงาน BD':'off = the signal gives running hours only; breakdowns come from BD jobs'}"><input id="msXs" type="checkbox" style="width:auto" ${c.explain_stops?'checked':''}> ${TH?'ให้ระบุสาเหตุการหยุด':'Ask to explain stops'}</label>
+    <button class="btn primary" onclick="msSaveCfg()">${TH?'บันทึกและเชื่อมต่อ':'Save and connect'}</button><span id="msCm" style="font-size:12.5px"></span></div></div>
+  <div class="card" style="padding:12px;margin-top:10px"><b>2. ${TH?'ผูกแท็ก "เครื่องเดิน" กับเครื่องจักร Rank A':'Which tag says each Rank A machine is running'}</b>
+   <div class="muted" style="font-size:12.5px;margin:4px 0 8px">${TH?'พิมพ์หรือเลือกแท็กที่ได้รับ · "เดินเมื่อ" = ค่าที่หมายถึงเครื่องเดิน (ส่วนใหญ่ 1) · เว้นว่าง = ไม่ใช้':'Type or pick a tag already received · "running when" = the value that means running (usually 1) · empty = not used'}</div>
+   <datalist id="msTags">${r.tags.map(t=>`<option value="${esc(t.tag)}">`).join('')}</datalist>
+   <div style="overflow-x:auto;max-height:520px"><table class="ms-tbl" style="width:100%;min-width:720px;font-size:13px"><thead><tr><th>${TH?'เครื่อง':'Machine'}</th><th>${TH?'พื้นที่':'Area'}</th><th>${TH?'แท็ก':'Tag'}</th><th>${TH?'เดินเมื่อ':'Running when'}</th><th>${TH?'ค่าตอนนี้':'Value now'}</th></tr></thead><tbody>
+   ${r.machines.map(m=>{const v=r.tags.find(t=>t.tag===m.tag);return `<tr><td><b class="mono">${esc(m.code)}</b> <span class="muted" style="font-size:12px">${esc(m.name)}</span></td>
+     <td><select class="msGp" data-id="${m.id}" style="width:auto"><option value="">–</option>${(r.groups||[]).map(g=>`<option value="${g[0]}" ${m.grp===g[0]?'selected':''}>${esc(TH?g[1]:g[2])}</option>`).join('')}</select></td>
+     <td><input class="msTg" data-id="${m.id}" list="msTags" value="${esc(m.tag)}" placeholder="shareio/PC/X100" style="min-width:240px"></td>
+     <td><select class="msRo" data-id="${m.id}" style="width:auto"><option value="1" ${+m.run_on!==0?'selected':''}>1 / ON</option><option value="0" ${+m.run_on===0?'selected':''}>0 / OFF</option></select></td>
+     <td class="mono">${v?esc(String(v.v))+` <span class="muted" style="font-size:11px">${esc(v.at.slice(11))}</span>`:'–'}</td></tr>`;}).join('')}</tbody></table></div>
+   <div style="display:flex;gap:10px;align-items:center;margin-top:10px"><button class="btn primary" onclick="msSaveSig()">${TH?'บันทึกแท็กและพื้นที่':'Save tags and areas'}</button><span id="msSm" style="font-size:12.5px"></span></div></div>
+  <div class="card" style="padding:12px;margin-top:10px"><b>3. ${TH?'แท็กที่ได้รับจาก ShareIO':'Tags received from ShareIO'}</b> <span class="muted">(${r.tags.length})</span>
+   <div style="max-height:260px;overflow:auto;margin-top:6px;font-size:12.5px" class="mono">${r.tags.map(t=>`<div>${esc(t.tag)} = <b>${esc(String(t.v))}</b> <span class="muted">${esc(t.at.slice(11))}</span></div>`).join('')||`<span class="muted">${TH?'ยังไม่ได้รับ — ตรวจการเชื่อมต่อด้านบน':'nothing yet — check the connection above'}</span>`}</div></div>`;
+}
+async function msSaveCfgDone(){MS.explain=$('#msXs').checked;}
+async function msSaveCfg(){
+  const b={host:$('#msH').value,port:+$('#msP').value,username:$('#msU').value,topics:$('#msTo').value,explain_min:+$('#msX').value,stale_s:+$('#msS').value,enabled:$('#msE').checked,explain_stops:$('#msXs').checked};
+  if($('#msW').value)b.password=$('#msW').value;
+  try{await post('/api/ms/config',b,{soft:1});msSaveCfgDone();$('#msCm').innerHTML=`<span style="color:#16A34A">✓ ${LANG==='TH'?'บันทึกแล้ว — กำลังเชื่อมต่อ…':'Saved — connecting…'}</span>`;setTimeout(()=>{if(msOn()&&MS.tab==='set')msSet();},2500);}
+  catch(e){$('#msCm').innerHTML=`<span style="color:#B91C1C">⚠ ${esc(e.message||String(e))}</span>`;}
+}
+async function msSaveSig(){
+  const old={},og={};(MS.cfg&&MS.cfg.machines||[]).forEach(m=>{old[m.id]=m.tag+'|'+m.run_on;og[m.id]=m.grp||'';});
+  const rows=[...document.querySelectorAll('.msTg')].map(i=>{const id=+i.dataset.id,ro=document.querySelector(`.msRo[data-id="${id}"]`).value;return {machine_id:id,tag:i.value.trim(),run_on:ro};})
+    .map(r=>{const g=document.querySelector(`.msGp[data-id="${r.machine_id}"]`),gv=g?g.value:'';
+      const tagCh=(old[r.machine_id]||'|1')!==r.tag+'|'+r.run_on&&!(r.tag===''&&!(old[r.machine_id]||'').split('|')[0]);
+      const o={machine_id:r.machine_id};if(tagCh){o.tag=r.tag;o.run_on=r.run_on;}if(gv!==(og[r.machine_id]||''))o.grp=gv;return o;})
+    .filter(o=>Object.keys(o).length>1);
+  if(!rows.length){$('#msSm').textContent=LANG==='TH'?'ไม่มีอะไรเปลี่ยน':'Nothing changed';return;}
+  try{const r=await post('/api/ms/signals',{rows},{soft:1});$('#msSm').innerHTML=`<span style="color:#16A34A">✓ ${r.saved} ${LANG==='TH'?'เครื่อง':'machine(s)'}</span>`;setTimeout(()=>{if(msOn()&&MS.tab==='set')msSet();},800);}
+  catch(e){$('#msSm').innerHTML=`<span style="color:#B91C1C">⚠ ${esc(e.message||String(e))}</span>`;}
+}
 async function renderLine(){
   const TH=LANG==='TH';
   let d;try{d=await api('/api/line');}catch(e){$('#app').innerHTML=`<div class="card">${esc(e.message||e)}</div>`;return;}
@@ -14474,7 +14869,7 @@ function lnFlexHtml(b){
     if(x.type==='separator')return '<div style="border-top:1px solid #E2E8F0;margin:8px 0"></div>';
     if(x.type==='text')return `<div style="font-size:${SZ[x.size]||14}px;color:${x.color||'#111'};${x.weight==='bold'?'font-weight:700;':''}text-align:${x.align||'left'};${x.flex!=null?'flex:'+x.flex+';min-width:0;':''}${x.margin?'margin-top:8px;':''}">${esc(x.text)}</div>`;
     if(x.type==='button')return `<div style="background:${x.color||'#1B75BC'};color:#fff;border-radius:8px;text-align:center;padding:9px;font-size:13px;font-weight:600">${esc(x.action.label)}</div>`;
-    if(x.type==='box')return `<div style="display:flex;flex-direction:${x.layout==='horizontal'?'row':'column'};gap:${x.layout==='horizontal'?'6px':'3px'};${x.backgroundColor?'background:'+x.backgroundColor+';':''}${x.paddingAll?'padding:'+x.paddingAll+';':''}">${x.contents.map(el).join('')}</div>`;
+    if(x.type==='box')return `<div style="display:flex;flex-direction:${x.layout==='horizontal'?'row':'column'};gap:${x.layout==='horizontal'?'6px':'3px'};${x.flex!=null?'flex:'+x.flex+';min-width:0;':''}${x.backgroundColor?'background:'+x.backgroundColor+';':''}${x.paddingAll?'padding:'+x.paddingAll+';':''}">${x.contents.map(el).join('')}</div>`;
     return '';};
   return `<div style="max-width:360px;border-radius:14px;overflow:hidden;border:1px solid #E2E8F0;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.08)">
     ${b.header?el(b.header):''}<div style="padding:14px">${el(b.body)}</div>${b.footer?`<div style="padding:0 14px 14px">${el(b.footer)}</div>`:''}</div>`;
@@ -15383,7 +15778,7 @@ function tnavBuild(){
     const kids=(lay.kids[k]||[]).filter(c=>KI[c]!=null);
     if(!kids.length){h+=item(k);return}
     const i=KI[k];if(i==null)return;
-    h+=`<div class="tng" id="tg_${k}" data-kids="${[k,...kids].map(c=>KI[c]).join(',')}"><button onclick="tnavOpen(event,'tg_${k}')">${NAV[i][1]}</button><div class="tdd">${NAVGROUP.has(k)?'':item(k,1)+'<hr>'}${kids.map((c,j)=>(NAVLOGS.includes(c)&&!NAVLOGS.includes(kids[j-1])?`<div class="tdsec">${TH?'บันทึก (Logs)':'Logs'}</div>`:'')+(NAVLOGS.includes(c)?item(c,1).replace('<button ','<button style="padding-left:26px" '):item(c,1))).join('')}</div></div>`;
+    h+=`<div class="tng" id="tg_${k}" data-kids="${[k,...kids].map(c=>KI[c]).join(',')}"><button onclick="tnavOpen(event,'tg_${k}')">${navHead(k)||NAV[i][1]}</button><div class="tdd">${NAVGROUP.has(k)?'':item(k,1)+'<hr>'}${kids.map((c,j)=>(NAVSEP.has(c)&&j?'<hr>':'')+(NAVLOGS.includes(c)&&!NAVLOGS.includes(kids[j-1])?`<div class="tdsec">${TH?'บันทึก (Logs)':'Logs'}</div>`:'')+(NAVLOGS.includes(c)?item(c,1).replace('<button ','<button style="padding-left:26px" '):item(c,1))).join('')}</div></div>`;
   });
   const sv=s=>`<span class="ic">${svgIcon(s)}</span>`;
   h+=`<div class="tng rt" id="tg__more" style="margin-left:auto"><button onclick="tnavOpen(event,'tg__more')">☰ ${TH?'เมนู':'Menu'}</button><div class="tdd" id="tnmore">
@@ -18010,6 +18405,16 @@ function rptSet(k,v){
   if(k==='kind'&&v==='pmr'&&!PMR.loaded){drawReports();pmrLoad();return;}
   drawReports();
 }
+/* b634: Reports search waits until you stop typing (0.8 s) or press Enter. It used to
+   redraw the list on every key, which jumped the page and broke Thai input mid-word. */
+let RPTQ_T=null;
+function rptQ(ev,el,now){
+  if(ev&&ev.isComposing)return;              // Thai IME still composing a character
+  clearTimeout(RPTQ_T);
+  const go=()=>{const v=el.value;if(el.id==='pmrQ')PMR.q=v;else RPT.q=v;drawReports();
+    const e=document.getElementById(el.id);if(e&&document.activeElement!==e){e.focus();try{e.setSelectionRange(e.value.length,e.value.length)}catch(x){}}};
+  if(now){if(ev)ev.preventDefault();go();}else RPTQ_T=setTimeout(go,800);
+}
 function drawReports(){
   const TH=LANG==='TH';
   // The Plan shelf is the sheet a planner ISSUES for a day's crews — a working
@@ -18087,7 +18492,7 @@ function drawReports(){
           `<option value="${esc(p)}" ${RPT.issuer===p?'selected':''}>${esc(p)} (${all.filter(r=>r.creator===p).length})</option>`).join('')}
       </select>
       <span class="rptsearch">${ppSvg(PPI.search,15,'#94A3B8',2)}
-        <input placeholder="${TH?'ค้นหา วันที่ / ผู้ออก':'search date / who issued'}" value="${esc(RPT.q)}" oninput="RPT.q=this.value;drawReports()"></span>
+        <input placeholder="${TH?'ค้นหา วันที่ / ผู้ออก':'search date / who issued'}" id="rptQ" value="${esc(RPT.q)}" oninput="rptQ(event,this)" onkeydown="if(event.key==='Enter')rptQ(event,this,1)" oncompositionend="rptQ(event,this)"></span>
       <span style="flex:1"></span>
       <span class="rptcount">${list.length} ${TH?'ฉบับ':(list.length===1?'document':'documents')}${list.length!==all.length?` ${TH?'จาก':'of'} ${all.length}`:''}</span>`}
     </div>
@@ -18568,7 +18973,7 @@ function pmrHtml(){
       <button onclick="pmrExport()" class="btn sm" style="background:#16A34A;border:none;color:#fff;white-space:nowrap">⤓ ${TH?'ส่งออก Excel':'Export Excel'}</button>
     </div>
     <div class="ppsearch" style="margin-bottom:12px">${ppSvg(PPI.search,17,'#94A3B8',2)}
-      <input placeholder="${TH?'ค้นหา รหัสเครื่อง / ชื่อเครื่อง / ห้อง / ช่าง':'search asset / machine / room / technician'}" value="${esc(PMR.q)}" oninput="PMR.q=this.value;drawReports()"></div>
+      <input placeholder="${TH?'ค้นหา รหัสเครื่อง / ชื่อเครื่อง / ห้อง / ช่าง':'search asset / machine / room / technician'}" id="pmrQ" value="${esc(PMR.q)}" oninput="rptQ(event,this)" onkeydown="if(event.key==='Enter')rptQ(event,this,1)" oncompositionend="rptQ(event,this)"></div>
     ${list.length?`<div class="card" style="padding:0;overflow:auto;max-height:calc(100vh - 330px);border-radius:12px">
         <table style="border-collapse:collapse;width:100%;min-width:1560px"><thead><tr>${th}</tr></thead><tbody>${rows}</tbody></table>
       </div>

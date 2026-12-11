@@ -307,8 +307,15 @@ def pack_report_data(fac, d):
         prev_kg = c.execute(f"SELECT COALESCE(SUM(total_weight),0) {base}", (fac, p1, p2)).fetchone()[0] or 0
     tot = {k: sum(_num(sh[k]) for sh in shifts.values()) for k in ("pallets", "bags", "kg", "waiting", "rejected", "blocked")}
     tot["lots"] = sum(len(sh["lots"]) for sh in shifts.values())
+    try:                                   # b650: what is in the packing bins PK01–PK06 right now (Auto Route)
+        from .autoroute import bins_now
+        bins = bins_now(fac)
+    except Exception:
+        _log.exception("[line] packing bins")
+        bins = None
     return {"d": d, "plant": dict(f) if f else {"code": "", "name": ""}, "shifts": shifts, "machines": mcs, "top": top,
-            "total": tot, "prev_kg": prev_kg}
+            "total": tot, "prev_kg": prev_kg, "bins": bins,
+            "bins_at": datetime.datetime.now().strftime("%H:%M")}
 
 
 def _num(v):
@@ -351,6 +358,21 @@ def pack_report_flex(r, url=""):
     body += [sep, head("ปัญหา · Issues")]
     for name, n in issues:
         body.append(row(name, f"{n:,.0f}", "", "#DC2626" if n else "#16A34A", True))
+    B = r.get("bins")                      # b650: packing bins now — only the plant Auto Route belongs to
+    if B:
+        body += [sep, head(f"ถังบรรจุ · Packing bins (ตอนนี้ now {r.get('bins_at') or ''})")]
+        if not B.get("ok"):
+            body.append(txt("ไม่มีข้อมูลจาก Auto Route · no data from Auto Route", size="xs", color="#94A3B8"))
+        else:
+            for b in B["bins"]:
+                mc = " + ".join(b.get("machines") or []) or "ไม่มีเครื่องแพค · no packing machine"
+                prod = (b.get("product") or b.get("formula_name") or b.get("formula_code") or "-") if b.get("running") else "ว่าง · idle"
+                body.append({"type": "box", "layout": "horizontal", "spacing": "sm", "contents": [
+                    txt(b["bin"], size="sm", weight="bold", color="#1E3A8A" if b.get("running") else "#94A3B8", flex=2),
+                    {"type": "box", "layout": "vertical", "flex": 7, "contents": [
+                        txt(prod, size="sm", color="#1E293B" if b.get("running") else "#94A3B8"),
+                        txt(("→ " + mc) + (f" · {b['production_no']}" if b.get("running") and b.get("production_no") else ""),
+                            size="xxs", color="#94A3B8")]}]})
     bubble = {"type": "bubble", "size": "mega",
               "header": {"type": "box", "layout": "vertical", "backgroundColor": "#F97316", "paddingAll": "14px", "spacing": "xs", "contents": [
                   txt(f"ยอดแพครวม · Total packed  {r['plant'].get('code') or ''} · {day}", color="#FFEDD5", size="xs"),

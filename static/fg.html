@@ -287,6 +287,16 @@ tr.pkdel td{background:#F1F5F9!important;color:#94A3B8}tr.pkdel td b,tr.pkdel td
 .pkd-nm{max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pkd-sh{width:100px;height:8px;background:#F1F5F9;border-radius:4px;overflow:hidden}.pkd-sh i{display:block;height:100%;background:#F97316;border-radius:4px}
 .pkd-tot td{font-weight:700;border-top:2px solid var(--line)}
+/* b642 — Auto Route bins PK01–PK06 (BFLPC) */
+.pkb{margin:12px 0}.pkb h2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.pkb .st{font-size:12.5px;font-weight:600;border-radius:999px;padding:2px 10px}
+.pkb .st.on{background:#DCFCE7;color:#166534}.pkb .st.off{background:#FEE2E2;color:#991B1B}
+.pkb-g{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-top:10px}
+.pkb-b{border:1px solid var(--line);border-top:4px solid #CBD5E1;border-radius:10px;padding:10px 12px;background:#fff;min-width:0}
+.pkb-b.run{border-top-color:#16A34A;background:#F0FDF4}.pkb-b.sel{outline:2px solid #1B75BC}
+.pkb-b .b{font-weight:700;font-size:16px;display:flex;justify-content:space-between;gap:6px}.pkb-b .b small{font-weight:600;color:#16A34A}
+.pkb-b .m{font-size:12px;color:#64748B;margin-bottom:6px;min-height:16px}.pkb-b .p{font-weight:700;line-height:1.3;word-break:break-word}
+.pkb-b .d{font-size:12px;color:#475569;margin-top:4px}.pkb-b .idle{color:#94A3B8;font-weight:600}
+@media(max-width:1100px){.pkb-g{grid-template-columns:repeat(3,1fr)}}@media(max-width:640px){.pkb-g{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:1100px){.pkd-k{grid-template-columns:repeat(3,1fr)}.pkd-r{grid-template-columns:1fr}}
 @media(max-width:640px){.pkd-k{grid-template-columns:repeat(2,1fr)}.pkd-sc{grid-template-columns:1fr}.pkd-live{margin-left:0}}
 /* b568 — Lot dashboard */
@@ -917,13 +927,37 @@ async function pgPkDash(){
    <div class="card pkd-f">
     <div><label>${PKB('วันที่ผลิต','production date')}</label><div class="pkd-d"><button class="tab" aria-label="Previous day" onclick="pkdDay(-1)">‹</button><input class="in" type="date" id="pkdD" value="${PKD.d}" max="${shDay()}" onchange="if(this.value){PKD.d=this.value;pkdLoad()}"><button class="tab" aria-label="Next day" onclick="pkdDay(1)">›</button></div></div>
     <div><label>${PKB('กะ','shift')}</label><div class="pkd-ch" id="pkdSh"></div></div>
-    <div><label>${PKB('เครื่องแพค','packing machine')}</label><select class="in" id="pkdM" onchange="PKD.mc=this.value;pkdLoad()"><option value="">ทั้งหมด (all)</option></select></div>
+    <div><label>${PKB('เครื่องแพค','packing machine')}</label><select class="in" id="pkdM" onchange="PKD.mc=this.value;pkdLoad();pkbDraw()"><option value="">ทั้งหมด (all)</option></select></div>
     <span class="pkd-live" id="pkdLive"></span>
     <span class="noprint" style="display:flex;gap:8px"><button class="btn" onclick="pkdPrint()" title="${L('พิมพ์ หรือบันทึกเป็น PDF','Print or save as PDF')}">🖨 ${L('PDF / พิมพ์','PDF / Print')}</button>
      <button class="btn" id="pkdImgB" onclick="pkdImage()" title="${L('บันทึกเป็นรูปภาพ PNG','Save as a PNG image')}">🖼 ${L('รูปภาพ','Image')}</button></span>
    </div>
+   <div id="pkdBins"></div>
    <div id="pkdB">${LOADH}</div></div>`;
-  pkdLoad();
+  pkdLoad();pkbStart();
+}
+/* b642 — Auto Route bins PK01–PK06: what the batching system is sending into each packing bin now.
+   Pushed by tools/autoroute-push.ps1 on the Auto Route PC; GET /api/autoroute/pk-bins · every 5 s while open.
+   Shown only in the plant Auto Route belongs to (BFLPC); elsewhere the answer is {show:false} and nothing is drawn. */
+let PKB2={timer:0,data:null};
+function pkbStart(){clearInterval(PKB2.timer);pkbLoad();PKB2.timer=setInterval(()=>{if(PAGE!=='pkdash'){clearInterval(PKB2.timer);return;}pkbLoad();},5000);}
+async function pkbLoad(){
+  let r;try{r=await api('/api/autoroute/pk-bins');}catch(e){return;}
+  const el=$('#pkdBins');if(PAGE!=='pkdash'||!el)return;
+  if(!r||!r.show){el.innerHTML='';return;}PKB2.data=r;pkbDraw();
+}
+function pkbDraw(){
+  const r=PKB2.data,el=$('#pkdBins');if(!r||!el)return;
+  const hm=t=>(t||'').slice(11,16),dm=t=>t?t.slice(8,10)+'/'+t.slice(5,7):'';
+  const st=r.ok?`<span class="st on">● ${PKB('ออนไลน์','live')} ${esc(hm(r.at))}</span>`:`<span class="st off">● ${PKB('ไม่มีข้อมูล','no data')}</span> <small class="muted">${esc(r.msg||'')}</small>`;
+  el.innerHTML=`<div class="card pkb"><h2>${PKB('ถังบรรจุ PK01–PK06 ตอนนี้','packing bins now')} ${st}</h2>
+   <div class="pkb-g">${r.bins.map(b=>{const sel=PKD.mc&&b.machines.includes(PKD.mc);
+     const mc=b.machines.length?esc(b.machines.join(' + ')):PKB('ไม่มีเครื่องแพค','no packing machine');
+     const body=!r.ok?`<div class="idle">–</div>`:b.running?`<div class="p" title="${esc(b.formula_name||'')}">${esc(b.product||b.formula_name||b.formula_code||'-')}</div>
+       <div class="d">${PKB('เลขผลิต','prod. no')} <b class="mono">${esc(b.production_no)}</b></div>
+       <div class="d">${PKB('จากถัง','from')} ${esc(b.source_bin||'-')} · ${PKB('เริ่ม','start')} ${esc(dm(b.start))} ${esc(hm(b.start))}</div>`
+      :`<div class="idle">${PKB('ว่าง','idle')}</div>`;
+     return `<div class="pkb-b ${b.running&&r.ok?'run':''} ${sel?'sel':''}"><div class="b">${esc(b.bin)}${b.running&&r.ok?`<small>● ${PKB('กำลังลง','running')}</small>`:''}</div><div class="m">${mc}</div>${body}</div>`;}).join('')}</div></div>`;
 }
 /* b578 — Packing dashboard as a report: the whole page without the side menu.
    PDF / Print: the browser's print window (choose "Save as PDF"), A4 landscape.

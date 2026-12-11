@@ -1634,14 +1634,63 @@ async def set_trade(jid: int, req: Request):
         c.commit()
         _log.info("[jobs] department %s -> %r by %s", old["jobid"], t, u.get("username"))
         to_ce = canon_trade(t) == "Electrical" and (old.get("jobtype") or "").upper() != "PM"
-        to_ac = canon_trade(t) == "Air Condition" and (old.get("jobtype") or "").upper() != "PM"
+        from .elec import AC_TRADES
+        to_ac = canon_trade(t) in AC_TRADES and (old.get("jobtype") or "").upper() != "PM"     # b664: + Utility
+        # b657: a job made Electrical that a PLANT crew already has leaves that crew if nobody has
+        # started it — the same release the crew board does (back to Reported, no lead, no board) —
+        # so it lands on Central Electrical's list. Begun work stays with the crew that began it;
+        # the CE planners are told it is there.
+        moved, kept = False, False
+        if to_ce and old.get("lead_tech") and (old.get("board") or "") != "ce":
+            from .elec import ce_ids
+            if int(old["lead_tech"]) not in ce_ids(c):
+                if old.get("status") in ("Reported", "WaitingAssignment", "Assigned") and not old.get("started_at"):
+                    crew = [int(old["lead_tech"])] + [int(x) for x in str(old.get("helpers") or "")
+                                                       .replace(";", ",").split(",") if x.strip().isdigit()]
+                    c.execute("UPDATE jobs SET lead_tech=NULL, helpers='', planned_start=NULL, planned_end=NULL,"
+                              " status='Reported', board='' WHERE id=?", (jid,))
+                    log_status(c, jid, "Reported", u["id"])
+                    set_stage(c, jid)
+                    c.commit()
+                    moved = True
+                    _log.info("[jobs] %s made Electrical: taken off the plant crew, to Central Electrical", old["jobid"])
+                    try:
+                        notify_users(crew, "⚡ งานย้ายไปทีมไฟฟ้ากลาง / Job moved to Central Electrical",
+                                     f"{old['jobid']} · {old.get('mcode') or ''}", f"/?job={jid}")
+                    except Exception:
+                        pass
+                else:
+                    kept = old.get("status") not in ("Done", "Rejected", "Cancelled")
+        # b664: the same release for a job made Air Conditioning / Utility that a plant crew has
+        if to_ac and old.get("lead_tech"):
+            from .elec import ac_ids
+            if int(old["lead_tech"]) not in ac_ids(c):
+                if old.get("status") in ("Reported", "WaitingAssignment", "Assigned") and not old.get("started_at"):
+                    crew = [int(old["lead_tech"])] + [int(x) for x in str(old.get("helpers") or "")
+                                                       .replace(";", ",").split(",") if x.strip().isdigit()]
+                    c.execute("UPDATE jobs SET lead_tech=NULL, helpers='', planned_start=NULL, planned_end=NULL,"
+                              " status='Reported', board='' WHERE id=?", (jid,))
+                    log_status(c, jid, "Reported", u["id"])
+                    set_stage(c, jid)
+                    c.commit()
+                    moved = True
+                    _log.info("[jobs] %s made %s: taken off the plant crew, to the air-con team", old["jobid"], t)
+                    try:
+                        notify_users(crew, "❄️ งานย้ายไปทีมแอร์ / Job moved to the air-con team",
+                                     f"{old['jobid']} · {old.get('mcode') or ''}", f"/?job={jid}")
+                    except Exception:
+                        pass
+                else:
+                    kept = old.get("status") not in ("Done", "Rejected", "Cancelled")
         if to_ac:                                   # b599: Central Air Conditioning
             try:
                 pl = [r["id"] for r in c.execute(
                     "SELECT id FROM users WHERE active=1 AND role='planner' AND COALESCE(team,'')='AC'")]
                 if pl:
                     notify_users(pl, "❄️ งานแอร์ใหม่ / New air-conditioning job",
-                                 f"{old['jobid']} · {old.get('mcode') or ''} · {u.get('name') or ''}", f"/?job={jid}")
+                                 f"{old['jobid']} · {old.get('mcode') or ''} · {u.get('name') or ''}"
+                                 + (" · กำลังทำโดยทีมโรงงาน / already in progress with the plant crew" if kept else ""),
+                                 f"/?job={jid}")
             except Exception:
                 pass
         if to_ce:
@@ -1650,10 +1699,12 @@ async def set_trade(jid: int, req: Request):
                     "SELECT id FROM users WHERE active=1 AND role='planner' AND COALESCE(team,'')='CE'")]
                 if pl:
                     notify_users(pl, "⚡ งานไฟฟ้าใหม่ / New electrical job",
-                                 f"{old['jobid']} · {old.get('mcode') or ''} · {u.get('name') or ''}", f"/?job={jid}")
+                                 f"{old['jobid']} · {old.get('mcode') or ''} · {u.get('name') or ''}"
+                                 + (" · กำลังทำโดยทีมโรงงาน / already in progress with the plant crew" if kept else ""),
+                                 f"/?job={jid}")
             except Exception:
                 pass
-    return {"ok": True, "trade": t, "to_ce": to_ce, "to_ac": to_ac}
+    return {"ok": True, "trade": t, "to_ce": to_ce, "to_ac": to_ac, "moved": moved, "kept": kept}
 
 
 @router.post("/jobs/{jid}/ack-due")
@@ -1793,6 +1844,7 @@ async def signoff(jid: int, req: Request):
     sig_data = b.get("signature") or ""
     sig_path = ""
     _signer = None
+    part, el_back, plant_back = "plant", False, False      # b659: which part of a PM a rejection sends back
     if b.get("action") == "approve" and sig_data:
         from .signature import resolve as _sres          # b406
         sig_data, _signer = _sres(u, sig_data, b.get("signer"))
@@ -1873,11 +1925,42 @@ async def signoff(jid: int, req: Request):
         elif action == "reject":
             if not reason:
                 raise HTTPException(400, "reason required")
-            c.execute("UPDATE jobs SET status='Rework', pending_reason=?, rework_count=rework_count+1 WHERE id=?",
-                      (reason, jid))
+            # b659: a PM with an electrical part — the planner says which part goes back:
+            # 'plant' (as before), 'elec' (only Central Electrical's part reopens; the job stays
+            # waiting for acceptance, which is blocked until CE submits again) or 'both'.
+            # An all-electrical PM has only CE's part, so that is what goes back.
+            part = str(b.get("part") or "plant")
+            el_back = plant_back = False
+            if _jt == "PM":
+                from .elec import ensure as _el_ensure
+                _el_ensure(c)
+                from .pm import job_checklist as _jcl
+                _cl = _jcl(c, existing) or {}
+                if _cl.get("el_total"):
+                    if _cl.get("total") == _cl.get("el_total"):
+                        part = "elec_only"
+                    el_back = part in ("elec", "both", "elec_only")
+            plant_back = part in ("plant", "both", "elec_only") or not el_back
+            if el_back:
+                if c.execute("SELECT 1 FROM pm_elec WHERE job_id=?", (jid,)).fetchone():
+                    c.execute("UPDATE pm_elec SET done_at='', done_by=NULL, reopened_at=? WHERE job_id=?", (now(), jid))
+                else:
+                    c.execute("INSERT INTO pm_elec(job_id,factory_id,assigned_by,assigned_at,reopened_at) VALUES(?,?,?,?,?)",
+                              (jid, existing.get("factory_id"), u["id"], now(), now()))
+                try:
+                    from .chat import log_job_event
+                    log_job_event(c, jid, u["id"], "↩ ⚡ ส่วนไฟฟ้าถูกตีกลับ / electrical part sent back — " + reason[:200])
+                except Exception:
+                    pass
+            if plant_back:
+                c.execute("UPDATE jobs SET status='Rework', pending_reason=?, rework_count=rework_count+1 WHERE id=?",
+                          (reason, jid))
+            else:
+                c.execute("UPDATE jobs SET pending_reason=?, rework_count=rework_count+1 WHERE id=?", (reason, jid))
         else:
             raise HTTPException(400, "bad action")
-        log_status(c, jid, "Done" if action == "approve" else "Rework", u["id"])
+        if action == "approve" or plant_back:
+            log_status(c, jid, "Done" if action == "approve" else "Rework", u["id"])
         set_stage(c, jid)
         c.execute("INSERT INTO signoffs(job_id,action,user_id,signature,reason,created_at) VALUES(?,?,?,?,?,?)",
                   (jid, action, u["id"], sig_path, reason, now()))
@@ -1895,11 +1978,20 @@ async def signoff(jid: int, req: Request):
     if action == "reject":
         # Everyone who needs to know the job came back: the crew that did it, the
         # planner who must re-plan it, and the person who reported it. One push, not two.
+        # b659: the plant crew only when their part went back; Central Electrical's
+        # technician and planners when the electrical part did.
         techs = [t for t in [row["lead_tech"],
-                             *[int(h) for h in (row["helpers"] or "").split(",") if h]] if t]
+                             *[int(h) for h in (row["helpers"] or "").split(",") if h]] if t] \
+            if (plant_back and part != "elec_only") else []
         with closing(db()) as c2:               # the outer connection is already closed here
             _fac2 = _job_factory(c2, row["machine_id"], u)
             recips = techs + role_ids(c2, "planner", "manager", "engcenter", factory_id=_fac2)
+            if el_back:
+                _e = c2.execute("SELECT tech FROM pm_elec WHERE job_id=?", (jid,)).fetchone()
+                if _e and _e["tech"]:
+                    recips.append(_e["tech"])
+                recips += [r["id"] for r in c2.execute(
+                    "SELECT id FROM users WHERE active=1 AND role='planner' AND COALESCE(team,'')='CE'")]
         if row["requester_id"]:
             recips.append(row["requester_id"])
         notify_users(list(dict.fromkeys(recips)), "\u21a9 \u0e07\u0e32\u0e19\u0e16\u0e39\u0e01\u0e15\u0e35\u0e01\u0e25\u0e31\u0e1a / Rejected",

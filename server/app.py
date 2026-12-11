@@ -13,6 +13,8 @@ from . import manpower               # b585: technicians available vs work neede
 from . import pr                     # b587: PR — purchase requests (was the stand-alone PR app)
 from . import sales2                 # b607: FG Stock › Sales2 truck loads (own-brand loading)
 from . import linebot                # b613: System settings › LINE (alerts to a LINE group)
+from . import autoroute              # b642: Auto Route bins PK01–PK06 on the Packing dashboard (BFLPC)
+from . import machstate              # b651: machine running status from ShareIO over MQTT
 
 import logging
 # the app's own logger — the file handler is attached by logs.setup(), and everything
@@ -114,7 +116,9 @@ def create_app():
               manpower,                         # b585 Manpower
               pr,                               # b587 PR (purchase requests)
               sales2,                           # b607 Sales2 truck loads
-              linebot):                         # b613 LINE alerts
+              linebot,                          # b613 LINE alerts
+              autoroute,                        # b642 Auto Route PK bins
+              machstate):                       # b651 Machine status (ShareIO → MQTT)
         app.include_router(m.router)
     # …and the middleware that writes an unhandled exception to the log instead of
     # losing it to a console nobody is watching. Defined since the log was written,
@@ -128,6 +132,21 @@ def create_app():
             live.start()
         except Exception as e:
             _log.warning("[live] watcher not started: %s", e)
+
+    @app.on_event("startup")
+    async def _machstate_start():
+        # b651: subscribe to ShareIO on the MQTT broker (data/machstate.json); off until set up
+        try:
+            machstate.start()
+        except Exception as e:
+            _log.warning("[machstate] not started: %s", e)
+
+    @app.on_event("shutdown")
+    async def _machstate_stop():
+        try:
+            machstate.stop()
+        except Exception:
+            pass
 
     @app.on_event("shutdown")
     async def _live_release():

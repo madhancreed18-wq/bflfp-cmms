@@ -521,6 +521,76 @@ def _migrate(c):
                 _log.info("[db] %s: criticality set on %d %s machines" % (_flag, n, _fcode))
         except Exception as e:
             _log.warning("[db] %s criticality skipped: %s", _flag, e)
+    # b639: the cleaning point "every run" on every checklist of the three plants — BFL's
+    # sheets never had it, and a few BFLFP / BFLPC sheets missed it. A sheet with electrical
+    # points also gets an electrical copy, so Central Electrical confirms cleaning after its
+    # own work. Once; added at the end of each sheet; a sheet that already has it is left alone.
+    if state_get(c, "pm:clean-b639") != "done":
+        try:
+            from .pm_import_master import PENDING as _PEND
+            _CLEAN = "การเคลียร์สิ่งแปลกปลอม/ความสะอาดก่อนส่งมอบทุกครั้งหลังเสร็จงาน"
+            _n = 0
+            for t in c.execute("SELECT id,factory_id,machine_type FROM pm_templates").fetchall():
+                if (t["machine_type"] or "") == _PEND:
+                    continue
+                its = [dict(r) for r in c.execute(
+                    "SELECT id,seq,item,COALESCE(elec,0) elec FROM pm_items WHERE template_id=?"
+                    " AND COALESCE(active,1)=1", (t["id"],))]
+                cl = [i for i in its if "เคลียร์สิ่งแปลกปลอม" in (i["item"] or "")]
+                rest = [i for i in its if i not in cl]
+                seq = max([int(i["seq"] or 0) for i in its] + [0])
+                need = []
+                if not any(not i["elec"] for i in cl):
+                    need.append(0)
+                for el in need:
+                    seq += 1
+                    c.execute("INSERT INTO pm_items(template_id,seq,item,normal_status,method,freq,active,app_edit,elec)"
+                              " VALUES(?,?,?,?,?,?,?,?,?)", (t["id"], seq, _CLEAN, "", "เช็ค/ทำ", "each_op", 1, 1, el))
+                    try:
+                        c.execute("INSERT INTO pm_item_log(factory_id,template_id,item_id,action,before,after,user_id,user_name,at)"
+                                  " VALUES(?,?,?,?,?,?,?,?,?)",
+                                  (t["factory_id"], t["id"], None, "add", "",
+                                   f"#{seq} {_CLEAN} · every run{' · electrical' if el else ''}", None, "system (b639)", now()))
+                    except Exception:
+                        pass
+                    _n += 1
+            state_set(c, "pm:clean-b639", "done")
+            _log.info("[db] b639: cleaning point added %d times" % _n)
+        except Exception as e:
+            _log.warning("[db] b639 cleaning point skipped: %s", e)
+    # b643: the cleaning point is ONE point common to both teams — whichever team does the
+    # PM answers it. The electrical copies b639 added are switched off (never deleted, so a
+    # PM that already answered one keeps its record). Only on sheets that still have the
+    # common point, so no sheet is left without it.
+    if state_get(c, "pm:clean-b643") != "done":
+        try:
+            _n = 0
+            for t in c.execute("SELECT DISTINCT template_id FROM pm_items WHERE COALESCE(active,1)=1"
+                               " AND COALESCE(elec,0)=1 AND item LIKE ?", ("%เคลียร์สิ่งแปลกปลอม%",)).fetchall():
+                tid = t["template_id"]
+                if not c.execute("SELECT 1 FROM pm_items WHERE template_id=? AND COALESCE(active,1)=1"
+                                 " AND COALESCE(elec,0)=0 AND item LIKE ?", (tid, "%เคลียร์สิ่งแปลกปลอม%")).fetchone():
+                    continue
+                for r in c.execute("SELECT i.id,i.seq,t.factory_id FROM pm_items i JOIN pm_templates t ON t.id=i.template_id"
+                                   " WHERE i.template_id=? AND COALESCE(i.active,1)=1 AND COALESCE(i.elec,0)=1"
+                                   " AND i.item LIKE ?", (tid, "%เคลียร์สิ่งแปลกปลอม%")).fetchall():
+                    c.execute("UPDATE pm_items SET active=0 WHERE id=?", (r["id"],))
+                    try:
+                        c.execute("INSERT INTO pm_item_log(factory_id,template_id,item_id,action,before,after,user_id,user_name,at)"
+                                  " VALUES(?,?,?,?,?,?,?,?,?)", (r["factory_id"], tid, r["id"], "remove",
+                                  f"#{r['seq']} การเคลียร์สิ่งแปลกปลอม… · electrical copy", "", None, "system (b643)", now()))
+                    except Exception:
+                        pass
+                    _n += 1
+            state_set(c, "pm:clean-b643", "done")
+            _log.info("[db] b643: %d electrical cleaning copies switched off" % _n)
+        except Exception as e:
+            _log.warning("[db] b643 skipped: %s", e)
+    # b645: admin confirmations of the empty cleaning row on old PMs. Created here at start-up
+    # so the audit triggers (made per connection, for tables that exist) record every one.
+    c.execute("""CREATE TABLE IF NOT EXISTS pm_retro(id INTEGER PRIMARY KEY AUTOINCREMENT,
+        job_id INTEGER, item_id INTEGER, factory_id INTEGER, by_id INTEGER, by_name TEXT, at TEXT,
+        jobid TEXT DEFAULT '', machine TEXT DEFAULT '', item TEXT DEFAULT '')""")
     # b459: ONE problem-type list for all three plants. Each plant kept its own copy and
     # they drifted (BFL/BFLPC 150, BFLFP 132, same symptom filed under two trades). Every
     # plant now carries the same entries, same trade, same on/off; the admin and planner

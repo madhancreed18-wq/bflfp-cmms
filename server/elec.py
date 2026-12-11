@@ -60,6 +60,10 @@ def ensure(c):
         job_id INTEGER PRIMARY KEY, factory_id INTEGER, tech INTEGER,
         assigned_by INTEGER, assigned_at TEXT DEFAULT '', started_at TEXT DEFAULT '',
         done_at TEXT DEFAULT '', done_by INTEGER)""")
+    try:                                              # b659: electrical part sent back by a rejection
+        c.execute("ALTER TABLE pm_elec ADD COLUMN reopened_at TEXT DEFAULT ''")
+    except Exception:
+        pass
     try:
         ensure_ac(c)                                  # b599: Central Air Conditioning
     except Exception:
@@ -208,6 +212,14 @@ def accept_block(c, job):
     if n:
         return ("รอช่างไฟฟ้า (วิศวกรรมส่วนกลาง) ตรวจอีก %d ข้อ — ยังตรวจรับไม่ได้ / waiting for "
                 "Central Electrical: %d electrical point(s) not answered yet" % (n, n))
+    try:                                              # b659: sent back, not submitted again yet
+        r = c.execute("SELECT COALESCE(reopened_at,'') ro, COALESCE(done_at,'') d FROM pm_elec WHERE job_id=?",
+                      (job["id"],)).fetchone()
+        if r and r["ro"] and not r["d"]:
+            return ("ส่วนไฟฟ้าถูกตีกลับ — รอช่างไฟฟ้าส่วนกลางส่งงานใหม่ / the electrical part was sent back —"
+                    " waiting for Central Electrical to submit it again")
+    except Exception:
+        pass
     return ""
 
 
@@ -515,7 +527,7 @@ async def done(jid: int, req: Request):
         fac = c.execute("SELECT factory_id FROM machines WHERE id=?", (j["machine_id"],)).fetchone()
         fac = fac["factory_id"] if fac else _fac(u)
         if c.execute("SELECT 1 FROM pm_elec WHERE job_id=?", (jid,)).fetchone():
-            c.execute("UPDATE pm_elec SET done_at=?, done_by=?, tech=COALESCE(tech,?) WHERE job_id=?",
+            c.execute("UPDATE pm_elec SET done_at=?, done_by=?, tech=COALESCE(tech,?), reopened_at='' WHERE job_id=?",
                       (now(), u["id"], u["id"], jid))
         else:
             c.execute("INSERT INTO pm_elec(job_id,factory_id,tech,assigned_by,assigned_at,started_at,done_at,done_by)"
@@ -636,8 +648,10 @@ class CeFilter:
 # Decided 2026-10-07: on BFL and BFLPC (the plants Central Electrical covers) the
 # plant's planners and managers see every job EXCEPT corrective work whose trade is
 # Electrical — that is Central Electrical's. Other / unknown stays visible to both.
-# PM jobs stay: the plant crew still does their plant points. BFLFP is unchanged.
-CE_PLANTS = (1, 3)
+# PM jobs stay: the plant crew still does their plant points.
+# b657 (2026-12-11): BFLFP too — all three plants. Electrical CM / BD leaves the plant's planning
+# (Jobs, CM plan, crew board) wherever it is, and goes to Central Electrical.
+CE_PLANTS = (1, 2, 3)
 
 
 def plant_ok(f, j):
@@ -690,6 +704,7 @@ def all_elec(f, j):
 # manager stops seeing them. AC technicians are the only ones offered on the AC board.
 AC = "AC"
 AC_TRADE = "Air Condition"
+AC_TRADES = (AC_TRADE, "Utility")     # b664: Utility work goes to the air-con team too
 import re as _re
 _AC_NAME = _re.compile(r"AIR\s*CON|แอร์|เครื่องปรับอากาศ", _re.I)   # b602: + เครื่องปรับอากาศ (BFLFP)
 
@@ -708,6 +723,13 @@ def as_ac(req, u):
     try:
         if u.get("role") == "admin" and req.query_params.get("ac") == "1":
             return dict(u, team=AC, role="planner")
+        # b660: …and in the ⚡ Electrical Planning menu (?ce=1) the screens the CE planner sees
+        if u.get("role") == "admin" and req.query_params.get("ce") == "1":
+            return dict(u, team="CE", role="planner")
+        # b663: …and in the Mechanical menu (?mech=1) what a plant (mechanical) planner sees —
+        # electrical CM / BD of the Central Electrical plants and air-con work left out
+        if u.get("role") == "admin" and req.query_params.get("mech") == "1":
+            return dict(u, team="", role="planner")
     except Exception:
         pass
     return u
@@ -762,7 +784,7 @@ class AcFilter:
     def ok(self, j):
         if (j.get("jobtype") or "").upper() == "PM":
             return self.ac_machine(self.f._fac_of(j), j.get("machine_id"))
-        return self.f.trade(j) == AC_TRADE
+        return self.f.trade(j) in AC_TRADES          # b664: + Utility
 
 
 def scope_of(c, u):

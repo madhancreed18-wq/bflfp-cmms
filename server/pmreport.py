@@ -211,8 +211,11 @@ def _sheet(j, style, width_mm):
                               colors.HexColor("#FDECEC")))
         # ruled empty rows: the grid reaches the foot of the page and a reviewer has
         # somewhere to write. Numbered in grey so nobody reads them as missed items.
+        # b632: numbered on from the highest point number, so a sheet whose points are
+        # 1-5 and 7 does not print a second "7" in grey under the real one
+        _top = max([int(i.get("seq") or 0) for i in cl["items"]] + [len(cl["items"])])
         for k in range(fillers):
-            rows.append([Paragraph(f'<font color="#C9CFD6">{len(cl["items"]) + k + 1}</font>', HC)]
+            rows.append([Paragraph(f'<font color="#C9CFD6">{_top + k + 1}</font>', HC)]
                         + [Paragraph("", S)] * 6)
         nok = sum(1 for i in cl["items"] if i.get("result") == "OK")
         nng = sum(1 for i in cl["items"] if i.get("result") == "NG")

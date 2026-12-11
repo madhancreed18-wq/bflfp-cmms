@@ -3,6 +3,7 @@ uvicorn
 watchfiles
 sqlalchemy
 pywebpush
+paho-mqtt>=1.6       # b651: machine running status from ShareIO (MQTT)
 reportlab
 pillow
 openpyxl

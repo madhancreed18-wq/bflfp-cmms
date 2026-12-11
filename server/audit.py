@@ -45,6 +45,7 @@ AREAS = {
     "pm_config": ("PM plan", "แผน PM"), "pm_overrides": ("PM plan", "แผน PM"),
     "pm_elec": ("Electrical PM", "PM ไฟฟ้า"),
     "pm_results": ("PM results", "ผลตรวจ PM"),
+    "pm_retro": ("PM results", "ผลตรวจ PM"),   # b645 cleaning-point confirmations
     "plan_teams": ("Planning board", "บอร์ดวางแผน"), "plan_lends": ("Planning board", "บอร์ดวางแผน"),
     "plan_days": ("Planning board", "บอร์ดวางแผน"), "plan_reports": ("Plan reports", "รายงานแผน"),
     "signoffs": ("Approvals / signatures", "อนุมัติ / ลายเซ็น"),

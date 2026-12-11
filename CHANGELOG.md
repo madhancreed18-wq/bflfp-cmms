@@ -1,6 +1,194 @@
 # Changelog — BFLFP CMMS
 All notable changes. Format: version · date · changes. Newest on top.
 
+## CMMS b663 — 2026-12-11 (admin's Mechanical › Jobs shows mechanical work only)
+- An admin's Jobs list had no filter, so electrical CM / BD jobs (Central Electrical's, e.g. HRM-2612-003/004) showed under Mechanical. Now in Mechanical › Jobs, Assigned jobs, Planning and CM Plan the admin's screens ask with ?mech=1 and the server (elec.as_ac) answers what a plant planner sees: electrical CM / BD at the Central Electrical plants and air-con work are left out. PMs stay (shared plant + electrical points).
+- Electrical jobs stay in ⚡ Electrical Planning › Electrical jobs; air-con in ❄️ Air-con Planning.
+
+## CMMS b662 — 2026-12-11 (Jobs menu → Mechanical, Planning inside it)
+- The Jobs group's heading reads **Mechanical** (TH: งานช่างกล). Its dropdown: Jobs · Assigned jobs · Reports · Dashboard, a divider, then Planning · PM plan · CM Plan · Project.
+- The separate top-level **Planning** group is gone; a saved menu order is overridden so Planning always sits inside Mechanical. Side menu shows the same.
+- Electrical Planning and Air-con Planning: unchanged.
+
+## CMMS b661 — 2026-12-11 (Jobs and Planning are the mechanical planner's only)
+- Central Electrical planner: the top-level **Jobs**, **Assigned jobs**, **Planning** (Plan, PM plan, CM Plan, Project) are gone from his menu. He works inside ⚡ Electrical Planning; ⚡ Electrical jobs is his home page (phone bar: Electrical jobs · Electrical Planning · Chat · More).
+- Air-con planner: the same — Jobs and Planning are replaced by the ❄️ Air-con Planning group (Air-con jobs, Plan, PM plan, CM Plan, Assigned jobs, Asset list), same pages as the admin's group; Air-con jobs is the home page.
+- Mechanical planners and admin: unchanged.
+
+## CMMS b660 — 2026-12-11 (⚡ Electrical jobs inside Electrical Planning)
+- The menu groups are per team: Planning = the mechanical planners', ⚡ Electrical Planning = Central Electrical's, ❄️ Air-con Planning = the air-con planners'. Air-con Planning already had its own jobs pages; Electrical Planning only had PM plan, CM Plan and Project, so its electrical CM / BD jobs (b657) could not be reached from it.
+- Electrical Planning now also has **⚡ Electrical jobs** and **⚡ Electrical assigned jobs** — for the Central Electrical planner and for admin. They show what the CE planner's Jobs list shows: electrical / other / unknown corrective work and the PMs with electrical points. An admin there sees the CE planner's view (?ce=1, like ?ac=1 for Air-con) — for what is shown only, never for permissions.
+- Files: server/elec.py, static/index.html, static/sw.js.
+
+## CMMS b659 — 2026-12-11 (Rejecting a PM: choose which part goes back)
+- Before: rejecting a PM always sent it back to the plant crew only. Central Electrical's part stayed "Completed — electrical part stopped", so an electrical point that was the reason for the rejection could not be redone (e.g. PRM-2610-910).
+- Now, on a PM with plant AND electrical points, Reject asks **which part goes back**: Plant part (as before) · ⚡ Electrical part · Both. A reason is still required.
+  - Electrical part: Central Electrical's part reopens (answers kept, can be changed) and their technician + planners are told, with the reason. The job stays waiting for acceptance, and acceptance is blocked until Central Electrical submits again. The plant crew is not disturbed.
+  - Plant part / Both: the job goes to Rework for the plant crew as before (and, for Both, the electrical part reopens too).
+  - An all-electrical PM has only Central Electrical's part: a rejection reopens it and goes to them, not to the plant crew.
+- New column pm_elec.reopened_at (added on start).
+- Files: server/jobs.py, server/elec.py, static/index.html, static/sw.js.
+
+## CMMS b658 — 2026-12-11 (fix: Central Electrical could not answer the cleaning point on an electrical-only PM)
+- On a PM with only electrical points (e.g. PRM-2612-483, EP1CTC10 control cabinet) the common cleaning point is Central Electrical's (b643) and shows on the ⚡ electrical page, and Submit needs it — but saving it was refused with "this point is the plant technicians'" (ERR-30CA), because the save read the point's own flag instead of the job's checklist. The job could never be closed ("not answered yet: no. 4").
+- Saving now decides whose point it is from the job's checklist, the same rule the screens and Submit use. Nothing else changes: plant points stay the plant's, electrical points Central Electrical's.
+- Files: server/pm.py. No database change.
+
+## CMMS b657 — 2026-12-11 (Electrical CM / BD goes to Central Electrical on all three plants)
+- BFLFP (wet food) now works like BFL and BFLPC: a CM / BD job whose department is Electrical & Control leaves the plant planners' and managers' lists, the CM plan and the plant crew board, and is Central Electrical's. PM is unchanged (the plant crew still does the plant points; the electrical points are Central Electrical's as before).
+- Setting a job to Electrical & Control when a PLANT crew already has it: not started (Reported / Waiting assignment / Assigned, never started) → it is taken off that crew (back to Reported, no lead, no board), so it lands on Central Electrical's list; the crew is told. Already started → it stays with the crew that began it, and the CE planners' notification says it is in progress with the plant crew. A job the CE board already gave its crew is not touched.
+- Central Electrical users can now switch to BFLFP with the plant chips (before: BFL and BFLPC only). The save message says when a job was taken off the plant crew, or stays with it because it was already started.
+- Files: server/elec.py, server/jobs.py, static/index.html, static/sw.js. No database change.
+
+## CMMS b656 — 2026-12-11 (Machine status: new Rank A machines get their area by themselves)
+- After the A/B/C import, a BFLPC machine that is Rank A but has no area yet is filed by its asset code, the same rule the plant list was marked by: G0 / WP / WT → Utility · BF4 → Pack line 4 · BF6 / BF8 → Pack line 6 & 8 · otherwise the line digit (ET1, LI2, GD2, WG3 …) → Process line 1 / 2 / 3. Areas already set (by the seed or by hand) are never changed; Settings › Area still overrides.
+- Files: server/machstate.py.
+
+## CMMS b655 — 2026-12-11 (Machine status: running hours + monthly review)
+- The machine signal is used for running hours and history only. Breakdowns stay with the BD jobs. "Stops to explain" is switched off (Settings › "Ask to explain stops" brings it back); the run / stop history is still kept.
+- New tab Monthly review: per Rank A machine with a signal — running hours and starts (signal), signal coverage %, BD jobs and BD downtime (from the BD jobs, by the same count as the KPI page: kpi_downtime, Rank A, operating hours), MTBF = running h ÷ BD jobs, MTTR = BD downtime ÷ BD jobs, availability = run ÷ (run + BD downtime). Grouped by area, with plant totals and an Excel download for the monthly meeting.
+- Files: server/machstate.py, static/index.html, static/sw.js.
+
+## CMMS b654 — 2026-12-11 (ShareIO route topic …/all)
+- ShareIO publishes a route's values on <topic>/all (seen live: shareio/BFLPC/all). Each value is now filed under both names, shareio/BFLPC/all/LI1LQP01 and shareio/BFLPC/LI1LQP01, so the tags in the CMMS mapping sheet work as typed.
+- Files: server/machstate.py.
+
+## CMMS b653 — 2026-12-11 (Machine status reads ShareIO's own message format)
+- ShareIO publishes one JSON message per route: {"quality","route","source","ts","values":{tag: value,…}}. Each entry of "values" is now a tag named <topic>/<tag> (e.g. route topic shareio/BFLPC → shareio/BFLPC/LI1LQP01). route / source / ts are no longer listed as tags. A quality other than "good" refreshes nothing, so those machines fall to "no signal".
+- "No value for (s)" may now be 0: a machine keeps its last state as long as the broker is connected — for ShareIO routes that publish on change only. Losing the broker for 30 s is "no signal" either way.
+- Files: server/machstate.py, static/index.html, static/sw.js.
+
+## CMMS b652 — 2026-12-11 (Machine status: grouped by area, side-by-side lists)
+- Live view is now one vertical list per area, the areas side by side: Process line 1 · Process line 2 · Process line 3 · Pack line 4 · Pack line 6 & 8 · Utility (and "Other" for a machine with no area). Each list has its own Running / Stopped count; stopped machines come first, machines without a tag last (faded). All Rank A machines show, with or without a tag.
+- BFLPC's 100 Rank A machines are filed into those areas once, on first start, from the plant's marked-up list (new table ms_group). ET1VCL01 (Cooler line 1) was not marked and went to Process line 1.
+- Settings: a new Area column per machine (change it and Save tags and areas). Report: rows grouped under the area headers.
+- Files: server/machstate.py, static/index.html, static/sw.js. No change to existing tables.
+
+## CMMS b651 — 2026-12-10 (Machine status: running / stopped from ShareIO over MQTT)
+- New page **Machine status** (สถานะเครื่องจักร), after Dashboard, for admin, Engineering Center, managers, planners and technicians. It shows the Rank A machines of the plant you are in.
+  - Live: a tile per machine — Running / Stopped / No signal, for how long, today's run % and stops. Refreshes every 5 s.
+  - Stops to explain: every stop of 5 min or more (setting). A manager / planner / admin marks it **Breakdown** (linked to the BD job reported on that machine around then, when there is one) or **Planned** with a reason (changeover, no material, cleaning, break, PM …). Shorter stops are filed as micro-stops by themselves.
+  - Report: per machine for a date range — run, breakdown, planned, micro, unexplained and no-signal hours, availability, MTBF and MTTR from the signal.
+  - Settings (admin): the Mosquitto broker (address, port, user, password, topics), which tag means "running" for each Rank A machine (1 or 0 = running), and the tags received so far.
+- server/machstate.py subscribes to the broker (paho-mqtt, reconnects by itself) and writes a run / stop row only when a machine changes. No signal for 90 s (setting) = "no signal", which is never counted as a stop. Nothing creates, changes or closes a job.
+- ShareIO may send one topic per tag (shareio/PC/X100 → 1 / 0 / true / false / {"v":1}) or a JSON batch (shareio/PC/all → {"X100":1,…}, filed as shareio/PC/X100 and shareio/PC/all/X100, so a JSON heartbeat keeps the single-tag topics alive). See docs/shareio-mqtt.md.
+- New tables ms_signal and ms_event (made on start). New file data/machstate.json (off until set up). requirements.txt: paho-mqtt — run Install requirements.bat once.
+- Files: server/machstate.py (new), server/app.py, static/index.html, static/sw.js, requirements.txt, docs/shareio-mqtt.md (new).
+
+## CMMS b650 — 2026-12-09 (LINE packing card: what is in the packing bins)
+- The daily packing card in the LINE group keeps everything it had and gets one new section at the bottom: ถังบรรจุ · Packing bins — PK01–PK06, the product now running into each bin (from Auto Route, the same live data as the Packing dashboard), the packing machine(s) it feeds and the production number. An idle bin shows "ว่าง · idle".
+- It is what is in the bins when the card is sent (08:15 by default), so the heading carries that time. Only on the plant Auto Route belongs to (BFLPC); if the Auto Route PC has not pushed for 30 s the section says "no data from Auto Route".
+- The Packing dashboard's bins come from the same function now (autoroute.bins_now) — no change there.
+- System settings › LINE › Preview: nested boxes keep their width (needed for the new rows).
+- Files: server/autoroute.py, server/linebot.py, static/index.html, static/sw.js. No database change.
+
+## CMMS b649 — 2026-12-09 (fix: Cleaning-point review "To" date)
+- Between midnight and 07:00 the review page's "To" date showed yesterday (it used UTC). It now uses the local date.
+- Files: static/index.html, static/sw.js.
+
+## CMMS b648 — 2026-12-09 (fix: Add asset layout)
+- b647 closed one box too many in the Add new asset pop-up, so only Asset ID and Name were laid out and the rest floated outside. Fixed.
+- Files: static/index.html, static/sw.js.
+
+## CMMS b647 — 2026-12-09 (Add asset: duplicate Asset ID blocked)
+- Add new asset warns in red under Asset ID as soon as you type an ID that already exists in this plant (active or retired; capitals and spaces ignored), and **Add asset** refuses to save it. The server checks the same way, so it cannot get in from another screen either. The same ID in another plant is allowed.
+- Files: server/pm.py, static/index.html, static/sw.js.
+
+## CMMS b646 — 2026-12-09 (Add asset pop-up stays open)
+- Assets › **Add new asset** (and the Delete asset pop-up) no longer closes when you click outside it — only ✕ or Cancel close it, so nothing typed is lost.
+- Files: static/index.html, static/sw.js.
+
+## CMMS b645 — 2026-12-09 (Cleaning-point review for old PMs — admin)
+- New admin page **System settings › ทบทวนจุดทำความสะอาด (PM เก่า)**. It lists finished PMs whose cleaning row is still empty (date range, 90 days by default). Tick them (or tick all) → **✓ ยืนยันที่เลือก** → confirm pop-up.
+- A confirmed row shows **✓ OK** on the sheet and the PDF and counts in the totals (e.g. รวม 7 · OK 7). The technician's own answers (pm_results) are not touched.
+- Who confirmed it, when and from which PC is kept in the new table `pm_retro` and in the **Audit log** (area "PM results"). The **ยืนยันแล้ว** tab lists every confirmation and can undo it; an undo is logged too.
+- Files: server/pm.py, server/db.py, server/audit.py, static/index.html, static/sw.js.
+
+## CMMS b644 — 2026-12-09 (PM sheet total counts the cleaning row)
+- "รวม N รายการ" on the printed PM sheet now counts every row listed, the cleaning row included — an old weekly with 5 points plus the cleaning row reads **รวม 6 รายการ · OK 5 · NG 0**. The job's checklist view says "done 5/6" the same way. OK and NG count only what was answered.
+- `server/pmreport.py`, `static/index.html`, `static/sw.js`.
+
+## CMMS b643 — 2026-12-09 (Cleaning point: one common point, not two)
+- The cleaning point is **one point common to both teams**. At the next server start the electrical copies b639 added (e.g. #13 on AIR COMPRESSOR and EXTRUDER) are switched off — not deleted — and logged in each checklist's History as "system (b643)". Every sheet keeps its single common point.
+- On a PM: if the PM has plant (mechanical) points, the plant technician answers it; on an electrical-only PM, Central Electrical answers it. Old PM reports show the one empty cleaning row (b640) on every PM, mechanical or electrical.
+- `server/db.py`, `server/pm.py`.
+
+## CMMS b642 — 2026-12-08 (Packing dashboard: Auto Route bins PK01–PK06, BFLPC)
+- New card **ถังบรรจุ PK01–PK06 ตอนนี้ / packing bins now** on the Packing dashboard (BFLPC only): for each bin the product now coming from the Auto Route batching system (`c_temp2`), production no, source bin and start time, the packing machine(s) it feeds, and a live / no-data badge. Refreshes every 5 s. Picking a packing machine in the filter outlines its bin.
+- Bin → machine: PK01 Pack 1 - Rovema + Pack 8 - Formfill Mini · PK02 Pack 2 - Form Fill · PK03 Pack 3 - Rotary Pack · PK04 Pack 4 - Statec · PK05 no packing machine · PK06 Pack 6 - Chronos (`machines` in `data/autoroute.json`).
+- The Auto Route PC (BLUEFALO2, SQL Server 2014, `auto_route.thaisia.openbin_running`) is behind a firewall, so the server does not read it: `tools/autoroute-push.ps1` runs on that PC (plain Windows PowerShell, nothing to install), reads the RUNNING rows every 5 s and POSTs them out to `/api/autoroute/push` over the public link. A row is in bin PK0n when `c_location_end` (else `c_location_start`, `c_dest_bin`) reads BAGGING 0n. Read only — nothing is written to Auto Route.
+- `/api/autoroute/push` needs no login; it is checked with the token in `data/autoroute.json` (random, made on first start). No push for 30 s = the card says no data.
+- On the Auto Route PC the script runs as the Windows service **BFL Smart Pack** (`BFLSmartPack`, Automatic delayed start, restarts itself): `tools/install-bfl-smart-pack.ps1` builds it with the C# compiler already in Windows — nothing downloaded.
+- Setup: `docs/autoroute-push-setup.md`.
+- New `server/autoroute.py`, `tools/autoroute-push.ps1`, `tools/install-bfl-smart-pack.ps1`, `docs/autoroute-push-setup.md`; `server/app.py`, `static/fg.html`, `static/sw.js`. Backups of the previous files in `Claude outputs/b642-backup`.
+
+## CMMS b641 — 2026-12-08 (Checklist sheet marks the electrical points)
+- The checklist sheet now shows **⚡ ไฟฟ้า / Electrical** beside every point Central Electrical answers. Without it, the two cleaning points added by b639 — one for the plant crew, one for electrical — looked like the same line twice.
+- `server/pm.py`, `static/index.html`, `static/sw.js`.
+
+## CMMS b640 — 2026-12-08 (Old PM reports: empty cleaning row)
+- Finished PMs that were never asked the cleaning point now show it as an **empty row at the end** of the checklist — no OK, no NG, no note — on the printed PM sheet and in the job's checklist view, so old and new reports have the same layout. All three plants; the electrical copy only on PMs that had electrical points.
+- The row is never ticked and is not counted: "รวม N รายการ", OK and NG stay what the technician was given and answered. Nothing is written to the database.
+- PDFs already filed in the report archive keep their old copy until printed again.
+- `server/pm.py`, `server/pmreport.py`, `static/index.html`, `static/sw.js`.
+
+## CMMS b639 — 2026-12-08 (Cleaning point on every checklist, mechanical and electrical)
+- At the next server start, once: **การเคลียร์สิ่งแปลกปลอม/ความสะอาดก่อนส่งมอบทุกครั้งหลังเสร็จงาน** (every run, method เช็ค/ทำ) is added at the end of every checklist that does not have it — all 50 BFL sheets, and the few BFLFP / BFLPC sheets that missed it. A sheet with electrical points also gets an **electrical copy**, so Central Electrical confirms cleaning after its own work. Each addition is in the checklist's change history as "system (b639)".
+- On a PM, each team is asked only for its own copy: a mechanical-only PM gets the mechanical one, an electrical-only PM the electrical one, a PM with both gets both. An answer already given is always kept.
+- Tested on a copy of the database: 122 points added (BFL 50 + 33 electrical, BFLFP 2, BFLPC 1 + 36 electrical); mixed, mechanical-only and electrical-only PMs each showed the right copies.
+- Finished PM records are not changed.
+- `server/db.py`, `server/pm.py`.
+
+## CMMS b638 — 2026-12-08 (Checklist-group picker lists every group)
+- The checklist-group dropdown (PM › Checklists, and the sheet opened from Assets / the PM calendar) offered only the machine's own group and up to 10 whose names look alike — for AC1ACS01 just AIR COMPRESSOR, AIR CONDITIONER SYSTEM, AIR DRYER, AIR LOCK, CONDITIONER, RO SYSTEM. It now lists **Suggested for this machine** first, then **All checklist groups** of the plant, A–Z. The "not yet grouped" placeholder is left out.
+- Picking a group still waits for Save and the confirm pop-up (b635).
+- `server/pm.py`, `static/index.html`, `static/sw.js`.
+
+## CMMS b637 — 2026-12-08 (Unsaved-changes pop-up: wider, buttons in one row)
+- The pop-up is wider (up to 640 px) so **Stay on this page · Leave without saving · Save and continue** sit side by side in one row; on a phone they still wrap.
+- `static/index.html`, `static/sw.js`.
+
+## CMMS b636 — 2026-12-08 (Checklist sheet: a pop-up whenever you leave with unsaved changes)
+- Leaving a checklist sheet that has unsaved changes — any menu item, Apps, Sign out, switching plant, the ‹ back button, another machine (search, Prev / Next) — now opens a pop-up listing the unsaved changes, with **บันทึกแล้วไปต่อ / Save and continue**, **ออกโดยไม่บันทึก / Leave without saving** and **อยู่หน้านี้ / Stay on this page**.
+- Closing or reloading the browser tab with unsaved changes shows the browser's own "Leave site?" warning.
+- No pop-up when nothing has changed.
+- `static/index.html`, `static/sw.js`.
+
+## CMMS b635 — 2026-12-08 (Checklists page: group dropdown waits for Save too)
+- b633 covered the sheet opened from Assets / the PM calendar, but **PM › Checklists** has its own group dropdown at the top, and it still re-linked the machine the moment a group was picked. It now works like the rest: the change waits under the orange bar, and **Save** shows the confirm list.
+- Moving to another machine (search box, Prev / Next) with unsaved changes asks first.
+- Under the sheet header a short line now says that frequency and group changes are only saved after Save and confirm, so nobody expects them to save by themselves.
+- `static/index.html`, `static/sw.js`.
+
+## CMMS b634 — 2026-12-08 (Reports: search after you finish typing)
+- The search boxes on the Reports page (issued reports, and the PM reports list) filtered on every key press — the list redrew under you and Thai typing broke mid-word. They now search once you stop typing for 0.8 s, or straight away on **Enter**; while the Thai keyboard is still composing a character nothing happens. The cursor stays in the box.
+- `static/index.html`, `static/sw.js`.
+
+## CMMS b633 — 2026-12-08 (Checklist sheet: Save button and a confirm list)
+- On a machine's checklist sheet, clicking a frequency box (Week / 1M / 3M / 6M / 1Y), clicking the coloured number, or picking another checklist for the machine used to save **immediately**, with nothing to catch a slip. These changes now wait on the page under an orange bar "✎ N unsaved changes" with **Discard** and **💾 Save**.
+- **Save** opens a confirm pop-up listing every change — "#7 … Frequency: Weekly → 1 month", "ET1ETD01 uses the checklist: SEWING MACHINE → EXTRUDER" — and, when a frequency changes on a checklist shared by several machines, how many and which. Nothing is written until **Confirm and save**.
+- Leaving the sheet with unsaved changes asks first.
+- Re-linking a machine to another checklist is now recorded in the asset log, table `asset_log`, action `pm_sheet` — readable in System settings › Database (who, when, from which checklist to which) — a wrong link changes every PM the machine gets, so it must be traceable.
+- The full **Edit checklist** mode already worked this way and is unchanged.
+- `server/pm.py`, `static/index.html`, `static/sw.js`.
+
+## CMMS b632 — 2026-12-08 (PM sheet: blank rows numbered after the last point)
+- The grey blank rows under the checklist on the printed PM sheet were numbered from the count of points, so a PM with points 1-5 and 7 printed a second, grey "7". They now carry on from the highest point number (8, 9 …).
+- `server/pmreport.py`.
+
+## CMMS b631 — 2026-12-08 (withdrawn)
+- The "missed" line on old PM records was tried and taken out the same day: old PM records show exactly what was recorded, as before. Only b630 stays — "every run" points are on every PM from now on.
+
+## CMMS b630 — 2026-12-08 ("Every run" checklist points now reach every PM)
+- A checklist point marked **ทุกครั้งที่ปฏิบัติงาน / every run** — e.g. การเคลียร์สิ่งแปลกปลอม/ความสะอาดก่อนส่งมอบทุกครั้งหลังเสร็จงาน — was only asked by an "every run" PM job, which the plan never raises, so it never appeared on a technician's checklist. It is now added to **every PM job of that machine, whatever its frequency** (weekly, monthly, 3/6-month, yearly).
+- It goes with whoever does the PM: on a PM whose own points are all electrical, Central Electrical answers it; otherwise the plant technician does.
+- PMs already started or finished keep the list they were worked from — their records are not changed. Jobs not started yet pick the point up automatically.
+- `server/pm.py`.
+
+## CMMS b629 — 2026-12-08 (Checklist header: the right company per plant)
+- The PM checklist sheet on screen (Assets › PM sheet, and PM › "+ New group") had BFLFP's name written in — "บริษัท บลูฟาโล่ ฟู้ด โปรดักส์ จำกัด" — so BFLPC and BFL sheets showed the wrong company. The header now follows the plant you are working in: BFL "บริษัท บลูฟาโล่ จำกัด", BFLFP "บริษัท บลูฟาโล่ ฟู้ด โปรดักส์ จำกัด", BFLPC "บริษัท บลูฟาโล่ เพ็ทแคร์ จำกัด" — the same names the printed PM / repair forms already used.
+- `static/index.html`, `static/sw.js`.
+
 ## CMMS b628 — 2026-12-06 (LINE packing card sent twice)
 - The daily LINE packing card could arrive twice. Its once-a-day flag (`auto_day` in line.json) is checked by every copy of the server on its own, so when two copies run at once — the Windows service plus one started by hand or from VS Code — both found "not sent yet" in the same minute and both pushed it. The day is now claimed with a file created atomically on disk (`data/line-report-<day>.claim`); only the first copy sends, the other skips. Claims older than 14 days are removed.
 - "Send now" on the LINE page is not affected — it always sends when pressed.

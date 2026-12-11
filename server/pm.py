@@ -518,10 +518,23 @@ async def assign(req: Request):
         raise HTTPException(400, "machine_id required")
     with closing(db()) as c:
         _ensure(c)
+        # b633: who moved a machine to another checklist, and from which — a wrong link
+        # silently changes every PM the machine gets, so it has to be traceable
+        old = _match_all(c, fac).get(int(mid))
         c.execute("DELETE FROM pm_members WHERE machine_id=?", (mid,))
         if tid:
             c.execute("INSERT INTO pm_members(template_id,machine_id,factory_id) VALUES(?,?,?)", (tid, mid, fac))
+        try:
+            if old != (int(tid) if tid else None):
+                nm = lambda t: ((c.execute("SELECT machine_type FROM pm_templates WHERE id=?", (t,)).fetchone()
+                                 or {"machine_type": ""})["machine_type"] if t else "")
+                m = c.execute("SELECT code,name FROM machines WHERE id=?", (mid,)).fetchone()
+                _asset_log(c, fac, int(mid), m["code"] if m else "", m["name"] if m else "", "pm_sheet",
+                           {"from": nm(old), "to": nm(tid)}, u)
+        except Exception as e:
+            _log.warning("[pm] assign log: %s", e)
         c.commit()
+        _MATCH_CACHE.pop(fac, None)
     return {"ok": True}
 
 
@@ -841,6 +854,15 @@ async def machine_template(req: Request):
         namematch = [{"id": z[1], "machine_type": z[2], "score": z[0]} for z in scored[:10]
                      if z[0] > 0 and z[1] not in member_ids]
         candidates = members + namematch
+        # b638: every other checklist of the plant too — the picker offered only the ~10
+        # whose names look alike, so a machine could not be put on a group with another
+        # name. They come after the suggestions, alphabetically, flagged "other".
+        from .pm_import_master import PENDING as PENDING_NAME   # the "not yet grouped" placeholder
+        _seen = {x["id"] for x in candidates}
+        candidates += sorted(({"id": t["id"], "machine_type": t["machine_type"], "score": 0, "other": True}
+                              for t in c.execute("SELECT id,machine_type FROM pm_templates WHERE factory_id=?", (fac,))
+                              if t["id"] not in _seen and (t["machine_type"] or "") != PENDING_NAME),
+                             key=lambda x: (x["machine_type"] or "").lower())
         chosen = None
         if force:
             chosen = c.execute("SELECT id,machine_type,form_no FROM pm_templates WHERE id=? AND factory_id=?",
@@ -852,7 +874,7 @@ async def machine_template(req: Request):
         tpl = None
         if chosen:
             items = [dict(x) for x in c.execute(
-                "SELECT id,seq,item,normal_status,method,freq,img FROM pm_items WHERE template_id=?"
+                "SELECT id,seq,item,normal_status,method,freq,img,COALESCE(elec,0) elec FROM pm_items WHERE template_id=?"
                 + ACTIVE_ITEM + " ORDER BY seq", (chosen["id"],))]
             marks = {}
             for r in c.execute("SELECT item_id,cell FROM pm_marks WHERE machine_id=?", (mid,)):
@@ -1380,8 +1402,12 @@ async def add_asset(req: Request):
         raise HTTPException(400, "asset ID (code) required")
     with closing(db()) as c:
         _ensure(c)
-        if c.execute("SELECT 1 FROM machines WHERE code=? AND factory_id=?", (code, fac)).fetchone():
-            raise HTTPException(400, "asset ID already exists")
+        # b647: same ID in this plant, active or retired, whatever the case or spaces
+        dup = c.execute("SELECT code,name FROM machines WHERE UPPER(TRIM(code))=UPPER(?) AND factory_id=?",
+                        (code, fac)).fetchone()
+        if dup:
+            raise HTTPException(400, f"รหัส {dup['code']} มีอยู่แล้วในโรงงานนี้ ({dup['name'] or ''}) — ใช้รหัสอื่น / "
+                                     f"Asset ID {dup['code']} already exists in this plant")
         # b471 — the checklist group is settled when the asset is added:
         #   "auto"  → the name match (the suggestion shown in the dialog)
         #   "none"  → no group yet; it waits in the "+ New group" list
@@ -2960,9 +2986,14 @@ def _live_items(c, job):
     tid = _match_all(c, fac).get(job["machine_id"])
     if not tid:
         return freq, []
+    # b630: an "every run" item (ทุกครั้งที่ปฏิบัติงาน — e.g. clearing foreign matter and
+    # cleaning before hand-over) belongs on EVERY PM of the machine, whatever its frequency.
+    # It used to be asked only by an "every run" job, which the PM plan never raises, so
+    # the point never reached a technician's checklist at all.
     return freq, [dict(r) for r in c.execute(
         "SELECT id,seq,item,normal_status,method,img,freq FROM pm_items"
-        " WHERE template_id=? AND freq=?" + ACTIVE_ITEM + " ORDER BY seq", (tid, freq))]
+        " WHERE template_id=? AND (freq=? OR freq='each_op')" + ACTIVE_ITEM + " ORDER BY seq",
+        (tid, freq))]
 
 
 def snapshot_job_items(c, job):
@@ -3008,7 +3039,7 @@ def job_checklist(c, job):
         _ensure(c)
         freq = _job_freq(c, job)
         rows = [dict(r) for r in c.execute(
-            "SELECT item_id id,seq,item,normal_status,method,img FROM pm_job_items"
+            "SELECT item_id id,seq,item,normal_status,method,img,freq FROM pm_job_items"
             " WHERE job_id=? ORDER BY seq, id", (job["id"],))]
         frozen = bool(rows)
         if not rows:
@@ -3035,6 +3066,8 @@ def job_checklist(c, job):
                         "img": r["img"] or "",
                         "result": a.get("result") or "", "remark": a.get("remark") or "",
                         "tech_name": a.get("tech_name") or "", "at": a.get("at") or ""})
+        _fq = {r["id"]: (r.get("freq") or "") for r in rows}
+        _fin = (job.get("status") or "") in ("Done", "ServiceCompleted")
         # b413: which points are electrical — the Central Engineering team's, not the
         # plant technician's. Read live from the item, so a sheet re-uploaded with its
         # yellow marks applies to jobs already raised.
@@ -3045,14 +3078,80 @@ def job_checklist(c, job):
             ELX = set()
         for i in out:
             i["elec"] = 1 if i["item_id"] in ELX else 0
-        done = sum(1 for i in out if i["result"] in (RESULT_OK, RESULT_NG))
-        ng = [i for i in out if i["result"] == RESULT_NG]
-        gen = [i for i in out if not i["elec"]]
-        el = [i for i in out if i["elec"]]
+        # b643: the "every run" point (cleaning before hand-over) is ONE point common to both
+        # teams. A PM with plant (mechanical) points: the plant technician answers it. An
+        # electrical-only PM: Central Electrical answers it. An answer already given stays.
+        _own = [i for i in out if _fq.get(i["item_id"]) != "each_op"]
+        if _own:
+            _m = any(not i["elec"] for i in _own)
+            _e = any(i["elec"] for i in _own)
+            _eo = [i for i in out if _fq.get(i["item_id"]) == "each_op"]
+            if _eo and _e and not _m and not any(i["elec"] for i in _eo):
+                for i in _eo:                    # no electrical copy on this sheet yet
+                    i["elec"] = 1
+            else:
+                out = [i for i in out if _fq.get(i["item_id"]) != "each_op" or i["result"]
+                       or (_e if i["elec"] else _m)]
+        # b640: a FINISHED PM that was never asked the cleaning point ("every run") shows it
+        # as an empty row at the end — no OK, no NG, no note — so old and new sheets have the
+        # same layout. Never ticked, and not counted in the job's totals: the record still
+        # says what the technician was given and answered. Electrical copy only when the PM
+        # had electrical points, as on new PMs.
+        if _fin:
+            for i in out:
+                if _fq.get(i["item_id"]) == "each_op" and not i["result"]:
+                    i["hist_blank"] = 1
+            try:
+                _own2 = [i for i in out if _fq.get(i["item_id"]) != "each_op"]
+                _m2 = any(not i["elec"] for i in _own2) or not _own2
+                _e2 = any(i["elec"] for i in _own2)
+                _have = {i["item_id"] for i in out}
+                _sides = {i["elec"] for i in out if _fq.get(i["item_id"]) == "each_op"}
+                _fac2 = c.execute("SELECT factory_id FROM machines WHERE id=?", (job["machine_id"],)).fetchone()
+                _tid2 = _match_all(c, _fac2["factory_id"] if _fac2 else 2).get(job["machine_id"])
+                if _tid2:
+                    for r in c.execute("SELECT id,seq,item,method,COALESCE(elec,0) elec FROM pm_items WHERE template_id=?"
+                                       " AND freq='each_op'" + ACTIVE_ITEM + " ORDER BY seq", (_tid2,)).fetchall():
+                        el2 = 1 if r["elec"] else 0
+                        # b643: the common point shows on every old PM; an old electrical
+                        # copy (switched off now anyway) only where the PM was electrical
+                        if r["id"] in _have or el2 in _sides or (el2 and not _e2):
+                            continue
+                        _sides.add(el2)
+                        out.append({"item_id": r["id"], "seq": r["seq"], "item": r["item"] or "", "normal": "",
+                                    "method": r["method"] or "", "img": "", "result": "", "remark": "",
+                                    "tech_name": "", "at": "", "elec": el2 or (1 if (_e2 and not any(
+                                        not i["elec"] for i in _own2)) else 0), "hist_blank": 1})
+            except Exception as e:
+                _log.warning("[pm] cleaning row for job %s: %s", job.get("id"), e)
+            if not out:
+                return None
+        # b645: an admin's confirmation of that empty row (System settings › Cleaning-point
+        # review). It shows as OK on the sheet; who confirmed it and when is kept in pm_retro
+        # and in the audit log (System settings › Audit), not printed on the sheet.
+        if any(i.get("hist_blank") for i in out):
+            try:
+                _ensure_retro(c)
+                _rc = {r["item_id"]: dict(r) for r in c.execute(
+                    "SELECT item_id,by_name,at FROM pm_retro WHERE job_id=?", (job["id"],))}
+                for i in out:
+                    rr = _rc.get(i["item_id"]) if i.get("hist_blank") else None
+                    if rr:
+                        i.pop("hist_blank", None)
+                        i.update(result=RESULT_OK, retro=1, retro_by=rr["by_name"] or "", retro_at=rr["at"] or "")
+            except Exception as e:
+                _log.warning("[pm] retro for job %s: %s", job.get("id"), e)
+        _cnt = [i for i in out if not i.get("hist_blank")]
+        if not _cnt:
+            return None                      # no recorded checklist at all: as before b640
+        done = sum(1 for i in _cnt if i["result"] in (RESULT_OK, RESULT_NG))
+        ng = [i for i in _cnt if i["result"] == RESULT_NG]
+        gen = [i for i in _cnt if not i["elec"]]
+        el = [i for i in _cnt if i["elec"]]
         _ans = lambda i: i["result"] in (RESULT_OK, RESULT_NG)        # noqa: E731
         _nor = lambda i: i["result"] == RESULT_NG and not (i["remark"] or "").strip()  # noqa: E731
         res = {"freq": freq, "label": FREQ_LABEL.get(freq, freq), "items": out,
-               "total": len(out), "done": done, "ng": len(ng), "frozen": frozen,
+               "total": len(_cnt), "done": done, "ng": len(ng), "frozen": frozen,
                # what still stands between the PLANT crew and the Stop button — the
                # electrical points are not theirs to answer, so they do not block it
                "missing": [i["seq"] for i in gen if not _ans(i)],
@@ -3132,6 +3231,18 @@ async def save_job_checklist(jid: int, req: Request):
             ELX = _elx(c, [it.get("item_id") for it in items if str(it.get("item_id") or "").isdigit()])
         except Exception:
             ELX = set()
+        # b658: whose point it is comes from the job's own checklist, the same rule the screens use.
+        # The common cleaning point ("every run", b643) is Central Electrical's on an electrical-only
+        # PM although its pm_items row is not marked electrical — read raw, CE could never answer it
+        # ("this point is the plant technicians'") and the electrical part could never be submitted.
+        try:
+            _cl = job_checklist(c, job)
+            if _cl:
+                _side = {int(i["item_id"]): bool(i.get("elec")) for i in _cl.get("items", [])
+                         if str(i.get("item_id") or "").isdigit()}
+                ELX = {k for k, v in _side.items() if v} | {k for k in ELX if k not in _side}
+        except Exception as e:
+            _log.warning("[pm] checklist sides for job %s: %s", jid, e)
         if ce_side is not None:
             bad = [it for it in items if str(it.get("item_id") or "").isdigit()
                    and ((int(it["item_id"]) in ELX) != ce_side)]
@@ -3236,3 +3347,118 @@ def _as_ac(req, u):
     """b601: see elec.as_ac — the admin's ❄️ Air-con Planning view."""
     from .elec import as_ac
     return as_ac(req, u)
+
+
+
+# ═══ b645 — Cleaning-point review: an admin confirms the empty cleaning row on old PMs ═══
+# Finished PMs from before b630 were never asked the "every run" cleaning point; since b640
+# they print it as an empty row. Where management has approved it, an admin confirms those
+# rows here. Each confirmation is stored apart from the technician's answers (pm_results is
+# never touched) and shows as OK on the sheet. Who confirmed it, when, and from which PC is
+# in the audit log (pm_retro is an audited table); it can be undone, and the undo is logged too.
+def _ensure_retro(c):
+    c.execute("""CREATE TABLE IF NOT EXISTS pm_retro(id INTEGER PRIMARY KEY AUTOINCREMENT,
+        job_id INTEGER, item_id INTEGER, factory_id INTEGER, by_id INTEGER, by_name TEXT, at TEXT,
+        jobid TEXT DEFAULT '', machine TEXT DEFAULT '', item TEXT DEFAULT '')""")
+
+
+def _thd(ts):
+    """'2026-12-09 02:30:00' → '09/12/2569' (Thai year, as on the sheets)."""
+    try:
+        y, m, d = str(ts)[:10].split("-")
+        return f"{d}/{m}/{int(y) + 543}"
+    except Exception:
+        return str(ts or "")[:10]
+
+
+def _retro_rows(c, fac, d_from, d_to, want):
+    """Finished PMs of one plant done in the window, with their cleaning row: want='open'
+    those still empty, want='done' those an admin confirmed."""
+    out = []
+    for r in c.execute(
+            "SELECT j.* FROM jobs j JOIN machines m ON m.id=j.machine_id"
+            " WHERE j.jobtype='PM' AND j.status IN ('Done','ServiceCompleted') AND m.factory_id=?"
+            " AND COALESCE(j.done_at,j.created_at) >= ? AND COALESCE(j.done_at,j.created_at) <= ?"
+            " ORDER BY COALESCE(j.done_at,j.created_at) DESC LIMIT 3000",
+            (fac, d_from + " 00:00:00", d_to + " 23:59:59")).fetchall():
+        j = dict(r)
+        cl = job_checklist(c, j)
+        if not cl:
+            continue
+        pick = [i for i in cl["items"] if (i.get("hist_blank") if want == "open" else i.get("retro"))]
+        if not pick:
+            continue
+        m = c.execute("SELECT code,name FROM machines WHERE id=?", (j["machine_id"],)).fetchone()
+        out.append({"id": j["id"], "jobid": j.get("jobid") or "", "done_at": j.get("done_at") or "",
+                    "freq": cl.get("label") or "", "code": m["code"] if m else "", "name": m["name"] if m else "",
+                    "tech": next((i["tech_name"] for i in cl["items"] if i.get("tech_name") and not i.get("retro")), ""),
+                    "items": [{"item_id": i["item_id"], "seq": i["seq"], "item": i["item"],
+                               "by": i.get("retro_by", ""), "at": i.get("retro_at", "")}
+                              for i in pick]})
+    return out
+
+
+@router.get("/retro")
+async def retro_list(req: Request, d_from: str = "", d_to: str = "", show: str = "open"):
+    u = require_role(req, "admin")
+    fac = _fac(u)
+    d_to = (d_to or today())[:10]
+    d_from = (d_from or (date.fromisoformat(d_to) - timedelta(days=90)).isoformat())[:10]
+    import asyncio
+
+    def run():
+        with closing(db()) as c:
+            _ensure(c)
+            _ensure_retro(c)
+            return _retro_rows(c, fac, d_from, d_to, "done" if show == "done" else "open")
+    rows = await asyncio.to_thread(run)
+    return {"from": d_from, "to": d_to, "show": show, "rows": rows}
+
+
+@router.post("/retro/confirm")
+async def retro_confirm(req: Request):
+    """{job_ids:[…]} — confirm the empty cleaning row on these finished PMs."""
+    u = require_role(req, "admin")
+    fac = _fac(u)
+    b = await req.json()
+    ids = [int(x) for x in (b.get("job_ids") or []) if str(x).isdigit()][:3000]
+    who = u.get("name") or u.get("username") or "admin"
+    n = 0
+    with closing(db()) as c:
+        _ensure(c)
+        _ensure_retro(c)
+        for jid in ids:
+            r = c.execute("SELECT j.* FROM jobs j JOIN machines m ON m.id=j.machine_id"
+                          " WHERE j.id=? AND m.factory_id=? AND j.jobtype='PM'"
+                          " AND j.status IN ('Done','ServiceCompleted')", (jid, fac)).fetchone()
+            if not r:
+                continue
+            cl = job_checklist(c, dict(r))
+            for i in (cl or {}).get("items", []):
+                if i.get("hist_blank"):
+                    m = c.execute("SELECT code FROM machines WHERE id=?", (r["machine_id"],)).fetchone()
+                    c.execute("INSERT INTO pm_retro(job_id,item_id,factory_id,by_id,by_name,at,jobid,machine,item)"
+                              " VALUES(?,?,?,?,?,?,?,?,?)", (jid, i["item_id"], fac, u.get("id"), who, now(),
+                              r["jobid"] or "", m["code"] if m else "", i.get("item") or ""))
+                    n += 1
+        c.commit()
+    _log.info("[pm] cleaning point confirmed retroactively on %d rows of %d PMs by %s", n, len(ids), who)
+    return {"ok": True, "rows": n}
+
+
+@router.post("/retro/undo")
+async def retro_undo(req: Request):
+    """{job_ids:[…]} — take an admin's confirmation back off these PMs."""
+    u = require_role(req, "admin")
+    fac = _fac(u)
+    b = await req.json()
+    ids = [int(x) for x in (b.get("job_ids") or []) if str(x).isdigit()][:3000]
+    with closing(db()) as c:
+        _ensure_retro(c)
+        n = 0
+        for jid in ids:
+            n += c.execute("DELETE FROM pm_retro WHERE job_id=? AND factory_id=?", (jid, fac)).rowcount
+        c.commit()
+    _log.info("[pm] retroactive cleaning confirmation undone on %d rows by %s", n,
+              u.get("name") or u.get("username") or "admin")
+    return {"ok": True, "rows": n}
