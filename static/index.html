@@ -2061,7 +2061,7 @@ const patch=(u,b,o)=>api(u,{method:'PATCH',body:JSON.stringify(b),...(o||{})});
 const isNetErr=e=>{const m=(e&&e.message)||'';return m==='offline'||m==='timeout';};
 const esc=s=>(s||'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
 const P=['','ปกติ','เร่ง','ด่วน!'];
-const UIBUILD='b663';
+const UIBUILD='b664';
 /* b391 — the sliding shape under the selected tab. Every screen redraws its tabs from
    scratch, so the shape is added after each draw: it starts where the previous tab was
    (remembered per tab set) and slides to the new one; the content after the tabs slides
@@ -13431,7 +13431,9 @@ async function jdDeptSave(){
   if(r.to_ce)alert((TH?'บันทึกแล้ว — งานนี้ย้ายไปทีมไฟฟ้าส่วนกลาง (Central Electrical)':'Saved — this job now goes to the Central Electrical team')
     +(r.moved?(TH?'\nนำออกจากทีมช่างของโรงงานแล้ว (ยังไม่ได้เริ่มงาน)':'\nTaken off the plant crew (not started yet).'):'')
     +(r.kept?(TH?'\nงานเริ่มแล้ว — ยังอยู่กับทีมช่างโรงงานจนเสร็จ ทีมไฟฟ้ากลางได้รับแจ้งแล้ว':'\nAlready started — it stays with the plant crew to finish; Central Electrical has been told.'):''));
-  if(r.to_ac)alert(TH?'บันทึกแล้ว — งานนี้ย้ายไปทีมแอร์ส่วนกลาง (Central Air Conditioning)':'Saved — this job now goes to the Central Air Conditioning team');
+  if(r.to_ac)alert((TH?'บันทึกแล้ว — งานนี้ย้ายไปทีมแอร์ส่วนกลาง (Central Air Conditioning)':'Saved — this job now goes to the Central Air Conditioning team')
+    +(r.moved?(TH?'\nนำออกจากทีมช่างของโรงงานแล้ว (ยังไม่ได้เริ่มงาน)':'\nTaken off the plant crew (not started yet).'):'')
+    +(r.kept?(TH?'\nงานเริ่มแล้ว — ยังอยู่กับทีมช่างโรงงานจนเสร็จ ทีมแอร์ได้รับแจ้งแล้ว':'\nAlready started — it stays with the plant crew to finish; the air-con team has been told.'):''));   // b664
 }
 async function renderDetail(id){
   stopPoll();
