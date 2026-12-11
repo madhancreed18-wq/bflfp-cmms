@@ -1,6 +1,11 @@
 # Changelog — BFLFP CMMS
 All notable changes. Format: version · date · changes. Newest on top.
 
+## CMMS b664 — 2026-12-11 (Utility jobs go to the air-con team)
+- Corrective work (CM / BD / Improve) whose Department is **Utility** now belongs to the Central Air Conditioning team, like Air Conditioning: it shows in ❄️ Air-con Planning (Air-con jobs, CM Plan, board) and leaves the mechanical planners' / Central Electrical's lists (elec.AC_TRADES).
+- Setting a job's Department to Utility or Air Conditioning: if a plant crew has it and nobody has started it, it is taken off that crew (back to Reported, no lead) and the crew is told; started work stays with the crew to finish and the AC planners are told (same rule as Electrical, b657).
+- PMs unchanged (an AC PM is still one on an air-con PM sheet).
+
 ## CMMS b663 — 2026-12-11 (admin's Mechanical › Jobs shows mechanical work only)
 - An admin's Jobs list had no filter, so electrical CM / BD jobs (Central Electrical's, e.g. HRM-2612-003/004) showed under Mechanical. Now in Mechanical › Jobs, Assigned jobs, Planning and CM Plan the admin's screens ask with ?mech=1 and the server (elec.as_ac) answers what a plant planner sees: electrical CM / BD at the Central Electrical plants and air-con work are left out. PMs stay (shared plant + electrical points).
 - Electrical jobs stay in ⚡ Electrical Planning › Electrical jobs; air-con in ❄️ Air-con Planning.
