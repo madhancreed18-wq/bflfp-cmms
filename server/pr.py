@@ -116,6 +116,7 @@ CENT = Decimal("0.01")
 VAT_RATE = Decimal("0.07")
 MAX_ITEMS = 50
 MAX_FILE = 10 * 1024 * 1024
+MAX_SCAN_PAGES = 5          # photos of one quotation read together (pr_scanner.MAX_OCR_PAGES)
 FILE_TYPES = {
     ".pdf": ("application/pdf", b"%PDF-"),
     ".jpg": ("image/jpeg", b"\xff\xd8\xff"),
@@ -496,7 +497,7 @@ async def me(req: Request):
             "companies": cos, "departments": deps,
             "statuses": STATUSES, "purposes": PURPOSES, "pr_statuses": PR_STATUSES,
             "po_statuses": PO_STATUSES, "payment_methods": PAYMENT_METHODS, "requesters": people, "signers": pickable, "has_signature": has_sign, "sign_slots": SIGN_SLOTS, "roles": ROLE_LABELS, "vat_rate": str(VAT_RATE),
-            "max_file_mb": MAX_FILE // (1024 * 1024)}
+            "max_file_mb": MAX_FILE // (1024 * 1024), "max_scan_pages": MAX_SCAN_PAGES}
 
 
 # ---------------------------------------------------------------- list
@@ -1239,16 +1240,67 @@ async def get_file(req: Request, rid: int, kind: str):
 
 
 # ---------------------------------------------------------------- quotation scan
+def _photo_pages(files):
+    """The photos of one quotation, in page order, as raw JPG / PNG bytes."""
+    if not isinstance(files, list) or not files:
+        raise _bad("ยังไม่มีรูป (no photos)")
+    if len(files) > MAX_SCAN_PAGES:
+        raise _bad(f"ถ่ายได้สูงสุด {MAX_SCAN_PAGES} หน้า (max {MAX_SCAN_PAGES} pages)")
+    pages = []
+    for f in files:
+        name, ext, raw = _decode(f if isinstance(f, dict) else {})
+        if ext == ".pdf":
+            raise _bad("อ่านหลายหน้ารับเฉพาะรูป JPG / PNG (photos only)")
+        pages.append(raw)
+    return pages
+
+
+async def _photos_pdf(pages):
+    """The photos joined into one PDF, as a file the page can attach: {name, data}."""
+    from . import pr_scanner
+    try:
+        pdf = await asyncio.to_thread(pr_scanner.photos_to_pdf, pages)
+    except pr_scanner.ScanFailed as e:
+        raise _bad(str(e), 422)
+    except pr_scanner.ScannerUnavailable as e:
+        raise _bad(str(e), 503)
+    if len(pdf) > MAX_FILE:
+        raise _bad(f"รวมรูปเป็น PDF แล้วเกิน {MAX_FILE // (1024 * 1024)} MB จึงแนบไม่ได้ (PDF too big)")
+    return {"name": f"quotation-{len(pages)}-pages.pdf",
+            "data": "data:application/pdf;base64," + base64.b64encode(pdf).decode()}
+
+
+@router.post("/photos-pdf")
+async def photos_pdf(req: Request):
+    """Join photos of a quotation into one PDF to attach (used when the photos were not scanned)."""
+    ctx(req, "create")
+    b = await req.json()
+    return {"ok": True, "file": await _photos_pdf(_photo_pages(b.get("files")))}
+
+
 @router.post("/scan")
 async def scan(req: Request):
     """Read a quotation (PDF / image) and suggest the form values. Nothing is saved."""
+    """Body: one file {name, data}, or several photos of one quotation {files: [{name, data}, ...]}
+    in page order. Photos are read together as one document, and two or more come back joined
+    into one PDF ("file": {name, data}) for the page to attach when the request is saved."""
     ctx(req, "create")
     b = await req.json()
-    name, ext, raw = _decode(b)
     from . import pr_scanner
+    tess = os.environ.get("TESSERACT_CMD", "")
+    files, combined = b.get("files"), None
     try:
-        text, method, warnings = await asyncio.to_thread(
-            pr_scanner.extract_text, raw, ext, os.environ.get("TESSERACT_CMD", ""))
+        if isinstance(files, list) and files:
+            pages = _photo_pages(files)
+            text, method, warnings = await asyncio.to_thread(pr_scanner.extract_photos, pages, tess)
+            if len(pages) > 1:
+                try:
+                    combined = await _photos_pdf(pages)
+                except HTTPException as e:
+                    warnings = warnings + [str(e.detail)]
+        else:
+            name, ext, raw = _decode(b)
+            text, method, warnings = await asyncio.to_thread(pr_scanner.extract_text, raw, ext, tess)
     except pr_scanner.ScannerUnavailable as e:
         raise _bad(str(e), 503)
     except pr_scanner.ScanFailed as e:
@@ -1258,7 +1310,12 @@ async def scan(req: Request):
             "SELECT id, company_name FROM pr_suppliers WHERE COALESCE(active,1)=1")]
     res = pr_scanner.parse_quotation(text, sups, MAX_ITEMS)
     res["warnings"] = warnings + res["warnings"]
-    return {"ok": True, "method": method, **res}
+    out = {"ok": True, "method": method, **res}
+    if isinstance(files, list) and files:
+        out["pages"] = len(files)
+    if combined:
+        out["file"] = combined
+    return out
 
 
 # ---------------------------------------------------------------- suppliers
