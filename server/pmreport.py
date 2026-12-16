@@ -291,6 +291,24 @@ def _sheet(j, style, width_mm):
                                    ("TOPPADDING", (0, 1), (-1, 1), 4),
                                    ("BOTTOMPADDING", (0, 1), (-1, 1), 4)]))
 
+    # b675: the electrical part's own photos, under the mechanical ones — only when taken
+    if j.get("img_elec1") or j.get("img_elec2"):
+        pics = Table([[pics],
+                      [Table([[Paragraph("รูปงานไฟฟ้า 1 (Electrical)", HC), Paragraph("รูปงานไฟฟ้า 2 (Electrical)", HC)],
+                              [photo(j.get("img_elec1")), photo(j.get("img_elec2"))]],
+                             colWidths=[width_mm / 2 * mm, width_mm / 2 * mm],
+                             style=TableStyle([("BOX", (0, 0), (-1, -1), .8, colors.black),
+                                               ("INNERGRID", (0, 0), (-1, -1), .4, colors.black),
+                                               ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#FEF3C7")),
+                                               ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                                               ("VALIGN", (0, 1), (-1, 1), "MIDDLE"),
+                                               ("TOPPADDING", (0, 1), (-1, 1), 4),
+                                               ("BOTTOMPADDING", (0, 1), (-1, 1), 4)]))]],
+                     colWidths=[width_mm * mm],
+                     style=TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                                       ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 1), (-1, 1), 0),
+                                       ("BOTTOMPADDING", (0, 0), (-1, 0), 2)]))
+
     when = Table([[Paragraph("วันที่ตามแผน", SB), Paragraph(_dmy(j.get("planned_date")), S),
                    Paragraph("เริ่มงาน", SB), Paragraph(_dmy(j.get("work_a")), S),
                    Paragraph("เสร็จงาน", SB), Paragraph(_dmy(j.get("work_b") or j.get("done_at")), S)],

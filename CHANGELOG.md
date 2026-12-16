@@ -1,6 +1,64 @@
 # Changelog — BFLFP CMMS
 All notable changes. Format: version · date · changes. Newest on top.
 
+## CMMS b675 — 2026-12-14 (Electrical PM: its own two photos)
+- The **⚡ Electrical PM** screen had no photo section, so the electrical technician could not attach a picture the way the mechanical team does on the job page. It now has **⚡ Electrical photos — 2 slots** (camera or gallery, same stamped caption as the other photos).
+- The slots are the electrical part's own (`img_elec1`, `img_elec2` on the PM job), apart from the mechanical team's before / after photos — **neither team can overwrite the other's**.
+- Who: the electrical technician (CE team, or the one the part is assigned to / who stopped it) adds and changes them until the planner approves the PM; after that only admin. Others see them read-only.
+- Shown on the electrical screen, the technician's job page and the planner's job page (marked ⚡ Electrical), and printed on the PM report under the mechanical photos — only when an electrical photo was taken.
+- Files: server/db.py (2 new columns, added on start-up), server/jobs.py, server/pmreport.py, static/index.html, static/sw.js.
+
+## CMMS b674 — 2026-12-14 (Dashboard: Maintenance analysis — is PM working?)
+- The **Completion %** card on the dashboard opens on a new **📊 Analysis** view; the old PM % / CM % line chart is one click away (**📈 Trend %**). The choice is remembered.
+- Selectors that work together: **Machines** A only (default) · B only · A & B · All jobs (incl. jobs with no machine), **Month** (follows the period picked at the top until another is chosen) and **Show** PM / CM / BD. Plant = the plant being worked in.
+- **Ⓐ Is PM working?** CM and BD raised per month as bars, PM on time % as a line (target 95%), month on month. Boxes compare the two newest full months: PM on time, CM, BD (and BD time), CM per 100 PM done, plus the CM trend over all full months (% a month).
+- **▲ / ▼ arrows** on every change against the month (or week) before — green when it moves the right way (PM up, CM / BD down), red when not. Part months (the month the system started, the current month) are hatched and not compared.
+- **Ⓑ Planned vs reactive** (PM done ÷ PM + CM + BD, target 80%), **Ⓒ machine by machine** (PM on time vs CM raised over the last three full months — red = PM done but CM still high: review the checklist / how the PM is done), **① running total / ② weekly + % / daily bars** for the month (Sundays hidden unless ticked), **③ BD Pareto** for the month, **⑤ open CM / BD by age**, **④ calendar** of the month.
+- Counted like the rings: PM on its due date, on time = by the end of its week / month; CM / BD on the day raised; Cancelled / Rejected and KPI-excluded jobs left out. BD time here is clock time report → done (the rings use operating hours), so it reads higher.
+- A warning shows how many CM / BD jobs have no machine attached (they cannot be counted under A / B).
+- New endpoint `GET /api/kpi/analysis?crit=A|B|AB|ALL` in `server/kpi.py`; `static/index.html`, `static/sw.js`.
+
+## CMMS b673 — 2026-12-14 (Packing dashboard + LINE card: FG and SEMI apart)
+- The packing totals are now **FG only**; **SEMI** (and WIP) is counted on its own, from the type picked on the pallet slip (Finished Goods / Semi / WIP). Old slips with no type count as FG.
+- **Packing dashboard:** the tiles show FG lots, FG pallets, FG bags and FG kg, plus a new **SEMI (แยก)** tile (kg, pallets, bags, lots). Shift cards show FG kg, with a "+ SEMI" line when there is any. The 5-day chart shows FG kg; the tooltip also gives SEMI. The lot table has a type column (FG / SEMI), FG lots first, and separate FG and SEMI total rows.
+- **LINE daily card:** the total stays FG + SEMI as before; the two parts are shown in brackets under it, **(FG … + SEMI …)**, and under each shift that has SEMI. Also in the notification text.
+- `server/fg.py` (`FG_SQL`, `_ptype`, `_pd_shift` returns `fg` / `so`), `server/linebot.py`, `static/fg.html`, `static/sw.js`.
+
+## CMMS b672 — 2026-12-12 (FG / Packing on a phone)
+- The phone's bottom bar only carried a fixed short list of pages, so Packing (and other FG functions) showed just "Pallet slips" and its dashboards, reports, override requests and Master Data could not be reached on a phone. Now: up to 5 pages show; with more, 4 plus a ☰ More button that lists every page (fg.html botMore).
+- Date boxes on phones: From / To sit side by side in two equal columns and never run off the screen (Pallet slips, report bars, Packing dashboard day picker).
+
+## CMMS b671 — 2026-12-12 (phone check after the menu changes)
+- Phone UI tested for operator, technician, CE / AC technician, planner, CE / AC planner, manager, admin (390 px, empty data): every role builds its menu and home page with no script error.
+- Fix: an admin's phone More page listed three sets of the same names (Jobs, Planning, …) once team names were dropped (b670) — each now starts with its menu: "Mech-Plan · Jobs", "⚡ Elec-Plan · Jobs", "❄️ Air-Con Plan · Jobs". Single-team users see plain names.
+
+## CMMS b670 — 2026-12-12 (Elec / Air-Con menus complete, plain names; chart month fix)
+- ⚡ Elec-Plan gets Dashboard (new: every KPI counted over Central Electrical's jobs and machines — elec.ce_scope_ids through the same middleware as the air-con dashboard) and Reports. ❄️ Air-Con Plan gets Project and Reports. Built by one list (teamPages) for admin, the CE planner and the AC planner.
+- Items inside the team menus have plain names (Jobs, Project, Planning, CM Plan, PM plan, Assigned jobs, Dashboard, Reports) — the menu name says the team.
+- Reports and Project are the plant's shared pages (not split by team yet).
+- Completion % chart: a typed range of 27+ days (e.g. 1–30 Nov) draws monthly points; the picked period is the last point wholly inside From–To (Nov, not the week starting Mon 30 Nov), so the comparison reads Oct → Nov.
+
+## CMMS b669 — 2026-12-12 (three team menus, one layout)
+- Top menus renamed: Mech-Plan, ⚡ Elec-Plan, ❄️ Air-Con Plan, side by side. Each opens with its Jobs list, then a divider, then in this order (where the team has the page): Project · Planning · CM plan · PM plan · Assigned jobs · Dashboard · Reports. Air-Con Plan keeps its Asset list at the end. Same in the side menu.
+- A fixed order (NAVTEAM) applied after any saved menu layout. The divider above Planning (b662) is gone.
+
+## CMMS b668 — 2026-12-12 (Completion % chart follows the period picked at the top)
+- The chart's own Weekly / Monthly switch is gone. Today / Week (or a typed range up to 31 days) draws weekly points; Month / Quarter / Half year / Year (or a longer range) draws monthly points.
+- History is still drawn (since the system started); the picked period is shaded, and the comparison boxes and the PM % / CM % figures beside the legend are for the picked period against the one before it (not always the latest).
+
+## CMMS b667 — 2026-12-12 (CM filter: 60 days + every unfinished CM)
+- All jobs (default window, no own From date) now also fetches CM jobs from the last 60 days and every UNFINISHED CM whatever its age (?cmx=1, rows marked _cmx). They stay hidden until the CM type chip is ticked, so the normal 30-day list and the other chips are unchanged; the CM chip's count includes them.
+- Works in Mechanical › Jobs, ⚡ Electrical jobs and ❄️ Air-con jobs (each still filtered to its own team).
+- Found by the stuck-jobs check: PRD-2611-002 / -011 / -015 (Reported, no technician, Nov) were in no planner list.
+
+## CMMS b666 — 2026-12-12 (who may change a job photo)
+- AFTER photos: the technician on the job (lead / helper) may change them while working AND after finishing, until the job is approved (status ServiceCompleted added). Done / cancelled / rejected: admin only.
+- BEFORE photos: the reporter may change them only ONCE (first picture + one change), before work starts. Counted from photo_meta (one row per upload); a slot filled before photo_meta counts as one.
+- Answer: the time stamped on a photo is the server's clock at upload, not the picture's EXIF. EXIF DateTimeOriginal is stored (photo_meta.exif_dt) and used to print "taken N days before the job" when it is a day or more older than the report.
+
+## CMMS b665 — 2026-12-12 (Back returns to the right menu tab)
+- Mechanical › Jobs → open a job → Back lit up ❄️ Air-con Planning. Jobs, ⚡ Electrical jobs and ❄️ Air-con jobs are all drawn by the same page function, and Back looked the tab up by function, finding Air-con jobs first. Each remembered screen now keeps the tab it was drawn under (RSTACK call .i), and Back returns to that tab and restores its view (navViewFlags: ?ac=1 / ?ce=1 / ?mech=1).
+
 ## CMMS b664 — 2026-12-11 (Utility jobs go to the air-con team)
 - Corrective work (CM / BD / Improve) whose Department is **Utility** now belongs to the Central Air Conditioning team, like Air Conditioning: it shows in ❄️ Air-con Planning (Air-con jobs, CM Plan, board) and leaves the mechanical planners' / Central Electrical's lists (elec.AC_TRADES).
 - Setting a job's Department to Utility or Air Conditioning: if a plant crew has it and nobody has started it, it is taken off that crew (back to Reported, no lead) and the crew is told; started work stays with the crew to finish and the AC planners are told (same rule as Electrical, b657).

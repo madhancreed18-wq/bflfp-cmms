@@ -300,6 +300,8 @@ def _migrate(c):
             ("jobs", "requester_id", "INTEGER"),
             ("jobs", "img_before2", "VARCHAR(200) DEFAULT ''"),
             ("jobs", "img_after2", "VARCHAR(200) DEFAULT ''"),
+            ("jobs", "img_elec1", "VARCHAR(200) DEFAULT ''"),      # b675: electrical PM photos,
+            ("jobs", "img_elec2", "VARCHAR(200) DEFAULT ''"),      # apart from the mechanical ones
             ("jobs", "planned_at", "VARCHAR(30)"),
             ("jobs", "started_at", "VARCHAR(30)"),
             ("jobs", "approved_at", "VARCHAR(30)"),

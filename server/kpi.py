@@ -2440,3 +2440,118 @@ async def kpi_report_extra(req: Request, d_from: str = "", d_to: str = ""):
                           for x in bt.values()), key=lambda x: -x["work_min"])
     return {"from": d_from, "to": d_to, "cm_top": cm[:10], "pm_week": pm_w, "cm_week": cm_w,
             "imp_week": imp_w, "throughput": tp, "by_tech": by_tech}
+
+
+# ═══ b674 — Maintenance analysis: is PM working? (PM ↑ → CM ↓ → BD ↓) ═══════════════════
+# One call for the dashboard's analysis panel, for the plant being worked in. Everything is
+# counted the same way as the rings above it:
+#   PM   on its due date; "on time" = done by the end of its week (weekly) or its month
+#        (monthly and longer) — PM_END/PM_ONTIME. A PM whose period has not ended and is
+#        not done yet is not counted (PM_COUNTS).
+#   CM / BD on the day raised; "completed" = Done or Service completed now.
+#   Void (Cancelled / Rejected) and kpi-excluded jobs are left out.
+# crit: A · B · AB · ALL (ALL also takes jobs with no machine attached).
+# BD time is clock time from the report to the job done — the rings use operating hours,
+# so these hours read higher; the counts are the same.
+@router.get("/kpi/analysis")
+async def kpi_analysis(req: Request, crit: str = "A"):
+    import asyncio
+    u = user_from(req)
+    fac = u.get("active_factory") or u.get("factory_id")
+    crit = (crit or "A").strip().upper()
+    ok = {"A": {"A"}, "B": {"B"}, "AB": {"A", "B"}}.get(crit)        # None = ALL
+
+    def run():
+        from collections import defaultdict
+        td = today()
+        DONE = ("Done", "ServiceCompleted")
+
+        def pm_end(due, fq):
+            d = date.fromisoformat(due[:10])
+            if (fq or "") in ("", "weekly", "w"):
+                return d + timedelta(days=6 - d.weekday())
+            nm = (d.replace(day=28) + timedelta(days=4)).replace(day=1)
+            return nm - timedelta(days=1)
+
+        with closing(db()) as c:
+            mach = {r["id"]: dict(r) for r in c.execute(
+                "SELECT id,code,name,factory_id,UPPER(TRIM(COALESCE(criticality,''))) cr,active FROM machines")}
+            jobs = [dict(r) for r in c.execute(
+                "SELECT j.id,j.jobtype t,j.machine_id mid,j.status st,j.created_at ca,j.done_at da,"
+                " j.due_date due,j.pm_freq fq FROM jobs j LEFT JOIN machines m ON m.id=j.machine_id"
+                " WHERE j.status NOT IN " + VOID_SQL + NOTKPI_J +
+                " AND j.jobtype IN ('PM','CM','BD') AND COALESCE(m.factory_id,j.factory_id)=?", (fac,))]
+        J = [j for j in jobs if ok is None or ((mach.get(j["mid"]) or {}).get("cr") in ok)]
+        nm = sum(1 for m in mach.values() if m["factory_id"] == fac and m["active"]
+                 and (ok is None or m["cr"] in ok))
+        starts = [j["ca"][:10] for j in jobs if j["ca"]]
+        first = min(starts) if starts else td
+        months, m0 = [], date.fromisoformat(first[:8] + "01")
+        while m0.isoformat()[:7] <= td[:7]:
+            months.append(m0.isoformat()[:7])
+            m0 = (m0.replace(day=28) + timedelta(days=4)).replace(day=1)
+        day = defaultdict(lambda: defaultdict(float))
+        mon = defaultdict(lambda: defaultdict(float))
+        per = defaultdict(lambda: defaultdict(int))
+        bdm = defaultdict(lambda: defaultdict(float)); bdn = defaultdict(lambda: defaultdict(int))
+        ages = [[0, 0] for _ in range(5)]
+        # machine-by-machine: the last three full months
+        cur = date.fromisoformat(td[:8] + "01")
+        s3 = (cur - timedelta(days=1)).replace(day=1)
+        for _ in range(2):
+            s3 = (s3 - timedelta(days=1)).replace(day=1)
+        s3, e3 = max(s3.isoformat(), first), (cur - timedelta(days=1)).isoformat()
+        for j in J:
+            done = j["st"] in DONE and bool(j["da"])
+            if j["t"] == "PM":
+                if done:
+                    mon[j["da"][:7]]["pm_done"] += 1
+                if not j["due"]:
+                    continue
+                end = pm_end(j["due"], j["fq"]).isoformat()
+                if not (done or end < td):
+                    continue
+                ont = 1 if done and j["da"][:10] <= end else 0
+                d = j["due"][:10]
+                day[d]["pm_r"] += 1; day[d]["pm"] += ont
+                mon[d[:7]]["pm_due"] += 1; mon[d[:7]]["pm_ont"] += ont
+                if j["mid"] and s3 <= d <= e3:
+                    per[j["mid"]]["pmd"] += 1; per[j["mid"]]["pmo"] += ont
+            else:
+                k, d = j["t"].lower(), (j["ca"] or "")[:10]
+                if not d:
+                    continue
+                day[d][k + "_r"] += 1; day[d][k] += 1 if done else 0
+                mon[d[:7]][k + "_r"] += 1; mon[d[:7]][k] += 1 if done else 0
+                if j["mid"] and s3 <= d <= e3:
+                    per[j["mid"]][k] += 1
+                if k == "bd" and done:
+                    try:
+                        h = (datetime.fromisoformat(j["da"][:19]) - datetime.fromisoformat(j["ca"][:19])).total_seconds() / 3600
+                    except Exception:
+                        h = 0
+                    h = max(0.0, h)
+                    day[d]["bdh"] += h; mon[d[:7]]["bdh"] += h
+                    if j["mid"]:
+                        bdm[d[:7]][j["mid"]] += h; bdn[d[:7]][j["mid"]] += 1
+                elif k == "bd" and j["mid"]:
+                    bdn[d[:7]][j["mid"]] += 1; bdm[d[:7]].setdefault(j["mid"], 0.0)
+                if not done:
+                    age = (date.fromisoformat(td) - date.fromisoformat(d)).days
+                    b = 0 if age <= 3 else 1 if age <= 7 else 2 if age <= 14 else 3 if age <= 30 else 4
+                    ages[b][0 if k == "cm" else 1] += 1
+        r1 = lambda x: {k: round(v, 1) for k, v in x.items()}
+        return {
+            "today": td, "first": first, "crit": crit, "nm": nm, "months": months,
+            "monthly": [{"m": m, **r1(mon[m])} for m in months],
+            "daily": {d: r1(x) for d, x in day.items() if first <= d <= td},
+            "scatter_from": s3, "scatter_to": e3,
+            "scatter": [{"code": mach[i]["code"], "name": mach[i]["name"], "pmd": v["pmd"], "pmo": v["pmo"],
+                         "cm": v["cm"], "bd": v["bd"]} for i, v in per.items() if i in mach and v["pmd"] >= 2],
+            "pareto": {m: sorted(({"code": mach[i]["code"], "name": mach[i]["name"], "h": round(h, 1),
+                                   "n": bdn[m][i]} for i, h in bdm[m].items() if i in mach),
+                                 key=lambda x: (-x["h"], -x["n"]))[:10] for m in months},
+            "ages": ages,
+            "nomach": {k: sum(1 for j in jobs if j["t"] == k.upper() and not j["mid"]) for k in ("cm", "bd")},
+        }
+    return await asyncio.to_thread(run)

@@ -834,6 +834,38 @@ def ac_scope_ids(c):
     return _ACS["v"]
 
 
+_CES = {"t": 0.0, "v": None}
+
+
+def ce_scope_ids(c):
+    """b670: (Central Electrical job ids, machine ids) across all plants — cached a minute.
+    Jobs: what the CE planner's lists show (electrical / other / unknown CM-BD of the CE
+    plants, and PMs with electrical points), air-con work left out. Machines: those whose
+    PM checklist has an electrical point."""
+    if _CES["v"] is not None and _time.time() - _CES["t"] < 60:
+        return _CES["v"]
+    f, a = CeFilter(c), AcFilter(c)
+    mids = set()
+    for fac in [r["id"] for r in c.execute("SELECT id FROM factories")]:
+        tids = {r["tid"] for r in c.execute(
+            """SELECT DISTINCT i.template_id tid FROM pm_items i JOIN pm_templates t ON t.id=i.template_id
+               WHERE t.factory_id=? AND COALESCE(i.elec,0)=1 AND COALESCE(i.active,1)=1""", (fac,))}
+        if tids:
+            m2t = pm._match_all(c, fac)
+            mids |= {m for m, t in m2t.items() if t in tids}
+    jids = set()
+    for r in c.execute("""SELECT j.id, j.jobtype, j.machine_id, j.problem_type, j.fault_category, j.trade,
+                                 j.pm_freq, j.factory_id FROM jobs j"""):
+        d = dict(r)
+        try:
+            if f.ok(d) and not a.ok(d):
+                jids.add(d["id"])
+        except Exception:
+            pass
+    _CES.update(t=_time.time(), v=(jids, mids))
+    return _CES["v"]
+
+
 def install_ac_scope(app):
     """Dashboard / KPI calls of the AC planner, or of an admin in the ❄️ menu (?ac=1), read
     the database through the AC team's jobs and machines (database.SCOPE). The plant's own
@@ -849,10 +881,15 @@ def install_ac_scope(app):
             u = user_from(request)
         except Exception:
             return await call_next(request)
-        if not is_ac_planner(as_ac(request, u)):
+        uu = as_ac(request, u)
+        if is_ac_planner(uu):
+            _ids = ac_scope_ids
+        elif is_ce_planner(uu):                    # b670: ⚡ Elec-Plan › Dashboard
+            _ids = ce_scope_ids
+        else:
             return await call_next(request)
         with closing(db()) as c:
-            ids = ac_scope_ids(c)
+            ids = _ids(c)
         tok = SCOPE.set(ids)
         try:
             return await call_next(request)

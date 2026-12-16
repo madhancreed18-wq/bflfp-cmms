@@ -526,8 +526,19 @@ def jobs(req: Request, view: str = "", d: str = "", q_text: str = "", fac: str =
         from datetime import date as _d, timedelta as _td
         _day = "COALESCE(NULLIF(j.planned_date,''), date(j.created_at))"
         start = d_from or (_d.fromisoformat(d) - _td(days=30)).isoformat()
-        q += " WHERE %s >= ? AND j.status NOT IN ('Cancelled')" % _day
-        args = [start]
+        if req.query_params.get("cmx") == "1":
+            # b667: CM work also comes back for the last 60 days, and UNFINISHED CM of any
+            # age — the planner's CM filter must never lose a job that is still open.
+            # Those extra rows carry _cmx; the screen shows them only while CM is ticked.
+            s60 = (_d.fromisoformat(d) - _td(days=60)).isoformat()
+            q = q.replace("SELECT j.*,", "SELECT CASE WHEN %s < ? THEN 1 ELSE 0 END _cmx, j.*," % _day, 1)
+            q += (" WHERE (%s >= ? OR (UPPER(j.jobtype)='CM' AND (%s >= ?"
+                  " OR j.status NOT IN ('Done','Cancelled','Rejected'))))"
+                  " AND j.status NOT IN ('Cancelled')") % (_day, _day)
+            args = [start, start, s60]
+        else:
+            q += " WHERE %s >= ? AND j.status NOT IN ('Cancelled')" % _day
+            args = [start]
         if d_to:
             q += " AND %s <= ?" % _day
             args.append(d_to)
@@ -1459,21 +1470,33 @@ async def job_kpi_exclude(jid: int, req: Request):
     return {"ok": True, "kpi_exclude": on}
 
 
-PHOTO_KINDS = ("before", "before2", "after", "after2")
+PHOTO_KINDS = ("before", "before2", "after", "after2", "elec1", "elec2")
+STAMPED = PHOTO_KINDS
 NOT_STARTED = ("Reported", "WaitingApproval", "WaitingAssignment", "Assigned", "Released")
 WORKING = ("InProgress", "Paused", "Hold", "Rework")
+
+
+def _photo_uploads(c, jid, kind, filled):
+    """How many pictures have been put in this slot so far (photo_meta keeps one row per
+    upload). A slot filled before photo_meta existed counts as one."""
+    n = 0
+    try:
+        n = c.execute("SELECT COUNT(*) n FROM photo_meta WHERE job_id=? AND kind=?", (jid, kind)).fetchone()["n"]
+    except Exception:
+        pass
+    return max(n, 1 if filled else 0)
 
 
 def photo_can_remove(c, u, job, kind):
     """Who may take a photo off a job (or put a different one in its place). All plants.
 
       · admin — always.
-      · BEFORE photos — only the person who REPORTED the job, and only until work
-        starts. Once it is in progress the picture is evidence: nobody but admin.
-        A technician never removes a before photo.
-      · AFTER photos — only a technician on the job (lead or helper, or the phone they
-        sign in on) while the work is still going. Once he has finished — completed,
-        waiting for acceptance, accepted — they are read-only for him and everyone else.
+      · BEFORE photos — only the person who REPORTED the job, until work starts, and
+        only ONCE (b666): the first picture plus one change. A technician never
+        removes a before photo.
+      · AFTER photos — a technician on the job (lead or helper, or the phone they sign
+        in on) while working AND after finishing, until the planner / reporter approves
+        it (b666: ServiceCompleted added). Approved, cancelled, rejected: nobody but admin.
     """
     if u.get("role") == "admin":
         return True
@@ -1482,11 +1505,27 @@ def photo_can_remove(c, u, job, kind):
     if kind in ("before", "before2"):
         started = bool(job.get("started_at")) or st not in NOT_STARTED
         reporter = {job.get("created_by"), job.get("requester_id")} - {None}
-        return (not started) and u.get("role") != "technician" and bool(me & reporter)
+        col = "img_" + kind
+        return ((not started) and u.get("role") != "technician" and bool(me & reporter)
+                and _photo_uploads(c, job.get("id"), kind, bool(job.get(col))) < 2)
     if kind in ("after", "after2"):
         crew = {job.get("lead_tech")} | {int(x) for x in str(job.get("helpers") or "").split(",")
                                          if x.strip().isdigit()}
-        return u.get("role") == "technician" and st in WORKING and bool(me & crew)
+        return (u.get("role") == "technician" and st in WORKING + ("ServiceCompleted",)
+                and bool(me & crew))
+    if kind in ("elec1", "elec2"):
+        # b675: the electrical part of a PM has its own two photos. The electrical
+        # technician (CE team, or the one the part is assigned to / who stopped it) puts
+        # them in and may change them until the planner approves the PM.
+        if st in ("Done", "Cancelled", "Rejected") or u.get("role") != "technician":
+            return False
+        if (u.get("team") or "") == "CE":
+            return True
+        try:
+            r = c.execute("SELECT tech, done_by FROM pm_elec WHERE job_id=?", (job.get("id"),)).fetchone()
+        except Exception:
+            r = None
+        return bool(r) and bool(me & ({r["tech"], r["done_by"]} - {None}))
     return True
 
 
@@ -1538,6 +1577,7 @@ async def job_media(jid: int, req: Request):
         raise HTTPException(403, "only a planner may sign the review")
     col = {"before": "img_before", "after": "img_after",
            "before2": "img_before2", "after2": "img_after2",
+           "elec1": "img_elec1", "elec2": "img_elec2",
            "sign_tech": "sign_tech", "sign_appr": "sign_appr",
            "sign_requester": "sign_requester", "sign_inspector": "sign_inspector"}.get(kind)
     if not col:
@@ -1546,12 +1586,18 @@ async def job_media(jid: int, req: Request):
         # removing a photo, or putting a new one over it, is the same act: the old one goes
         with closing(db()) as c:
             _jr = dict(_job_in_factory(c, jid, u))
+            # b675: an electrical photo can only be ADDED by whoever may change it — a slot
+            # nobody filled yet is not a free-for-all on a PM another team is running
+            if kind in ("elec1", "elec2") and not photo_can_remove(c, u, _jr, kind):
+                raise HTTPException(403, "รูปงานไฟฟ้า: เฉพาะช่างไฟฟ้า (CE) ของงานนี้ ก่อนผู้วางแผนตรวจรับ /"
+                                         " electrical photos: only the electrical technician on this PM,"
+                                         " before the planner approves it")
             if (b.get("remove") or _jr.get(col)) and not photo_can_remove(c, u, _jr, kind):
-                raise HTTPException(403, "ลบหรือเปลี่ยนรูปนี้ไม่ได้ — รูปก่อนซ่อม ลบได้เฉพาะผู้แจ้งก่อนเริ่มงาน,"
-                                         " รูปหลังซ่อม ลบได้เฉพาะช่างระหว่างทำงาน, นอกนั้นเฉพาะผู้ดูแลระบบ /"
-                                         " this photo cannot be removed or replaced: a BEFORE photo only by"
-                                         " the reporter before work starts, an AFTER photo only by the"
-                                         " technician while working; otherwise admin only")
+                raise HTTPException(403, "ลบหรือเปลี่ยนรูปนี้ไม่ได้ — รูปก่อนซ่อม ผู้แจ้งเปลี่ยนได้ 1 ครั้งก่อนเริ่มงาน,"
+                                         " รูปหลังซ่อม ช่างเปลี่ยนได้จนกว่าผู้วางแผนจะอนุมัติ, นอกนั้นเฉพาะผู้ดูแลระบบ /"
+                                         " this photo cannot be removed or replaced: a BEFORE photo by the"
+                                         " reporter once, before work starts; an AFTER photo by the technician"
+                                         " until the planner approves; otherwise admin only")
     if b.get("remove"):
         # A wrong photo can be taken back: clear the slot so the add box returns.
         # The file stays on disk only until the slot is filled again (same name).
@@ -1581,7 +1627,7 @@ async def job_media(jid: int, req: Request):
     # either. The caption is drawn HERE and not in the browser, because a browser stamp
     # can be faked by uploading an already-stamped file, and the clock on it is this
     # server's rather than the phone's.
-    if kind in ("before", "after", "before2", "after2"):
+    if kind in STAMPED:
         try:
             from . import photos
             src = str(b.get("src") or "upload").lower()
@@ -1597,7 +1643,7 @@ async def job_media(jid: int, req: Request):
             _lg.warning("[photos] stamping %s failed: %s", fn, _e)
     with closing(db()) as c:
         c.execute(f"UPDATE jobs SET {col}=? WHERE id=?", (f"/uploads/{fn}", jid))
-        if kind in ("before", "after", "before2", "after2"):
+        if kind in STAMPED:
             try:
                 from . import photos
                 photos.note(c, jid, kind, str(b.get("src") or "upload").lower(),

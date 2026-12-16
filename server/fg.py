@@ -4125,18 +4125,28 @@ def _pd_prod_day(t=None):
     return (t.date() - datetime.timedelta(days=1) if t.hour < 8 else t.date()).isoformat()
 
 
+# b673: FG and SEMI apart — the type picked on the slip (Finished Goods / Semi / WIP). An empty
+# type (old slips) counts as FG. The headline totals are FG; SEMI (+ WIP) is shown on its own.
+FG_SQL = "LOWER(TRIM(COALESCE(pack_type,''))) IN ('','finished goods','fg')"
+
+
+def _ptype(t):
+    return _store_short(t) or "FG"
+
+
 def _pd_shift(c, fac, d, sh, mc, nowt):
     t1, t2, _s = _shift_window(d, sh)
     state = "future" if nowt < t1 else ("running" if nowt < t2 else "done")
     mq, ma = (" AND pack_machine=?", (mc,)) if mc else ("", ())
     rows = [dict(r) for r in c.execute(
-        """SELECT product_code, lot_no, product_name, weight_unit, qty, total_weight, pack_machine, pc_at
+        """SELECT product_code, lot_no, product_name, weight_unit, qty, total_weight, pack_machine, pc_at, pack_type
            FROM fg_packing WHERE factory_id=? AND src<>'access' AND pc_status='approved' AND status<>'cancelled'
            AND pc_at>=? AND pc_at<?""" + mq, (fac, t1, t2) + ma)]
     lots = {}
     for r in rows:
-        g = lots.setdefault((r["product_code"], r["lot_no"]), {
-            "code": r["product_code"], "lot": r["lot_no"], "name": r["product_name"], "kgb": _num(r["weight_unit"]),
+        ty = _ptype(r["pack_type"])
+        g = lots.setdefault((r["product_code"], r["lot_no"], ty), {
+            "code": r["product_code"], "lot": r["lot_no"], "name": r["product_name"], "kgb": _num(r["weight_unit"]), "t": ty,
             "pallets": 0, "bags": 0.0, "kg": 0.0, "mc": [], "first": r["pc_at"], "last": r["pc_at"]})
         g["pallets"] += 1
         g["bags"] += _num(r["qty"])
@@ -4152,7 +4162,11 @@ def _pd_shift(c, fac, d, sh, mc, nowt):
                            WHERE l.factory_id=? AND l.kind='packing' AND l.action='checker_blocked'
                            AND l.created_at>=? AND l.created_at<?""" + (" AND p.pack_machine=?" if mc else ""),
                         (fac, t1, t2) + ma).fetchone()[0]
+    part = lambda fg_: {"pallets": sum(g["pallets"] for g in lots.values() if (g["t"] == "FG") == fg_),
+                        "bags": sum(g["bags"] for g in lots.values() if (g["t"] == "FG") == fg_),
+                        "kg": round(sum(g["kg"] for g in lots.values() if (g["t"] == "FG") == fg_), 2)}
     return {"state": state, "from": t1[:16], "to": t2[:16], "pallets": len(rows),
+            "fg": part(True), "so": part(False),          # b673: FG / SEMI (+WIP) apart
             "bags": sum(g["bags"] for g in lots.values()), "kg": round(sum(g["kg"] for g in lots.values()), 2),
             "lots": sorted(lots.values(), key=lambda g: g["first"]), "waiting": waiting, "rejected": rejected, "blocked": blocked}
 
@@ -4269,9 +4283,15 @@ async def pack_dash(req: Request, d: str = "", mc: str = ""):
                 row = {"d": dd}
                 for sh in ("m", "a", "n"):
                     t1, t2, _s = _shift_window(dd, sh)
-                    row[sh] = None if nowt < t1 else round(c.execute(
-                        """SELECT COALESCE(SUM(total_weight),0) FROM fg_packing WHERE factory_id=? AND src<>'access' AND pc_status='approved'
-                           AND status<>'cancelled' AND pc_at>=? AND pc_at<?""" + mq, (fac, t1, t2) + ma).fetchone()[0], 2)
+                    if nowt < t1:
+                        row[sh] = row[sh + "_o"] = None
+                        continue
+                    # b673: FG kg on the bars; SEMI (+WIP) kg in the tooltip
+                    fgk, allk = c.execute(
+                        f"""SELECT COALESCE(SUM(CASE WHEN {FG_SQL} THEN total_weight END),0), COALESCE(SUM(total_weight),0)
+                           FROM fg_packing WHERE factory_id=? AND src<>'access' AND pc_status='approved'
+                           AND status<>'cancelled' AND pc_at>=? AND pc_at<?""" + mq, (fac, t1, t2) + ma).fetchone()
+                    row[sh], row[sh + "_o"] = round(fgk or 0, 2), round((allk or 0) - (fgk or 0), 2)
                 trend.append(row)
         return {"d": d, "today": today, "now": nowt[:16], "first": _pd_first(first, today),
                 "machines": machines, "mc": mc, "shifts": shifts, "trend": trend}

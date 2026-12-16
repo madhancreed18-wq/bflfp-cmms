@@ -307,6 +307,9 @@ def pack_report_data(fac, d):
         prev_kg = c.execute(f"SELECT COALESCE(SUM(total_weight),0) {base}", (fac, p1, p2)).fetchone()[0] or 0
     tot = {k: sum(_num(sh[k]) for sh in shifts.values()) for k in ("pallets", "bags", "kg", "waiting", "rejected", "blocked")}
     tot["lots"] = sum(len(sh["lots"]) for sh in shifts.values())
+    for k in ("pallets", "bags", "kg"):       # b673: the total stays FG + SEMI; the two parts are shown in brackets
+        tot["fg_" + k] = sum(_num(sh["fg"][k]) for sh in shifts.values())
+        tot["so_" + k] = sum(_num(sh["so"][k]) for sh in shifts.values())
     try:                                   # b650: what is in the packing bins PK01–PK06 right now (Auto Route)
         from .autoroute import bins_now
         bins = bins_now(fac)
@@ -345,6 +348,8 @@ def pack_report_flex(r, url=""):
     for sh in ("m", "a", "n"):
         x = r["shifts"][sh]
         body.append(row(SN[sh], _kg(x["kg"]), f"{x['pallets']} pal"))
+        if x.get("so", {}).get("pallets"):     # b673: (FG … + SEMI …) under the shift
+            body.append(txt(f"(FG {_kg(x['fg']['kg'])} + SEMI {_kg(x['so']['kg'])})", size="xxs", color="#94A3B8", align="end"))
     if r["machines"]:
         body += [sep, head("เครื่องแพค · Machines")]
         for m in r["machines"][:8]:
@@ -377,6 +382,7 @@ def pack_report_flex(r, url=""):
               "header": {"type": "box", "layout": "vertical", "backgroundColor": "#F97316", "paddingAll": "14px", "spacing": "xs", "contents": [
                   txt(f"ยอดแพครวม · Total packed  {r['plant'].get('code') or ''} · {day}", color="#FFEDD5", size="xs"),
                   txt(_kg(T["kg"]), color="#FFFFFF", weight="bold", size="3xl"),
+                  txt(f"(FG {_kg(T['fg_kg'])} + SEMI {_kg(T['so_kg'])})", color="#FFFFFF", size="md", weight="bold"),
                   txt(f"{T['pallets']:,.0f} pallets · {T['bags']:,.0f} bags · {T['lots']} lots", color="#FFFFFF", size="sm"),
                   txt(chg or "—", color="#FFFFFF", size="xs", weight="bold"),
                   txt("📦 รายงานแพคกิ้ง · Packing report (08:00 → 08:00)", color="#FFEDD5", size="xxs")]},
@@ -384,7 +390,7 @@ def pack_report_flex(r, url=""):
     if url.startswith("https://"):
         bubble["footer"] = {"type": "box", "layout": "vertical", "contents": [{"type": "button", "style": "primary", "color": "#1B75BC",
                             "height": "sm", "action": {"type": "uri", "label": "เปิดแดชบอร์ด · Open dashboard", "uri": url + "/fg.html#pkdash"}}]}
-    alt = (f"📦 {_kg(T['kg'])} · {T['pallets']:,.0f} pallets — Packing {r['plant'].get('code') or ''} {day}"
+    alt = (f"📦 {_kg(T['kg'])} (FG {_kg(T['fg_kg'])} + SEMI {_kg(T['so_kg'])}) · {T['pallets']:,.0f} pallets — Packing {r['plant'].get('code') or ''} {day}"
            + (f" · {chg}" if chg else "") + (f" · ⚠ {T['rejected']:,.0f} rejected" if T["rejected"] else ""))[:390]
     return {"type": "flex", "altText": alt, "contents": bubble}
 

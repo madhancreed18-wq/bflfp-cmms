@@ -202,7 +202,19 @@ tr.pkdel td{background:#F1F5F9!important;color:#94A3B8}tr.pkdel td b,tr.pkdel td
   .tiles{grid-template-columns:repeat(2,1fr)}
   .foot{bottom:calc(56px + env(safe-area-inset-bottom));padding-bottom:12px}
   .btn,.chips .btn{min-height:44px;height:auto}.in,.tab{height:44px;min-height:44px}.ptool .pchip,.pkdr .in,.psrch .in{height:44px;min-height:44px}main{padding:12px 12px 90px}
+  /* b672: date boxes never run off the screen or over each other on a phone */
+  .pkhead>div:first-child{width:100%}.pkfl{width:100%}
+  .pkdr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);width:100%;gap:8px}
+  .pkdr label{flex-direction:column;align-items:stretch;gap:3px;min-width:0;text-align:left}
+  .pkdr .in,.pkdr .dmy{width:100%;min-width:0}
+  .bar label.f{flex:1 1 140px;min-width:0}.bar input[type=date].in,.bar .dmy{width:100%;min-width:0}
+  .pkd-d{width:100%}.pkd-d .dmy{flex:1;min-width:0}.pkd-d .in{width:100%;min-width:0}
+  nav.bot button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px}
 }
+/* b672 — the phone's "More" list */
+.bmore{display:flex;flex-direction:column;gap:2px;max-height:65vh;overflow:auto}
+.bmore button{display:flex;align-items:center;gap:12px;background:none;border:0;border-radius:9px;padding:11px 10px;font:inherit;font-size:14.5px;text-align:left;cursor:pointer;color:#334155;min-height:46px}
+.bmore button.on{background:#E8F1FA;color:var(--blue);font-weight:700}.bmore button svg{flex:none}
 /* b561 — Master Data pages */
 .mdpg{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:8px 12px!important;margin:0}
 .mdpg label{display:flex;align-items:center;gap:8px;font-size:13px;color:#475569;font-weight:500;margin:0}
@@ -261,7 +273,7 @@ tr.pkdel td{background:#F1F5F9!important;color:#94A3B8}tr.pkdel td b,tr.pkdel td
 .pkd-ch{display:flex;gap:6px;flex-wrap:wrap}.pkd-c{height:40px;border:1px solid #CBD5E1;background:#fff;border-radius:999px;padding:0 14px;font-size:14px;cursor:pointer;white-space:nowrap;font-family:inherit}
 .pkd-c small{color:#64748B}.pkd-c.on{background:#0F172A;border-color:#0F172A;color:#fff;font-weight:700}.pkd-c.on small{color:#CBD5E1}
 .pkd-live{margin-left:auto;height:32px;display:inline-flex;align-items:center;gap:4px;background:#DBEAFE;color:#1E3A8A;border-radius:999px;padding:0 12px;font-size:12.5px;font-weight:600}.pkd-live small{color:#1E3A8A;font-weight:600}
-.pkd-k{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin:12px 0}
+.pkd-k{display:grid;grid-template-columns:repeat(7,1fr);gap:12px;margin:12px 0}
 .ldm-f{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;padding:12px 16px}.ldm-f label{display:block;font-size:12.5px;color:#475569;margin-bottom:4px}.ldm-f .in{width:auto}
 .ldm-mp{height:42px;min-width:170px;border:1px solid #CBD5E1;background:#fff;border-radius:10px;cursor:pointer;font:inherit;font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px;padding:0 12px}.ldm-mp:hover{border-color:#1B75BC}.ldm-mp small{font-weight:400;color:#64748B;font-size:12px}.ldm-mp .cv{margin-left:auto;color:#64748B;font-size:12px}
 .ldm-pop{position:absolute;z-index:9000;background:#fff;border:1px solid #E2E8F0;border-radius:12px;box-shadow:0 12px 32px rgba(15,23,42,.18);padding:10px;width:290px}
@@ -297,7 +309,7 @@ tr.pkdel td{background:#F1F5F9!important;color:#94A3B8}tr.pkdel td b,tr.pkdel td
 .pkb-b .m{font-size:12px;color:#64748B;margin-bottom:6px;min-height:16px}.pkb-b .p{font-weight:700;line-height:1.3;word-break:break-word}
 .pkb-b .d{font-size:12px;color:#475569;margin-top:4px}.pkb-b .idle{color:#94A3B8;font-weight:600}
 @media(max-width:1100px){.pkb-g{grid-template-columns:repeat(3,1fr)}}@media(max-width:640px){.pkb-g{grid-template-columns:repeat(2,1fr)}}
-@media(max-width:1100px){.pkd-k{grid-template-columns:repeat(3,1fr)}.pkd-r{grid-template-columns:1fr}}
+@media(max-width:1100px){.pkd-k{grid-template-columns:repeat(4,1fr)}.pkd-r{grid-template-columns:1fr}}
 @media(max-width:640px){.pkd-k{grid-template-columns:repeat(2,1fr)}.pkd-sc{grid-template-columns:1fr}.pkd-live{margin-left:0}}
 /* b568 — Lot dashboard */
 .ld-bar{display:flex;align-items:center;gap:10px;margin:8px 0}.ld-bar .nm{width:170px;font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -527,13 +539,27 @@ function buildNav(){
     h+=`<button id="nv-${p[0]}" onclick="go('${p[0]}')">${p[1]}<span>${esc(p[2])}</span>${b}</button>`;
   }
   $('#side').innerHTML=h;
-  const bot=pages().filter(p=>['home','slip','slips','slipchk','pscan','papproved','recv','myrecv','issue','myissue','queue','stock'].includes(p[0])).slice(0,5);
-  $('#bot').innerHTML=bot.map(p=>`<button id="nb-${p[0]}" onclick="go('${p[0]}')">${p[1]}<span>${esc(p[2])}</span></button>`).join('');
+  // b672: the phone has no side menu — the bottom bar used to carry only a fixed short list, so a
+  // function with other pages (Packing: dashboards, reports, master data…) had no way to reach
+  // them. Up to five pages fit; with more, four and a "More" button listing every page.
+  const P=pages(),PRI=['home','slip','slips','slipchk','pscan','papproved','recv','myrecv','issue','myissue','queue','stock'];
+  const ord=P.filter(p=>PRI.includes(p[0])).concat(P.filter(p=>!PRI.includes(p[0])));
+  const bot=ord.length<=5?ord:ord.slice(0,4);
+  $('#bot').innerHTML=bot.map(p=>`<button id="nb-${p[0]}" onclick="go('${p[0]}')">${p[1]}<span>${esc(p[2])}</span></button>`).join('')
+    +(ord.length>5?`<button id="nb-more" onclick="botMore()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>${L('เมนู','More')}</span></button>`:'');
+}
+function botMore(){
+  let g=false;
+  dlg(`<h2 style="margin:0 0 8px">${L('หน้าทั้งหมด','All pages')}</h2><div class="bmore">`+pages().map(p=>{
+    const h=p[4]==='M'&&!g?(g=true,`<div class="muted" style="font-size:11.5px;font-weight:700;margin:8px 4px 2px">${L('ข้อมูลหลัก','MASTERS')}</div>`):'';
+    return h+`<button class="${p[0]===PAGE?'on':''}" onclick="closeDlg();go('${p[0]}')">${p[1]}<span>${esc(p[2])}</span></button>`;}).join('')
+    +`</div><div style="text-align:right;margin-top:10px"><button class="btn" onclick="closeDlg()">${L('ปิด','Close')}</button></div>`);
 }
 function go(p,keep){
   if(!pages().some(x=>x[0]===p))p=(pages()[0]||['home'])[0];
   PAGE=p;if(!keep)history.replaceState(null,'','#'+p);
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.id==='nv-'+p||b.id==='nb-'+p));
+  {const mb=document.getElementById('nb-more');if(mb)mb.classList.toggle('on',!document.getElementById('nb-'+p));}   // b672
   stopScan();closeDlg();
   ({s2:pgS2,s2map:pgS2Map,home:pgHome,shdash:pgShDash,pkdash:pgPkDash,lotdash:pgLotDash,isrep:pgIsRep,trace:pgTrace,myrecv:pgMyRecv,myissue:pgMyIssue,slip:pgSlip,slips:pgSlips,slipchk:pgSlipChk,pscan:pgPScan,papproved:pgPApproved,paudit:pgPAudit,lists:pgLists,recv:pgRecv,issue:pgIssue,queue:pgQueue,hrecv:()=>pgHist('recv'),hrel:()=>pgHist('issue'),stock:pgStock,card:pgCard,
     daily:pgDaily,shrep:pgShRep,rfiles:pgRFiles,pmaster:pgPMaster,ovr:pgOvr,packing:pgPacking,prod:pgProd,cust:pgCust,people:pgPeople,users:pgUsers,accimp:pgAccImp,accarch:pgAccArch}[p])();
@@ -1006,15 +1032,20 @@ function pkdDraw(){
   const r=PKD.data,S=r.shifts,sh=PKD.sh;
   $('#pkdSh').innerHTML=[['all','ทั้งวัน','all day'],...['m','a','n'].map(k=>[k,PKSH[k][0],PKSH[k][1]])].map(([k,t,e])=>`<button class="pkd-c ${sh===k?'on':''}" onclick="PKD.sh='${k}';pkdDraw()">${t} <small>(${e})</small></button>`).join('');
   const ks=sh==='all'?['m','a','n']:[sh],A=ks.map(k=>S[k]),lots=A.flatMap(x=>x.lots);
-  const tot={lots:new Set(lots.map(g=>g.code+'|'+g.lot)).size,p:A.reduce((a,x)=>a+x.pallets,0),b:A.reduce((a,x)=>a+x.bags,0),kg:A.reduce((a,x)=>a+x.kg,0),
+  /* b673: the totals are FG; SEMI (+WIP) is counted on its own (the type picked on the slip) */
+  const fgOf=x=>x.fg||{pallets:x.pallets,bags:x.bags,kg:x.kg},soOf=x=>x.so||{pallets:0,bags:0,kg:0},isFG=g=>(g.t||'FG')==='FG';
+  const tot={lots:new Set(lots.filter(isFG).map(g=>g.code+'|'+g.lot)).size,p:A.reduce((a,x)=>a+fgOf(x).pallets,0),b:A.reduce((a,x)=>a+fgOf(x).bags,0),kg:A.reduce((a,x)=>a+fgOf(x).kg,0),
     w:A.reduce((a,x)=>a+x.waiting,0),rj:A.reduce((a,x)=>a+x.rejected,0),bl:A.reduce((a,x)=>a+x.blocked,0)};
+  const so={p:A.reduce((a,x)=>a+soOf(x).pallets,0),b:A.reduce((a,x)=>a+soOf(x).bags,0),kg:A.reduce((a,x)=>a+soOf(x).kg,0),lots:new Set(lots.filter(g=>!isFG(g)).map(g=>g.code+'|'+g.lot)).size};
   const fut=A.every(x=>x.state==='future');
-  const K=[['ล็อต','lots',tot.lots,'#F97316'],['พาเลทยืนยันแล้ว','pallets confirmed',tot.p,'#1B75BC'],['จำนวนถุง','bags',tot.b,'#0EA5E9'],['น้ำหนักรวม','total kg',tot.kg,'#16A34A'],
+  const K=[['ล็อต FG','FG lots',tot.lots,'#F97316'],['พาเลท FG ยืนยันแล้ว','FG pallets confirmed',tot.p,'#1B75BC'],['จำนวนถุง FG','FG bags',tot.b,'#0EA5E9'],['น้ำหนัก FG','FG kg',tot.kg,'#16A34A'],
+    ['SEMI (แยก)','SEMI kg · separate',so.kg,'#8B5CF6',`${n0(so.p)} ${PKB('พาเลท','pallets')} · ${n0(so.b)} ${PKB('ถุง','bags')} · ${so.lots} ${PKB('ล็อต','lots')}`],
     ['รอตรวจ','waiting for checker',tot.w,'#F59E0B',PKB('พิมพ์แล้ว ยังไม่สแกน','printed, not scanned')],['ไม่ผ่าน','rejected',tot.rj,'#DC2626',`${PKB('FG ตีกลับ','FG rejected')} · ${PKB('บล็อก','blocked')} ${tot.bl}`]];
   // merge the same lot across shifts (all-day view)
-  const G=new Map();lots.forEach(g=>{const k=g.code+'|'+g.lot;let x=G.get(k);if(!x){x={...g,mc:[...g.mc]};G.set(k,x);return;}
+  const G=new Map();lots.forEach(g=>{const k=g.code+'|'+g.lot+'|'+(g.t||'FG');let x=G.get(k);if(!x){x={...g,mc:[...g.mc]};G.set(k,x);return;}
     x.pallets+=g.pallets;x.bags+=g.bags;x.kg+=g.kg;g.mc.forEach(m=>{if(!x.mc.includes(m))x.mc.push(m)});if(g.first<x.first)x.first=g.first;if(g.last>x.last)x.last=g.last;});
-  const L2=[...G.values()].sort((a,b)=>a.first<b.first?-1:1);
+  const L2=[...G.values()].sort((a,b)=>isFG(a)!==isFG(b)?(isFG(a)?-1:1):a.first<b.first?-1:1);
+  const tyB=g=>isFG(g)?`<span class="pill" style="background:#DCFCE7;color:#166534">FG</span>`:`<span class="pill" style="background:#EDE9FE;color:#5B21B6">${esc(g.t)}</span>`;
   const hm=t=>t.slice(11,16),dm=t=>t.slice(8,10)+'/'+t.slice(5,7);
   const span=g=>g.first.slice(0,10)===g.last.slice(0,10)?`${hm(g.first)} – ${hm(g.last)}`:`${dm(g.first)} ${hm(g.first)} – ${dm(g.last)} ${hm(g.last)}`;
   const lab=sh==='all'?PKB('ทั้งวัน','all day'):`${PKB('กะ'+PKSH[sh][0],PKSH[sh][1]+' shift')}`;
@@ -1022,15 +1053,16 @@ function pkdDraw(){
    <div class="pkd-r">
     <div class="card"><h2>${PKB('กะของวันที่ '+fmtD(r.d),'shifts of the day')}</h2><div class="pkd-sc">${['m','a','n'].map(k=>{const x=S[k];
       const body=x.state==='future'?`<div class="v dim">ยังไม่เริ่ม</div><div class="s">not started</div>`
-        :`<div class="v">${n0(Math.round(x.kg))} kg</div><div class="s">${x.pallets} ${PKB('พาเลท','pallets')} · ${n0(x.bags)} ${PKB('ถุง','bags')} · ${new Set(x.lots.map(g=>g.code+'|'+g.lot)).size} ${PKB('ล็อต','lots')}${x.state==='running'?` · <b style="color:#16A34A">${PKB('กำลังผลิต','running')}</b>`:''}</div>`;
+        :`<div class="v">${n0(Math.round(fgOf(x).kg))} kg <small style="font-size:12px;color:#16A34A">FG</small></div><div class="s">${fgOf(x).pallets} ${PKB('พาเลท','pallets')} · ${n0(fgOf(x).bags)} ${PKB('ถุง','bags')} · ${new Set(x.lots.filter(isFG).map(g=>g.code+'|'+g.lot)).size} ${PKB('ล็อต','lots')}${x.state==='running'?` · <b style="color:#16A34A">${PKB('กำลังผลิต','running')}</b>`:''}</div>${soOf(x).pallets?`<div class="s" style="color:#6D28D9">+ SEMI ${n0(Math.round(soOf(x).kg))} kg · ${soOf(x).pallets} ${PKB('พาเลท','pallets')}</div>`:''}`;
       return `<button class="pkd-s ${sh===k?'on':''}" onclick="PKD.sh='${k}';pkdDraw()"><div class="n">${PKSH[k][0]} (${PKSH[k][1]}) <small>${PKSH[k][2]}</small></div>${body}</button>`}).join('')}</div>
      <div class="muted" style="margin-top:10px">${PKB('คลิกการ์ดกะเพื่อดูล็อตด้านล่าง','click a shift card to see its lots below')}</div></div>
-    <div class="card"><h2>${PKB('น้ำหนักรวมต่อกะ — 5 วันล่าสุด','kg per shift — last 5 days')}</h2><div class="pkd-lg">${['m','a','n'].map(k=>`<span><i style="background:${PKCOL[k]}"></i>${PKSH[k][0]} (${PKSH[k][1]})</span>`).join('')}</div><div id="pkdC"></div></div>
+    <div class="card"><h2>${PKB('น้ำหนัก FG ต่อกะ — 5 วันล่าสุด','FG kg per shift — last 5 days')}</h2><div class="pkd-lg">${['m','a','n'].map(k=>`<span><i style="background:${PKCOL[k]}"></i>${PKSH[k][0]} (${PKSH[k][1]})</span>`).join('')}</div><div id="pkdC"></div></div>
    </div>
    <div class="card" style="padding:0"><h2 style="padding:14px 16px 0">${PKB('ล็อตใน','lots in')} ${lab} ${fmtD(r.d)}${r.mc?` · <small>${esc(r.mc)}</small>`:''}</h2>
-    ${L2.length?`<div class="tw" style="border:0;max-height:none;margin-top:8px"><table class="pkd-tb"><thead><tr><th>Lot No.</th><th>${PKB('รหัส FG','FG code')}</th><th>${PKB('ชื่อสินค้า','product name')}</th><th class="r">${PKB('กก./ถุง','kg/bag')}</th><th class="r">${PKB('พาเลท','pallets')}</th><th class="r">${PKB('ถุง','bags')}</th><th class="r">${PKB('น้ำหนัก','kg')}</th><th>${PKB('สัดส่วน','share')}</th><th>${PKB('เครื่องแพค','machine')}</th><th>${PKB('สแกนแรก–ล่าสุด','first–last scan')}</th></tr></thead><tbody>
-     ${L2.map(g=>{const p=tot.kg?g.kg/tot.kg*100:0;return `<tr><td class="mono nw"><b>${esc(g.lot)}</b></td><td class="mono nw">${esc(g.code)}</td><td><div class="pkd-nm" title="${esc(g.name)}">${esc(g.name)}</div></td><td class="r">${n0(g.kgb)}</td><td class="r">${g.pallets}</td><td class="r">${n0(g.bags)}</td><td class="r"><b>${n0(Math.round(g.kg))}</b></td><td><div class="pkd-sh" data-tip="${p.toFixed(1)}%"><i style="width:${p}%"></i></div></td><td class="nw">${esc(g.mc.join(', '))}</td><td class="nw">${span(g)}</td></tr>`}).join('')}
-     <tr class="pkd-tot"><td colspan="4">${PKB('รวม','total')}</td><td class="r">${tot.p}</td><td class="r">${n0(tot.b)}</td><td class="r">${n0(Math.round(tot.kg))}</td><td colspan="3"></td></tr></tbody></table></div>`
+    ${L2.length?`<div class="tw" style="border:0;max-height:none;margin-top:8px"><table class="pkd-tb"><thead><tr><th>Lot No.</th><th>${PKB('รหัส FG','FG code')}</th><th>${PKB('ประเภท','type')}</th><th>${PKB('ชื่อสินค้า','product name')}</th><th class="r">${PKB('กก./ถุง','kg/bag')}</th><th class="r">${PKB('พาเลท','pallets')}</th><th class="r">${PKB('ถุง','bags')}</th><th class="r">${PKB('น้ำหนัก','kg')}</th><th>${PKB('สัดส่วน','share')}</th><th>${PKB('เครื่องแพค','machine')}</th><th>${PKB('สแกนแรก–ล่าสุด','first–last scan')}</th></tr></thead><tbody>
+     ${L2.map(g=>{const T=isFG(g)?tot.kg:so.kg,p=T?g.kg/T*100:0;return `<tr><td class="mono nw"><b>${esc(g.lot)}</b></td><td class="mono nw">${esc(g.code)}</td><td>${tyB(g)}</td><td><div class="pkd-nm" title="${esc(g.name)}">${esc(g.name)}</div></td><td class="r">${n0(g.kgb)}</td><td class="r">${g.pallets}</td><td class="r">${n0(g.bags)}</td><td class="r"><b>${n0(Math.round(g.kg))}</b></td><td><div class="pkd-sh" data-tip="${p.toFixed(1)}%"><i style="width:${p}%"></i></div></td><td class="nw">${esc(g.mc.join(', '))}</td><td class="nw">${span(g)}</td></tr>`}).join('')}
+     <tr class="pkd-tot"><td colspan="5">${PKB('รวม FG','total FG')}</td><td class="r">${tot.p}</td><td class="r">${n0(tot.b)}</td><td class="r">${n0(Math.round(tot.kg))}</td><td colspan="3"></td></tr>
+     ${so.p?`<tr class="pkd-tot" style="color:#5B21B6"><td colspan="5">${PKB('รวม SEMI (แยก)','total SEMI (separate)')}</td><td class="r">${so.p}</td><td class="r">${n0(so.b)}</td><td class="r">${n0(Math.round(so.kg))}</td><td colspan="3"></td></tr>`:''}</tbody></table></div>`
      :`<div class="muted" style="padding:20px 16px">${fut?PKB('กะนี้ยังไม่เริ่ม','this shift has not started'):PKB('ไม่มีพาเลทที่ยืนยันในช่วงนี้','no confirmed pallets in this period')}</div>`}
     <div class="muted" style="padding:10px 16px 14px">${PKB('นับเมื่อ Checker แพคกิ้งสแกนผ่าน','counted when the packing checker passes the pallet')} · ${PKB('วันผลิต 08:00 → 08:00 วันถัดไป','production day 08:00 → 08:00 next day')}</div></div>`;
   pkdChart();tipOn($('#pkdB'));
@@ -1042,7 +1074,7 @@ function pkdChart(){
   const raw=mx/4,p=10**Math.floor(Math.log10(raw)),stp=[1,2,5,10].map(m=>m*p).find(m=>m>=raw);let g='';
   for(let v=0;v<=mx;v+=stp)g+=`<line x1="${Lf}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#EEF1F4"/><text x="${Lf-6}" y="${y(v)+4}" font-size="11" fill="#64748B" text-anchor="end">${k(v)}</text>`;
   T.forEach((x,i)=>{const x0=Lf+i*gw+(gw-3*bw-6)/2,cur=x.d===PKD.d;ord.forEach((s,j)=>{const v=x[s];if(v==null)return;const X=x0+j*(bw+3),Y=y(v),h=y(0)-Y,r=Math.min(4,h);
-    g+=`<g data-tip="<b>${fmtD(x.d)} · ${PKSH[s][0]} (${PKSH[s][1]})</b><br>${n0(Math.round(v))} kg"><rect x="${X}" y="${Tp}" width="${bw}" height="${H-Tp-B}" fill="transparent"/>${h>0?`<path d="M${X},${Y+h}V${Y+r}Q${X},${Y} ${X+r},${Y}H${X+bw-r}Q${X+bw},${Y} ${X+bw},${Y+r}V${Y+h}Z" fill="${PKCOL[s]}" ${cur?'':'fill-opacity=".8"'}/>`:''}<text x="${X+bw/2}" y="${Y-4}" font-size="10.5" fill="#475569" text-anchor="middle">${v?k(v):''}</text></g>`});
+    g+=`<g data-tip="<b>${fmtD(x.d)} · ${PKSH[s][0]} (${PKSH[s][1]})</b><br>FG ${n0(Math.round(v))} kg${x[s+'_o']?'<br>SEMI '+n0(Math.round(x[s+'_o']))+' kg':''}"><rect x="${X}" y="${Tp}" width="${bw}" height="${H-Tp-B}" fill="transparent"/>${h>0?`<path d="M${X},${Y+h}V${Y+r}Q${X},${Y} ${X+r},${Y}H${X+bw-r}Q${X+bw},${Y} ${X+bw},${Y+r}V${Y+h}Z" fill="${PKCOL[s]}" ${cur?'':'fill-opacity=".8"'}/>`:''}<text x="${X+bw/2}" y="${Y-4}" font-size="10.5" fill="#475569" text-anchor="middle">${v?k(v):''}</text></g>`});
     g+=`<text x="${Lf+i*gw+gw/2}" y="${H-8}" font-size="12" text-anchor="middle" fill="${cur?'#1E293B':'#475569'}" font-weight="${cur?700:400}" style="cursor:pointer" onclick="PKD.d='${x.d}';pkdLoad()">${x.d.slice(8,10)}/${x.d.slice(5,7)}</text>`});
   g+=`<line x1="${Lf}" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="#CBD5E1"/>`;
   $('#pkdC').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="kg per shift">${g}</svg>`;
