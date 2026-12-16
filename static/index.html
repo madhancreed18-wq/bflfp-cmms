@@ -2061,7 +2061,7 @@ const patch=(u,b,o)=>api(u,{method:'PATCH',body:JSON.stringify(b),...(o||{})});
 const isNetErr=e=>{const m=(e&&e.message)||'';return m==='offline'||m==='timeout';};
 const esc=s=>(s||'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
 const P=['','ปกติ','เร่ง','ด่วน!'];
-const UIBUILD='b675';
+const UIBUILD='b676';
 /* b391 — the sliding shape under the selected tab. Every screen redraws its tabs from
    scratch, so the shape is added after each draw: it starts where the previous tab was
    (remembered per tab set) and slides to the new one; the content after the tabs slides
@@ -9096,6 +9096,9 @@ async function asgSave(){
   const nocrewWho=(r.no_crew_teams||[]).length?` [${(r.no_crew_teams||[]).join(', ')}]`:'';
   const nocrewTxt=nocrew?(TH?`\n\n⚠ ${nocrew} งานไม่ได้บันทึก — คอลัมน์${nocrewWho} ไม่มีช่างที่เป็นคนจริงอยู่ในทีม\nให้ลากงานไปที่ทีมที่มีชื่อช่าง แล้วกดบันทึกอีกครั้ง`
                             :`\n\n⚠ ${nocrew} job(s) NOT saved — column${nocrewWho} has no technician person on it.\nDrag that work onto a crew with a technician's name and save again.`):'';
+  // b676: a job the save could not take (finished meanwhile, moved to another plant…) is named
+  const nsv=r.n_not_saved?(TH?`\n\n⚠ ${r.n_not_saved} งานไม่ได้บันทึก (อาจปิดงาน/ย้ายไปแล้ว): ${(r.not_saved||[]).join(', ')} — กดรีเฟรชบอร์ดแล้วลองอีกครั้ง`
+                             :`\n\n⚠ ${r.n_not_saved} job(s) NOT saved (closed or moved meanwhile?): ${(r.not_saved||[]).join(', ')} — refresh the board and try again.`):'';
   const ren=(r.renamed||[]).length?(TH?`\n\nชื่อทีมซ้ำ จึงเปลี่ยนเป็น: `:`\n\nDuplicate crew name, renamed: `)
       +(r.renamed||[]).map(x=>`${x.from} → ${x.to}`).join(', '):'';
   // a removed crew goes from the days planned ahead too — except where it has work there
@@ -9119,7 +9122,7 @@ async function asgSave(){
   const newTxt=(r.new_jobs!=null)?(r.new_jobs?(TH?` · ส่งงานใหม่ไปที่ช่าง ${r.new_jobs} งาน`:` · ${r.new_jobs} new job(s) sent to technicians`)
                                   :(TH?' · ไม่มีงานใหม่ (ไม่ส่งแจ้งเตือนซ้ำ)':' · no new jobs (nothing re-sent)')):'';
   alert((TH?`บันทึกแล้ว · ${r.teams} ทีม · ${r.jobs} งาน`
-           :`Saved · ${r.teams} team(s) · ${r.jobs} job(s) assigned`)+newTxt+keptDay+heldTxt+nocrewTxt+made+back+ren+aheadTxt+keptTxt+memTxt+planTxt);
+           :`Saved · ${r.teams} team(s) · ${r.jobs} job(s) assigned`)+newTxt+keptDay+heldTxt+nocrewTxt+nsv+made+back+ren+aheadTxt+keptTxt+memTxt+planTxt);
   try{const fn=NAV&&NAV[NAVI]&&NAV[NAVI][2];if(fn)fn();else renderPM();}catch(e){}
 }
 

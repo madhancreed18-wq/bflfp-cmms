@@ -1,6 +1,12 @@
 # Changelog — BFLFP CMMS
 All notable changes. Format: version · date · changes. Newest on top.
 
+## CMMS b676 — 2026-12-16 (fix: Assign-work board — saved jobs went back to the waiting list)
+- The board's waiting list shows every job nobody is on, **whatever day it is planned for** (so a planner can pull work forward). The save only took this day's, earlier days' and undated jobs — a job planned for a **later** day that was dragged onto a crew was skipped without a word, and after the save it sat in the waiting list again ("I planned and saved, and it went back to the left"). Seen on BFLPC: next-day PM jobs in today's waiting list.
+- Save now takes those too; assigning one re-dates it to the board's day (as dragging it there means).
+- Never silent again: any job on a column the save still cannot take (closed or moved meanwhile) is named in the "Saved" message with a ⚠, instead of disappearing.
+- Files: server/teams.py, static/index.html, static/sw.js.
+
 ## CMMS b675 — 2026-12-14 (Electrical PM: its own two photos)
 - The **⚡ Electrical PM** screen had no photo section, so the electrical technician could not attach a picture the way the mechanical team does on the job page. It now has **⚡ Electrical photos — 2 slots** (camera or gallery, same stamped caption as the other photos).
 - The slots are the electrical part's own (`img_elec1`, `img_elec2` on the PM job), apart from the mechanical team's before / after photos — **neither team can overwrite the other's**.

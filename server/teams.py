@@ -573,6 +573,18 @@ async def save(req: Request):
                  AND j.status NOT IN ('Cancelled','Done','Rejected','ServiceCompleted')
                  AND (COALESCE(m.factory_id,j.factory_id)=? OR COALESCE(m.factory_id,j.factory_id) IS NULL)""", (d, fac)):
             day_jobs.setdefault(r["id"], dict(r))
+        # b676: unassigned work planned for a LATER day. The board's waiting list shows
+        # every job nobody is on, whatever day it is planned for (see day() above), so the
+        # planner drags it onto today's crew — and the save, which only knew this day's,
+        # earlier days' and undated work, skipped it without a word. After the save it sat
+        # in the waiting list again. Assigning it here re-dates it to this day.
+        for r in c.execute(
+            """SELECT j.id,j.jobid,j.status,j.lead_tech,j.helpers,j.started_at,j.planned_date, m.code mcode FROM jobs j
+               LEFT JOIN machines m ON m.id=j.machine_id
+               WHERE j.planned_date > ? AND COALESCE(j.lead_tech,0)=0
+                 AND j.status NOT IN ('Cancelled','Done','Rejected','ServiceCompleted')
+                 AND (COALESCE(m.factory_id,j.factory_id)=? OR COALESCE(m.factory_id,j.factory_id) IS NULL)""", (d, fac)):
+            day_jobs.setdefault(r["id"], dict(r))
         # never dated at all — assigning one here is also what gives it its day
         for r in c.execute(
             """SELECT j.id,j.jobid,j.status,j.lead_tech,j.helpers,j.started_at,j.planned_date, m.code mcode FROM jobs j
@@ -610,6 +622,8 @@ async def save(req: Request):
             if ids:
                 extra[str(k)] = ids
 
+        not_found = []                  # b676: a job on a column the save could not take
+
         def _resolve(raw):
             """A payload job entry is either an existing job id or a 'pm:<machine>:<freq>'
             occurrence, which becomes a real work order the moment it is assigned."""
@@ -634,7 +648,13 @@ async def save(req: Request):
                     if jid > before:
                         made += 1
                 return jid
-            return int(s) if s.isdigit() and int(s) in day_jobs else None
+            if s.isdigit() and int(s) in day_jobs:
+                return int(s)
+            if s.isdigit():
+                # never silent again: name it, so "saved" never hides work left behind
+                r0 = c.execute("SELECT jobid FROM jobs WHERE id=?", (int(s),)).fetchone()
+                not_found.append((r0["jobid"] if r0 else "") or s)
+            return None
 
         for t in teams:
             mem = _people(_ids(",".join(str(x) for x in (t.get("members") or []))))
@@ -1002,7 +1022,7 @@ async def save(req: Request):
     return {"ok": True, "teams": sum(1 for t in clean if not t.get("auto")), "jobs": n_jobs, "new_jobs": n_new,
             "kept_own_day": n_kept_day, "unassigned": freed,
             "pm_created": made, "already_started": n_started, "no_crew": n_no_tech,
-            "no_crew_teams": no_crew_names,
+            "no_crew_teams": no_crew_names, "not_saved": not_found[:20], "n_not_saved": len(not_found),
             "renamed": [{"from": a, "to": b_} for a, b_ in renamed],
             "dropped_ahead": dropped_ahead, "kept_ahead": kept_ahead,
             "members_ahead": members_ahead, "kept_member": kept_member}
