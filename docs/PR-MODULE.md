@@ -20,9 +20,9 @@ An empty role means no PR access, and the PR tile and tab are not shown. CMMS ad
 | Role | Can |
 |---|---|
 | `user` | Create requests. Edit requests that are not approved or cancelled. Attach the quotation. Add a supplier. |
-| `pr_admin` | Everything `user` can, plus the PR number, PR status and PR PDF |
+| `pr_admin` | Everything `user` can, plus the PR number (which approves the request), PR status and PR PDF |
 | `po_admin` | Everything `user` can, plus the PO number, PO status and PO PDF, and editing or deleting suppliers |
-| `approver` | Everything `user` can, plus approve by signing, cancel (a reason is required) and reopen. Can edit approved requests. Can read the activity log. The New PR, Supplier and Activity log menus are hidden for this role (the rights stay). |
+| `approver` | Everything `user` can, plus cancel (a reason is required) and reopen. Can edit approved requests. Can read the activity log. The New PR, Supplier and Activity log menus are hidden for this role (the rights stay). |
 | `super_admin` | Everything above, plus deleting requests and setting PR roles |
 
 The rights live in `CAN` in `server/pr.py`. The page only hides buttons. **The server is what refuses an action.**
@@ -31,20 +31,15 @@ The rights live in `CAN` in `server/pr.py`. The page only hides buttons. **The s
 1. **Create.** The requester picks company, department, date, purpose, reason, an optional supplier, item lines and VAT 7 % yes/no.
    The document code is `DEPT-COMPANY-YYMM-NNN`, e.g. `ENG-BFL-2611-001`. Numbering runs across the whole month, the same as the old app.
    A new request is `pending_approval` (`waiting_quotation` is only a label for old rows).
-2. **Checker and approver are picked on the form** (required) from active PR approvers and CMMS admins; the
-   requester may be neither, and they must be two people. Saving a request you are the requester of signs the
-   requester box with your saved signature. Then each signer is told in turn by phone push (`push.notify_users`,
-   the CMMS subscriptions) and sees it under 🔔 (`GET /api/pr/my-tasks`): the checker once the requester has signed,
-   the approver once the checker has, and the requester when it is approved. Only the picked person signs a box.
-   **E-sign, then approve.** Each person saves a signature once (menu ลายเซ็นของฉัน). The boxes are signed in order:
-   requester (the request's own requester), checker (`user`, `approver` or `super_admin`, not the requester), approver
-   (`approve` right, not the checker). **The approver's signature approves the request**; it needs an amount and a
-   quotation. Only the super admin may approve without signing (`POST /status`). Cancelling needs a reason.
-   An approved or cancelled request is locked for everyone except the approver and super admin. Editing a request
-   clears its signatures; an approved one goes back to `pending_approval`, unless it has a PR number.
-3. **PR number** (PR Admin): `PRYYMM-XXXX`, digits only, YYMM filled in from today. It can only be entered on an
-   approved request and does not approve by itself. While it is there, the request cannot be reopened and the
-   approver's signature cannot be taken off. Cancelling the PR number cancels the request.
+2. **PR number = approved** (PR Admin): `PRYYMM-XXXX`, digits only, YYMM filled in from today. It can be entered as soon
+   as the request is saved, and saving it approves the request. Clearing it sends the request back to
+   `pending_approval`; cancelling it cancels the request. There is no signing, checker or approver step.
+3. **Cancel / reopen** (approver role, super admin). Cancelling needs a reason. A cancelled request must be reopened
+   before it takes a PR number; a request with a PR number cannot be reopened. An approved or cancelled request is
+   locked for everyone except the approver role and super admin, and their edit does not change its status.
+   The requester is whoever created the request.
+   E-sign was removed: the tables `pr_signs`, `pr_user_signs` and the columns `checker_*`, `approver_*` are kept
+   for their old data but are not used.
 4. **PO number** (PO Admin): `<plant>-POXXXX-XXXX`. The plant prefix (`BFL`, `FP` or `PC`) is added from the company.
    Status is "sent to supplier" or "not sent to supplier".
 
