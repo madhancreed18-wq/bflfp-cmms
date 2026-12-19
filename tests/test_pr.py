@@ -254,6 +254,68 @@ def tiny_png():
             + chunk(b"IDAT", zlib.compress(b"\x00\x00\x00\x00\x00")) + chunk(b"IEND", b""))
 
 
+def import_form_checks(adm, u):
+    """The import form test page: the exported workbook is the template with new rows."""
+    import re, warnings, zipfile
+    from openpyxl import load_workbook
+    tpl = os.path.join(ROOT, "server", "pr_import_template.xlsx")
+    if not os.path.exists(tpl):          # *.xlsx is not in git: copied to each machine by hand
+        print("  - import form checks skipped: server/pr_import_template.xlsx is not here")
+        return
+    url = "/api/pr/import-form"
+    st, _ = u.req("GET", url)
+    check("import form: super admin only", st == 403, st)
+    st, f = adm.req("GET", url)
+    check("import form: lists come from the template", st == 200 and len(f["columns"]) == 19
+          and "Kgs" in f["lists"]["uom"] and "lot" not in f["lists"] and f["counts"]["product"] > 1000, f.get("counts"))
+    st, r = adm.req("GET", url + "/find/product?q=01fi001-1000000")
+    check("import form: product search, exact code first", st == 200 and r["rows"][:1] == ["01FI001-1000000"], r)
+
+    def cells(src):
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            ws = load_workbook(src)["Purchase Request"]
+        return [[(c.value, c.font.color and c.font.color.rgb, c.fill.fgColor.rgb, c.alignment.horizontal)
+                 for c in row] for row in ws.iter_rows(max_col=19)]
+    form = {"pr_no": "PR2610-0001", "pr_date": "2026-10-01", "pr_time": "14:01:59", "person": "62063",
+            "req_date": "2026-10-01", "pr_type": "วัตถุดิบ", "receive": "RMS", "department": "rms",
+            "remark": "วัตถุดิบซิ้อจากเพ็ทแคร์ ใช้ระหว่างวันที่ 19/10/69-31/12/69 (ปรับราคา3รายการ)",
+            "items": [{"product": p, "uom": "Kgs", "qty": "200,000"}
+                      for p in ("01FI001-1000000", "01FI009-1000000", "01PT004-2000000")]}
+    st, raw = adm.req("POST", url + "/export", form, raw=True)
+    check("import form: the template's example exports cell for cell", st == 200
+          and [r[1:7] + r[9:] for r in cells(io.BytesIO(raw))]
+          == [r[1:7] + r[9:] for r in cells(tpl)], st)   # all but P/R No. and the departments
+    check("import form: P/R No. and CMMS departments on every row, styled as in the template",
+          [[r[0], r[7], r[8]] for r in cells(io.BytesIO(raw))[1:]]
+          == [[("PR2610-0001",) + r[0][1:], ("RMS",) + r[7][1:], ("RMS",) + r[8][1:]] for r in cells(tpl)[1:]])
+    core = [d["code"] for d in adm.req("GET", "/api/pr/me")[1]["departments"]]
+    check("import form: departments are the CMMS ones", core and f["lists"]["department"] == f["lists"]["receive"] == core
+          and [d["code"] for d in f["departments"]] == core and f["departments"][0]["name_th"], core)
+    with zipfile.ZipFile(tpl) as a, zipfile.ZipFile(io.BytesIO(raw)) as b:
+        diff = [n for n in a.namelist() if a.read(n) != b.read(n)]
+        rules = [re.sub(r"<sheetData>.*</sheetData>", "", z.read("xl/worksheets/sheet2.xml").decode("utf-8"))
+                 for z in (a, b)]
+        check("import form: only the rows change, drop-down lists kept", a.namelist() == b.namelist()
+              and len(diff) == 2 and rules[0] == rules[1] and "Lookup!$B$2" in rules[1], diff)
+    line = {"product": "01FI001-1000000", "uom": "Kgs", "qty": "1.5"}
+    odd = "a & <b> \"q\" _x0041_"
+    st, raw = adm.req("POST", url + "/export", {**form, "remark": odd, "items": [
+        {**line, "lot": "PKG220804003", "lot_qty": "1", "lot_remark": "x"}]}, raw=True)
+    got = [c[0] for c in cells(io.BytesIO(raw))[1]] if st == 200 else []
+    check("import form: lot columns filled", got[13:] == ["1.5000", None, "1", "PKG220804003", "1.0000", "x"], got[13:])
+    check("import form: special characters kept", b"a &amp; &lt;b&gt;" in zipfile.ZipFile(io.BytesIO(raw))
+          .read("xl/sharedStrings.xml") and got[9:10] == [odd], got[9:10])
+    for name, bad in (("no department", {"department": ""}),
+                      ("a department code the CMMS does not have", {"department": "D203"}), ("unknown product", {"items": [{**line, "product": "NOPE"}]}),
+                      ("zero quantity", {"items": [{**line, "qty": "0"}]}), ("no lines", {"items": []}),
+                      ("lot quantity without a lot", {"items": [{**line, "lot_qty": "5"}]}),
+                      ("bad time", {"pr_time": "25:00:00"}), ("no PR number", {"pr_no": "PR2610-"}),
+                      ("PR number not PRYYMM-XXXX", {"pr_no": "Temp"}), ("PR number month 13", {"pr_no": "PR2613-0001"})):
+        st, x = adm.req("POST", url + "/export", {**form, **bad})
+        check(f"import form refuses: {name}", st == 400 and msg(x), st)
+
+
 def full_name_checks(adm, u, ap, ids):
     """ชื่อ-นามสกุล: set on the PR users page, shown in the PR app instead of the CMMS name."""
     mid = ids["manager1"]
@@ -273,6 +335,19 @@ def full_name_checks(adm, u, ap, ids):
     adm.req("POST", f"/api/pr/users/{mid}", {"full_name": ""})
     st, me = ap.req("GET", "/api/pr/me")
     check("empty full name -> the CMMS name again", me["name"] != "สมศรี ใจดี" and me["name"], me["name"])
+    # รหัสพนักงาน
+    url = "/api/pr/users/"
+    emp = lambda uid: next(r for r in adm.req("GET", "/api/pr/users")[1]["users"] if r["id"] == uid)["emp_code"]
+    st, x = adm.req("POST", f"{url}{mid}", {"emp_code": " 062063 "})
+    check("employee code saved as text (leading zero kept)", st == 200 and x["emp_code"] == emp(mid) == "062063", x)
+    adm.req("POST", f"{url}{mid}", {"full_name": ""})
+    check("other edits keep the employee code", emp(mid) == "062063")
+    st, x = adm.req("POST", f"{url}{ids['tech1']}", {"emp_code": "062063"})
+    check("an employee code belongs to one person", st == 400 and msg(x) and emp(ids["tech1"]) == "", x)
+    check("employee code over 30 characters refused", adm.req("POST", f"{url}{mid}", {"emp_code": "1" * 31})[0] == 400)
+    check("only PR user admins set employee codes", u.req("POST", f"{url}{mid}", {"emp_code": "1"})[0] == 403)
+    adm.req("POST", f"{url}{mid}", {"emp_code": ""})
+    check("employee code can be cleared", emp(mid) == "")
 
 
 def password_checks(adm, ap, ids):
@@ -517,6 +592,7 @@ def run():
     check("approver cannot delete (super admin only)", st == 403)
     st, x = adm.req("DELETE", f"/api/pr/requests/{d2['id']}")
     check("super admin deletes", st == 200)
+    import_form_checks(adm, u)
     st, x = adm.req("POST", f"/api/pr/users/{ids['tech1']}", {"pr_role": ""})
     st, _ = u.req("GET", "/api/pr/requests")
     check("role removed -> access gone at once", st == 403)

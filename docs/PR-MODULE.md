@@ -76,6 +76,24 @@ Use **OpenVINO, not onnxruntime**: OpenThai is only loaded when OpenVINO is inst
 crashes the process on Windows with an old Visual C++ runtime (14.28 on the office PC).
 The model folder `models/OpenThai-OCR-Text` is not in `.gitignore`; keep it out of commits.
 
+## Employee code (รหัสพนักงาน)
+Set on the PR users page (`users.pr_emp_code`, added by `ensure()`): text, at most 30 characters, optional,
+one active user per code. Listed and searchable there; not used anywhere else yet.
+
+## Import form (TEST page, `/pr.html#import`)
+Super Admin only (`import_test`). The form of "PR-Template to import.xlsx": fill it in, export, and get
+the same workbook with new rows. **Nothing is saved**: no table, no log; a refresh clears the form.
+- Template: `server/pr_import_template.xlsx`. `*.xlsx` is in .gitignore, so **copy it to the server by hand**.
+  To update the codes, replace this file (same sheets and headers); it is read again when it changes.
+- Codes come from its hidden sheet `Lookup`. Department and Def.Receive Dep. are the **CMMS
+  departments** instead (code in the file, e.g. `ENG`); those codes are not in the template's `Lookup`, so check
+  that the target system takes them. P/R Type has no list there, so it is free text.
+- P/R No. is `PRYYMM-XXXX`, like the PR number (the template's example has `Temp`, which is refused).
+- Every value is text, as in the template: dates `DD/MM/YYYY HH:MM:SS`, quantities with 4 decimals. The
+  head (A-J) repeats on every line. One line has at most one lot. Red headers are required (Lot: only
+  when the line uses one).
+- The export edits the sheet XML itself: openpyxl would drop the template's drop-down lists.
+
 ## Developing the PR app: rules
 - Change only `server/pr.py`, `server/pr_scanner.py`, `static/pr.html` and `tests/test_pr.py`.
   The core touch points are listed below. Change them only in a reviewed PR.

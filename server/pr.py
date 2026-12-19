@@ -68,7 +68,7 @@ CAN = {
     "po_admin": _BASE | {"manage_po", "manage_suppliers"},
     "approver": _BASE | {"approve", "view_log"},
     "super_admin": _BASE | {"manage_pr", "manage_po", "manage_suppliers", "approve", "view_log",
-                            "delete", "users"},
+                            "delete", "users", "import_test"},
 }
 
 STATUSES = {
@@ -141,6 +141,8 @@ def ensure(c):
         c.execute("ALTER TABLE users ADD COLUMN pr_role TEXT DEFAULT ''")
     if "pr_full_name" not in ucols:                  # ชื่อ-นามสกุล shown in the PR app (CMMS name untouched)
         c.execute("ALTER TABLE users ADD COLUMN pr_full_name TEXT DEFAULT ''")
+    if "pr_emp_code" not in ucols:                   # รหัสพนักงาน, set on the PR users page
+        c.execute("ALTER TABLE users ADD COLUMN pr_emp_code TEXT DEFAULT ''")
     c.execute("""CREATE TABLE IF NOT EXISTS pr_requests(
         id INTEGER PRIMARY KEY AUTOINCREMENT, doc_code TEXT UNIQUE, company TEXT DEFAULT '',
         department TEXT DEFAULT '', requester_id INTEGER DEFAULT 0, requester_name TEXT DEFAULT '',
@@ -1184,6 +1186,249 @@ async def export_csv(req: Request):
                     headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
+# ---------------------------------------------------------------- import form (TEST page, no database)
+# The form of "PR-Template to import.xlsx". Nothing is saved: the page posts the form and gets the
+# workbook back. The template itself is server/pr_import_template.xlsx: its hidden sheet "Lookup"
+# holds the codes to choose from, and an export is the same file with only the rows of
+# "Purchase Request" replaced. The XML is edited directly because openpyxl drops the template's
+# drop-down lists (x14 data validations) when it saves.
+IMPORT_TPL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pr_import_template.xlsx")
+IMPORT_SHEET = "Purchase Request"
+IMPORT_COLS = ("P/R No.", "P/R Date", "Confirm", "P/R Person", "Req.Date", "P/R Type", "Oth.Ref.No.",
+               "Def.Receive Dep.", "Department", "Remark", "No.", "Product", "Uom.", "P/R Qty.-Product",
+               "Remark-Product", "No.-Lot", "Lot", "P/R Qty.-Lot", "Remark-Lot")
+IMPORT_LISTS = {"Lot": "lot", "Product": "product", "P/R Person": "person", "Uom.": "uom",
+                "Def.Receive Dep.": "receive", "Department": "department", "Confirm": "confirm"}
+IMPORT_MAX = 200
+_imp = {}
+_imp_lock = threading.Lock()
+
+
+def _import_tpl():
+    """The template read once: {lists, index, sheet (path in the zip), styles per column}."""
+    with _imp_lock:
+        if not os.path.exists(IMPORT_TPL):
+            raise _bad("ไม่พบไฟล์ต้นแบบ server/pr_import_template.xlsx (template file missing)", 503)
+        stamp = os.path.getmtime(IMPORT_TPL)
+        if _imp.get("stamp") == stamp:
+            return _imp
+        import warnings
+        import zipfile
+        from openpyxl import load_workbook
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            wb = load_workbook(IMPORT_TPL, read_only=True)
+        try:
+            ws = wb[IMPORT_SHEET]
+            head = next(ws.iter_rows(min_row=1, max_row=1, values_only=True))
+            if tuple(head[:len(IMPORT_COLS)]) != IMPORT_COLS:
+                raise _bad("หัวคอลัมน์ในไฟล์ต้นแบบไม่ตรงกับแบบฟอร์ม (template headers changed)", 503)
+            sheet = ws._worksheet_path
+            rows = wb["Lookup"].iter_rows(values_only=True)
+            keys = [IMPORT_LISTS.get(h) for h in next(rows)]
+            lists = {k: [] for k in IMPORT_LISTS.values()}
+            for r in rows:
+                for k, v in zip(keys, r):
+                    if k and v not in (None, ""):
+                        lists[k].append(str(v))
+        finally:
+            wb.close()
+        # some lots start with a space: " 191104010" is found by "191104010" too
+        index = {}
+        for k, vals in lists.items():
+            ix = {}
+            for v in vals:
+                ix.setdefault(v.strip(), v)
+            ix.update((v, v) for v in vals)
+            index[k] = ix
+        with zipfile.ZipFile(IMPORT_TPL) as z:
+            xml = z.read(sheet).decode("utf-8")
+        styles = {}
+        for tag in re.findall(r"<col [^>]*>", xml):
+            a = dict(re.findall(r'(\w+)="([^"]*)"', tag))
+            for n in range(int(a["min"]), min(int(a["max"]), len(IMPORT_COLS)) + 1):
+                styles[n] = a.get("style", "0")
+        _imp.clear()
+        _imp.update(stamp=stamp, lists=lists, index=index, sheet=sheet, styles=styles)
+        return _imp
+
+
+def _import_rows(b, index):
+    """The form → rows of 19 texts, written the way the template's example rows are:
+    the head is repeated on every line, dates DD/MM/YYYY HH:MM:SS, quantities with 4 decimals."""
+    def text(v, label, need=False, size=500):
+        v = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]", "", str(v if v is not None else ""))
+        if need and not v.strip():
+            raise _bad(f"กรุณากรอก {label} ({label} is required)")
+        if len(v) > size:
+            raise _bad(f"{label} ยาวเกิน {size} ตัวอักษร (too long)")
+        return v if v.strip() else ""
+
+    def pick(kind, v, label, need=False):
+        v = text(v, label, need)
+        if not v:
+            return ""
+        got = index[kind].get(v) or index[kind].get(v.strip())
+        if not got:
+            where = "แผนกของ CMMS" if kind in ("department", "receive") else "รายการ Lookup ของไฟล์ต้นแบบ"
+            raise _bad(f'{label}: ไม่มี "{v.strip()}" ใน{where} (not in the list)')
+        return got
+
+    def day(v, label, need=False, clock="00:00:00"):
+        v = text(v, label, need)
+        if not v:
+            return ""
+        try:
+            return datetime.strptime(f"{v} {clock}", "%Y-%m-%d %H:%M:%S").strftime("%d/%m/%Y %H:%M:%S")
+        except ValueError:
+            raise _bad(f"{label}: วันที่หรือเวลาไม่ถูกต้อง (invalid date or time)")
+
+    def qty(v, label):
+        try:
+            d = Decimal(str(v if v is not None else "").replace(",", "").strip())
+            if not d.is_finite() or d <= 0 or d >= Decimal("1e12"):
+                raise ValueError
+        except (InvalidOperation, ValueError):
+            raise _bad(f"{label}: จำนวนต้องเป็นตัวเลขมากกว่า 0 (must be a number above 0)")
+        if d != d.quantize(Decimal("0.0001")):
+            raise _bad(f"{label}: ทศนิยมได้ไม่เกิน 4 ตำแหน่ง (4 decimals at most)")
+        return f"{d:.4f}"
+
+    pr_no = text(b.get("pr_no"), "P/R No.", True, 50).strip().upper()
+    if not (pr_no.startswith("PR") and PR_SFX.fullmatch(pr_no[2:])):
+        raise _bad("P/R No. ต้องเป็น PRYYMM-XXXX เช่น PR2611-0042 (P/R No.: PRYYMM-XXXX, digits)")
+    head = [pr_no,
+            day(b.get("pr_date"), "P/R Date", True, str(b.get("pr_time") or "00:00:00")),
+            pick("confirm", b.get("confirm") or "N|สร้างใหม่", "Confirm"),
+            pick("person", b.get("person"), "P/R Person"),
+            day(b.get("req_date"), "Req.Date"),
+            text(b.get("pr_type"), "P/R Type", size=100),
+            text(b.get("ref_no"), "Oth.Ref.No.", size=100),
+            pick("receive", b.get("receive"), "Def.Receive Dep."),
+            pick("department", b.get("department"), "Department", True),
+            text(b.get("remark"), "Remark")]
+    items = b.get("items")
+    if not isinstance(items, list) or not items or not all(isinstance(x, dict) for x in items):
+        raise _bad("ต้องมีสินค้าอย่างน้อย 1 รายการ (add at least one product)")
+    if len(items) > IMPORT_MAX:
+        raise _bad(f"สินค้าได้ไม่เกิน {IMPORT_MAX} รายการ (too many lines)")
+    rows = []
+    for n, x in enumerate(items, 1):
+        at = f"รายการที่ {n} · "
+        row = head + [str(n), pick("product", x.get("product"), at + "Product", True),
+                      pick("uom", x.get("uom"), at + "Uom.", True),
+                      qty(x.get("qty"), at + "P/R Qty.-Product"),
+                      text(x.get("remark"), at + "Remark-Product")]
+        lot = pick("lot", x.get("lot"), at + "Lot")
+        lot_remark = text(x.get("lot_remark"), at + "Remark-Lot")
+        if lot:
+            row += ["1", lot, qty(x.get("lot_qty"), at + "P/R Qty.-Lot"), lot_remark]
+        elif lot_remark or str(x.get("lot_qty") or "").strip():
+            raise _bad(f"{at}กรอกข้อมูล Lot แล้ว กรุณาเลือก Lot ด้วย (choose the Lot)")
+        else:
+            row += ["", "", "", ""]
+        rows.append(row)
+    return rows
+
+
+def _import_xlsx(rows, tpl):
+    """The template with its rows from row 2 down replaced by `rows`; every other part is kept."""
+    import zipfile
+    from xml.sax.saxutils import escape
+    src = zipfile.ZipFile(IMPORT_TPL)
+    with src:
+        strings = src.read("xl/sharedStrings.xml").decode("utf-8")
+        sheet = src.read(tpl["sheet"]).decode("utf-8")
+        m = re.search(r"<sst\b[^>]*>", strings)
+        first = int(re.search(r'uniqueCount="(\d+)"', m[0])[1])
+        count = int(re.search(r'\bcount="(\d+)"', m[0])[1])
+        new, body, used = {}, [], 0
+        for r, row in enumerate(rows, 2):
+            cells = []
+            for n, v in enumerate(row, 1):
+                if v == "":
+                    continue                       # the template leaves empty cells out as well
+                used += 1
+                at = new.setdefault(v, first + len(new))
+                cells.append(f'<c r="{chr(64 + n)}{r}" s="{tpl["styles"].get(n, "0")}" t="s"><v>{at}</v></c>')
+            body.append(f'<row r="{r}" spans="1:19">{"".join(cells)}</row>')
+        head = re.search(r'<sheetData>(<row r="1".*?</row>)', sheet, re.S)[1]
+        sheet = re.sub(r"<sheetData>.*</sheetData>", lambda _: f"<sheetData>{head}{''.join(body)}</sheetData>",
+                       sheet, flags=re.S)
+        sheet = re.sub(r'<dimension ref="[^"]*"/>', f'<dimension ref="A1:S{len(rows) + 1}"/>', sheet)
+        # "_x0041_" typed by a person must not be read back as an escape
+        si = "".join('<si><t xml:space="preserve">'
+                     + escape(re.sub(r"_(?=x[0-9A-Fa-f]{4}_)", "_x005F_", v)) + "</t></si>" for v in new)
+        tag = m[0].replace(f'uniqueCount="{first}"', f'uniqueCount="{first + len(new)}"')
+        tag = re.sub(r'\bcount="\d+"', f'count="{count + used}"', tag, count=1)
+        strings = strings.replace(m[0], tag, 1).replace("</sst>", si + "</sst>")
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+            for i in src.infolist():
+                z.writestr(i.filename, strings if i.filename == "xl/sharedStrings.xml"
+                           else sheet if i.filename == tpl["sheet"] else src.read(i.filename))
+    return out.getvalue()
+
+
+def _import_deps(index):
+    """Department and Def.Receive Dep. are the CMMS departments (code), not the template's own codes."""
+    with closing(db()) as c:
+        deps = departments(c)
+    codes = {v: d["code"] for d in deps for v in (d["code"], d["code"].lower())}
+    return deps, {**index, "department": codes, "receive": codes}
+
+
+@router.get("/import-form")
+async def import_form(req: Request):
+    ctx(req, "import_test")
+    t = await asyncio.to_thread(_import_tpl)
+    deps, _ = _import_deps({})
+    codes = [d["code"] for d in deps]
+    return {"columns": IMPORT_COLS, "max_items": IMPORT_MAX, "departments": deps,
+            "lists": {**{k: v for k, v in t["lists"].items() if k not in ("product", "lot")},
+                      "department": codes, "receive": codes},
+            "counts": {k: len(v) for k, v in t["lists"].items()}}
+
+
+@router.get("/import-form/find/{kind}")
+async def import_find(req: Request, kind: str):
+    """Up to 50 product or lot codes holding the text: those that start with it come first."""
+    ctx(req, "import_test")
+    if kind not in ("product", "lot"):
+        raise _bad("unknown list", 404)
+    t = await asyncio.to_thread(_import_tpl)
+    q = (req.query_params.get("q") or "").strip().lower()
+    start, inside = [], []
+    same = t["index"][kind].get(q) or t["index"][kind].get(q.upper())
+    if same:
+        start.append(same)
+    for v in t["lists"][kind]:
+        if v == same:
+            continue
+        at = v.strip().lower().find(q)
+        if at == 0:
+            start.append(v)
+            if len(start) >= 50:
+                break
+        elif at > 0 and len(inside) < 50:
+            inside.append(v)
+    return {"rows": (start + inside)[:50]}
+
+
+@router.post("/import-form/export")
+async def import_export(req: Request):
+    ctx(req, "import_test")
+    b = await req.json()
+    if not isinstance(b, dict):
+        raise _bad("bad form")
+    t = await asyncio.to_thread(_import_tpl)
+    rows = _import_rows(b, _import_deps(t["index"])[1])
+    data = await asyncio.to_thread(_import_xlsx, rows, t)
+    name = f"PR-Import-{datetime.now():%Y%m%d-%H%M%S}.xlsx"
+    return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
 # ---------------------------------------------------------------- users (who has PR access)
 def _can_users(u, caps):
     return u.get("role") == "admin" or "users" in caps
@@ -1195,7 +1440,7 @@ async def users(req: Request):
     with closing(db()) as c:
         rows = [dict(r) for r in c.execute(
             "SELECT id,username,name,role,COALESCE(department,'') department,COALESCE(pr_role,'') pr_role,"
-            "COALESCE(pr_full_name,'') full_name,factory_id FROM users WHERE active=1 AND COALESCE(can_login,1)=1 ORDER BY (COALESCE(pr_role,'')=''), name")]
+            "COALESCE(pr_full_name,'') full_name,COALESCE(pr_emp_code,'') emp_code,factory_id FROM users WHERE active=1 AND COALESCE(can_login,1)=1 ORDER BY (COALESCE(pr_role,'')=''), name")]
     for r in rows:
         if r["role"] == "admin":
             r["pr_role"] = "super_admin"
@@ -1227,6 +1472,9 @@ async def user_set(req: Request, uid: int):
     if pr_role == "super_admin" and u.get("role") != "admin" and role_of(u) != "super_admin":
         raise _bad("no permission", 403)
     full = re.sub(r"\s+", " ", str(b.get("full_name") or "")).strip()[:120]
+    emp = re.sub(r"\s+", "", str(b.get("emp_code") or ""))
+    if len(emp) > 30:
+        raise _bad("รหัสพนักงานยาวเกิน 30 ตัวอักษร (employee code: 30 characters at most)")
     password = b.get("password")
     if password not in (None, ""):
         # A new sign-in password (the CMMS account's). Super admin only; a CMMS admin account's
@@ -1237,12 +1485,18 @@ async def user_set(req: Request, uid: int):
         if len(password) < 4 or len(password) > 100:
             raise _bad("รหัสผ่านต้องยาว 4–100 ตัวอักษร (password: 4-100 characters)")
     with closing(db()) as c:
-        r = c.execute("SELECT name, role, COALESCE(pr_role,'') pr_role, COALESCE(pr_full_name,'') f FROM users WHERE id=?",
+        r = c.execute("SELECT name, role, COALESCE(pr_role,'') pr_role, COALESCE(pr_full_name,'') f, "
+                      "COALESCE(pr_emp_code,'') e FROM users WHERE id=?",
                       (uid,)).fetchone()
         if not r:
             raise _bad("not found", 404)
         if password and r["role"] == "admin" and u.get("role") != "admin":
             raise _bad("รหัสผ่านของ CMMS admin เปลี่ยนได้เฉพาะ CMMS admin (CMMS admin accounts: CMMS admin only)", 403)
+        if emp and emp != r["e"]:
+            dup = c.execute("SELECT COALESCE(pr_full_name,'') pr_full_name, name, username FROM users "
+                            "WHERE active=1 AND id<>? AND UPPER(pr_emp_code)=UPPER(?)", (uid, emp)).fetchone()
+            if dup:
+                raise _bad(f"รหัสพนักงาน {emp} เป็นของ {_shown(dup)} อยู่แล้ว (employee code already used)")
         if password:
             c.execute("UPDATE users SET password=? WHERE id=?", (hash_pw(password), uid))
             _log(c, 0, "", "USER", f"เปลี่ยนรหัสผ่านของ {r['name']} (password changed)", _who(u))
@@ -1252,6 +1506,9 @@ async def user_set(req: Request, uid: int):
         if "full_name" in b and full != r["f"]:
             c.execute("UPDATE users SET pr_full_name=? WHERE id=?", (full, uid))
             _log(c, 0, "", "USER", f"ชื่อ-นามสกุลของ {r['name']}: {full or '-'}", _who(u))
+        if "emp_code" in b and emp != r["e"]:
+            c.execute("UPDATE users SET pr_emp_code=? WHERE id=?", (emp, uid))
+            _log(c, 0, "", "USER", f"รหัสพนักงานของ {r['name']}: {emp or '-'}", _who(u))
         c.commit()
     signed_out = 0
     if password:
@@ -1262,7 +1519,8 @@ async def user_set(req: Request, uid: int):
         except Exception:
             pass
     return {"ok": True, "pr_role": pr_role if "pr_role" in b else r["pr_role"],
-            "full_name": full if "full_name" in b else r["f"], "password_changed": bool(password),
+            "full_name": full if "full_name" in b else r["f"],
+            "emp_code": emp if "emp_code" in b else r["e"], "password_changed": bool(password),
             "signed_out": signed_out}
 
 
