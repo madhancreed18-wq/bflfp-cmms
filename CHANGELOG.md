@@ -1,6 +1,15 @@
 # Changelog — BFLFP CMMS
 All notable changes. Format: version · date · changes. Newest on top.
 
+## CMMS b677 — 2026-12-19 (Assign-work board: the hover card says which machine and what is wrong)
+- Resting the mouse on a card on the Assign-work board now shows, above the tag explanations:
+  🏭 Machine — code · name; 📍 Location — floor · line · department · group.
+- For any job that is not a PM (BD / CM / IMP / PRJ) it also shows ⚠️ Problem (symptom · fault
+  category) and 📝 Details (the reporter's full description, up to 6 lines).
+- The card now shows for every job on the board, not only ones with a tag to explain.
+- Server: the undated-jobs list of the board also sends problem_type / fault_category.
+- Files: server/teams.py; static/index.html, static/sw.js. Needs a server restart (teams.py).
+
 ## CMMS b676 — 2026-12-16 (fix: Assign-work board — saved jobs went back to the waiting list)
 - The board's waiting list shows every job nobody is on, **whatever day it is planned for** (so a planner can pull work forward). The save only took this day's, earlier days' and undated jobs — a job planned for a **later** day that was dragged onto a crew was skipped without a word, and after the save it sat in the waiting list again ("I planned and saved, and it went back to the left"). Seen on BFLPC: next-day PM jobs in today's waiting list.
 - Save now takes those too; assigning one re-dates it to the board's day (as dragging it there means).

@@ -426,7 +426,7 @@ async def day(req: Request, d: str = ""):
         # crew is what puts it on this day, because a crew only exists on a day.
         undated = [dict(r) for r in c.execute(
             """SELECT j.id,j.jobid,j.jobtype,j.status,j.priority,j.descr,j.lead_tech,
-                      j.helpers,j.created_at, m.code mcode, m.name mname, m.floor mfloor, m.line mline, m.department mdept, m.asset_group mgroup, m.pm_group_color mcolor
+                      j.helpers,j.created_at,j.problem_type,j.fault_category, m.code mcode, m.name mname, m.floor mfloor, m.line mline, m.department mdept, m.asset_group mgroup, m.pm_group_color mcolor
                FROM jobs j LEFT JOIN machines m ON m.id=j.machine_id
                WHERE COALESCE(j.planned_date,'')=''
                  AND j.status IN """ + UNDATED_ST + """
