@@ -1121,6 +1121,7 @@ body.noblink tr.jdue ,body.noblink tr.jdue >td:first-child{background:#FEF9C3}
 #jtBox .jt-ck{display:inline-block;background:rgba(17,24,39,.10);border-radius:4px;padding:0 5px;font-size:10px;font-weight:700}
 #jtBox .jt-tg{display:inline-block;border-radius:5px;padding:0 6px;font-size:11px;font-weight:700}
 #jtBox .jt-f{margin-top:7px;font-size:11px;color:#94A3B8;text-align:right}
+#jtBox .jt-l{color:#64748B;font-size:11.5px}#jtBox .jt-ds{white-space:pre-wrap;word-break:break-word;display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
 .ackb{border:none;background:rgba(17,24,39,.10);color:inherit;font-family:inherit;font-size:10px;
   font-weight:700;border-radius:4px;padding:1px 5px;cursor:pointer;margin-left:5px;line-height:1.5}
 .ackb:hover{background:rgba(17,24,39,.22)}
@@ -2061,7 +2062,7 @@ const patch=(u,b,o)=>api(u,{method:'PATCH',body:JSON.stringify(b),...(o||{})});
 const isNetErr=e=>{const m=(e&&e.message)||'';return m==='offline'||m==='timeout';};
 const esc=s=>(s||'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
 const P=['','ปกติ','เร่ง','ด่วน!'];
-const UIBUILD='b683';
+const UIBUILD='b684';
 /* b391 — the sliding shape under the selected tab. Every screen redraws its tabs from
    scratch, so the shape is added after each draw: it starts where the previous tab was
    (remembered per tab set) and slides to the new one; the content after the tabs slides
@@ -5904,10 +5905,27 @@ function jtHtml(j,ctx){
       else row('<span class="jt-tg" style="background:#FFEDD5;color:#9A3412">↤</span>',L(`<b>↤ ${esc(s)}</b> (สีส้ม) = งานค้างจากวันที่ ${esc(s)} ยังไม่เสร็จ — ลากไปที่ทีมเพื่อย้ายมาทำวันนี้`,`<b>↤ ${esc(s)}</b> (orange) = left over from ${esc(s)}, still open — drag it onto a crew to move it to this day`));}
     if(!j.pmdue&&!ASGFREE.includes(j.status))row('🔒',L('เริ่มงานแล้ว — เปลี่ยนทีม/ช่างไม่ได้','Work has started — it cannot be re-assigned'));
   }
-  if(!out.length)return '';
+  /* b677 — on the Assign-work board the card also says WHAT the work is: the machine
+     (code, name, where it stands) and, for anything that is not a PM, the problem the
+     reporter raised. A card only shows the machine code, so the planner no longer has
+     to open the job to know which machine and what is wrong. */
+  const det=[];
+  if(ctx==='asg'){
+    const drow=(icon,lbl,html)=>det.push(`<div class="jt-r"><span class="jt-i">${icon}</span><span><span class="jt-l">${lbl}</span> ${html}</span></div>`);
+    if(j.mcode||j.mname)drow('🏭',L('เครื่อง','Machine'),`<b>${esc(j.mcode||'')}</b>${j.mname?' · '+esc(j.mname):''}`);
+    else if(j.asset_text)drow('🏭',L('เครื่อง','Machine'),esc(j.asset_text));
+    const where=[j.mfloor&&L('ชั้น ','Floor ')+j.mfloor,j.mline&&L('ไลน์ ','Line ')+j.mline,j.mdept,j.mgroup].filter(Boolean).map(esc).join(' · ');
+    if(where)drow('📍',L('ที่ตั้ง','Location'),where);
+    if(String(j.jobtype||'').toUpperCase()!=='PM'&&!j.pmdue){
+      const pt=[j.problem_type,j.fault_category].filter(Boolean).map(esc).join(' · ');
+      if(pt)drow('⚠️',L('อาการ','Problem'),`<b>${pt}</b>`);
+      if(j.descr)drow('📝',L('รายละเอียด','Details'),`<span class="jt-ds">${esc(j.descr)}</span>`);
+    }
+  }
+  if(!out.length&&!det.length)return '';
   const ttl=esc(j.pmdue?(j.mcode||''):(j.jobid||j.mcode||''));
   return `<div class="jt-h"><span class="jt-ty" style="background:${rcTypeColor(j)}">${esc(j.jobtype||'')}</span><b>${ttl}</b></div>
-    <div class="jt-b">${out.join('')}</div>`;
+    ${det.length?`<div class="jt-b jt-det">${det.join('')}</div>`:''}${out.length?`<div class="jt-b">${out.join('')}</div>`:''}`;
 }
 let JTT=0,JTE=null;
 function jtHide(){clearTimeout(JTT);JTE=null;const b=document.getElementById('jtBox');if(b)b.style.display='none';}

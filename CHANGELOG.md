@@ -1,6 +1,16 @@
 # Changelog — BFLFP CMMS
 All notable changes. Format: version · date · changes. Newest on top.
 
+## CMMS b684 — 2026-12-19 (Assign-work board: the hover card says which machine and what is wrong)
+- Resting the mouse on a card on the Assign-work board now shows, above the tag explanations:
+  🏭 Machine — code · name; 📍 Location — floor · line · department · group.
+- For any job that is not a PM (BD / CM / IMP / PRJ) it also shows ⚠️ Problem (symptom · fault
+  category) and 📝 Details (the reporter's full description, up to 6 lines).
+- The card now shows for every job on the board, not only ones with a tag to explain.
+- Server: the undated-jobs list of the board also sends problem_type / fault_category.
+- Files: server/teams.py; static/index.html, static/sw.js. Needs a server restart (teams.py).
+- (Merged 2026-12-21: first numbered b677, which was already used by "Analysis chart: which number is which" — renumbered b684.)
+
 ## CMMS b683 — 2026-12-17 (Electrical PM: sign one already stopped)
 - Electrical parts stopped before b682 (no signature asked) and not yet accepted show **✍ Sign now** on the electrical screen — the same pad, the technician's registered signature in one tap. On an all-electrical PM that signature also fills the sheet's ช่างผู้ทำงาน box.
 - Files: server/jobs.py, static/index.html, static/sw.js.

@@ -11,13 +11,12 @@ THE FLOW
      document code DEPT-COMPANY-YYMM-NNN (ENG-BFL-2611-001), numbered across the month.
        a new request starts as pending_approval (รออนุมัติ). waiting_quotation is only
        kept so old rows still have a label; ensure() moves them to pending_approval.
-  2. E-sign, in order: requester, checker, approver. The approver's signature approves
-     (needs amount + quotation); only the super admin may approve without signing. The
-     approver may cancel (with a reason). An approved / cancelled request is locked: only the
-     approver (and super admin) edits it, and an edit clears the signatures and sends it back
-     to waiting for approval (unless it has a PR number).
-  3. PR Admin records the PR number PRYYMM-XXXX on an approved request (+ PR PDF); the PR
-     status follows the number. Cancelling the PR number cancels the request.
+  2. PR Admin records the PR number PRYYMM-XXXX (+ PR PDF), and that approves the request.
+     Clearing the number sends it back to waiting; cancelling the number cancels the request.
+     There is no signing or approval step in the app.
+  3. The approver role may cancel a request (with a reason) and reopen it. An approved /
+     cancelled request is locked: only the approver (and super admin) edits it, and an edit
+     does not change its status.
   4. PO Admin records the PO number <plant>-POXXXX-XXXX (+ PO PDF) and whether it went to the
      supplier.
 Money is kept as text "1234.50" and added up with Decimal, never float. Every change writes
@@ -69,7 +68,7 @@ CAN = {
     "po_admin": _BASE | {"manage_po", "manage_suppliers"},
     "approver": _BASE | {"approve", "view_log"},
     "super_admin": _BASE | {"manage_pr", "manage_po", "manage_suppliers", "approve", "view_log",
-                            "delete", "users"},
+                            "delete", "users", "import_test"},
 }
 
 STATUSES = {
@@ -142,6 +141,8 @@ def ensure(c):
         c.execute("ALTER TABLE users ADD COLUMN pr_role TEXT DEFAULT ''")
     if "pr_full_name" not in ucols:                  # ชื่อ-นามสกุล shown in the PR app (CMMS name untouched)
         c.execute("ALTER TABLE users ADD COLUMN pr_full_name TEXT DEFAULT ''")
+    if "pr_emp_code" not in ucols:                   # รหัสพนักงาน, set on the PR users page
+        c.execute("ALTER TABLE users ADD COLUMN pr_emp_code TEXT DEFAULT ''")
     c.execute("""CREATE TABLE IF NOT EXISTS pr_requests(
         id INTEGER PRIMARY KEY AUTOINCREMENT, doc_code TEXT UNIQUE, company TEXT DEFAULT '',
         department TEXT DEFAULT '', requester_id INTEGER DEFAULT 0, requester_name TEXT DEFAULT '',
@@ -170,8 +171,7 @@ def ensure(c):
               "WHERE COALESCE(pr_number,'')<>'' AND pr_number NOT LIKE 'PR%'")
     c.execute("UPDATE pr_requests SET status='pending_approval' WHERE status='waiting_quotation'")
     # Before e-sign, a PR number meant approved; requests numbered under that rule but still
-    # waiting are approved, once (the first start that makes pr_signs). Since e-sign only the
-    # approver's signature approves, so this must not run again.
+    # waiting are approved, once (the first start that makes pr_signs).
     if not _table_cols(c, "pr_signs"):
         c.execute("UPDATE pr_requests SET status='approved', pr_status='approved' "
                   "WHERE COALESCE(pr_number,'')<>'' AND status='pending_approval' "
@@ -197,8 +197,8 @@ def ensure(c):
         action TEXT DEFAULT '', summary TEXT DEFAULT '', details_json TEXT DEFAULT '{}',
         user_name TEXT DEFAULT '', legacy_id INTEGER DEFAULT 0, created_at TEXT DEFAULT '')""")
     c.execute("CREATE INDEX IF NOT EXISTS ix_pr_log_at ON pr_log(created_at)")
-    # e-sign: each person's saved signature, and the signatures put on a request (a copy of the
-    # picture, so changing a saved signature later does not change signed documents)
+    # e-sign was removed. These tables (and checker_* / approver_* above) are no longer read or
+    # written; they stay so signatures collected while it was in use are not lost.
     c.execute("""CREATE TABLE IF NOT EXISTS pr_user_signs(
         user_id INTEGER PRIMARY KEY, image TEXT DEFAULT '', updated_at TEXT DEFAULT '')""")
     c.execute("""CREATE TABLE IF NOT EXISTS pr_signs(
@@ -248,7 +248,7 @@ def ctx(req: Request, need="view"):
 
 
 def _who(u):
-    """The name the PR app shows (documents, signatures, log): the PR full name when one is
+    """The name the PR app shows (documents, log): the PR full name when one is
     set, else the CMMS name."""
     try:
         with closing(db()) as c:
@@ -285,28 +285,6 @@ def companies(c):
             out.append({"code": code, "plant_id": None, "plant": "", "name": name,
                         "name_th": COMPANY_TH.get(code, name), "po_prefix": ""})
     return out
-
-
-def requesters(c):
-    """Active users who can be named as the requester on the form."""
-    try:
-        rows = c.execute("SELECT id, name, username, COALESCE(pr_full_name,'') pr_full_name FROM users "
-                         "WHERE COALESCE(active,1)=1 ORDER BY name, username").fetchall()
-    except Exception:
-        return []
-    return sorted(({"id": r["id"], "name": _shown(r)} for r in rows), key=lambda x: x["name"])
-
-
-def signers(c):
-    """Active users who can be picked as checker or approver: PR approvers and CMMS admins
-    (who are super admins in the PR app)."""
-    try:
-        rows = c.execute("SELECT id, name, username, COALESCE(pr_full_name,'') pr_full_name FROM users "
-                         "WHERE COALESCE(active,1)=1 AND (COALESCE(pr_role,'')='approver' OR role='admin') "
-                         "ORDER BY name, username").fetchall()
-    except Exception:
-        return []
-    return sorted(({"id": r["id"], "name": _shown(r)} for r in rows), key=lambda x: x["name"])
 
 
 def departments(c):
@@ -428,42 +406,10 @@ def _full(c, rid):
         "WHERE request_id=? ORDER BY position, id", (rid,)).fetchall()]
     d["files"] = _files(c, rid)
     d["ready"] = _ready(c, rid, d["amount_entered"])
-    d["signs"] = _signs(c, rid)
     d["log"] = [dict(x) for x in c.execute(
         "SELECT action,summary,user_name,created_at FROM pr_log WHERE request_id=? ORDER BY id DESC LIMIT 50",
         (rid,)).fetchall()]
     return d
-
-
-# ---------------------------------------------------------------- e-sign
-# The three boxes at the foot of the paper, signed in this order.
-SIGN_SLOTS = {"requester": ("ผู้ขอซื้อ", "Requested by"), "checker": ("ผู้ตรวจสอบ", "Checked by"),
-              "approver": ("ผู้อนุมัติ", "Approved by")}
-SIGN_ORDER = list(SIGN_SLOTS)
-CHECKER_ROLES = {"user", "approver", "super_admin"}
-MAX_SIGN_BYTES = 200 * 1024
-
-
-def _signs(c, rid):
-    return {r["slot"]: {"user_id": r["user_id"], "name": r["name"], "image": r["image"], "at": r["signed_at"]}
-            for r in c.execute("SELECT * FROM pr_signs WHERE request_id=?", (rid,)).fetchall()}
-
-
-def _clean_signature(image):
-    """A PNG picture as a data URL, at most MAX_SIGN_BYTES."""
-    image = (image or "").strip()
-    head = "data:image/png;base64,"
-    if not image.startswith(head):
-        raise _bad("ลายเซ็นต้องเป็นรูป PNG (signature must be a PNG picture)")
-    try:
-        raw = base64.b64decode(image[len(head):], validate=True)
-    except Exception:
-        raise _bad("ไฟล์ลายเซ็นเสีย (bad signature picture)")
-    if not raw.startswith(b"\x89PNG\r\n\x1a\n"):
-        raise _bad("ลายเซ็นต้องเป็นรูป PNG (signature must be a PNG picture)")
-    if len(raw) > MAX_SIGN_BYTES:
-        raise _bad("รูปลายเซ็นใหญ่เกิน 200 KB (signature picture too large)")
-    return head + base64.b64encode(raw).decode()
 
 
 def _may_edit(d, caps):
@@ -478,10 +424,6 @@ async def me(req: Request):
     with closing(db()) as c:
         cos = companies(c)
         deps = departments(c)
-        people = requesters(c)
-        pickable = signers(c)
-        has_sign = bool(c.execute("SELECT 1 FROM pr_user_signs WHERE user_id=? AND image<>''",
-                                  (u["id"],)).fetchone())
         dep = ""
         try:
             r = c.execute("SELECT COALESCE(department,'') d FROM users WHERE id=?", (u["id"],)).fetchone()
@@ -496,7 +438,7 @@ async def me(req: Request):
             "company": COMPANY_OF_PLANT.get(plant, plant), "department": dep.upper(),
             "companies": cos, "departments": deps,
             "statuses": STATUSES, "purposes": PURPOSES, "pr_statuses": PR_STATUSES,
-            "po_statuses": PO_STATUSES, "payment_methods": PAYMENT_METHODS, "requesters": people, "signers": pickable, "has_signature": has_sign, "sign_slots": SIGN_SLOTS, "roles": ROLE_LABELS, "vat_rate": str(VAT_RATE),
+            "po_statuses": PO_STATUSES, "payment_methods": PAYMENT_METHODS, "roles": ROLE_LABELS, "vat_rate": str(VAT_RATE),
             "max_file_mb": MAX_FILE // (1024 * 1024), "max_scan_pages": MAX_SCAN_PAGES}
 
 
@@ -597,8 +539,7 @@ async def get_request(req: Request, rid: int):
 
 
 # ---------------------------------------------------------------- write
-def _clean_head(c, b, u, requester=None):
-    """requester: (id, name) used when the body names none; default the signed-in user."""
+def _clean_head(c, b):
     company = (b.get("company") or "").strip()
     if company not in {x["code"] for x in companies(c)}:
         raise _bad("กรุณาเลือกบริษัท (choose a company)")
@@ -641,30 +582,6 @@ def _clean_head(c, b, u, requester=None):
             raise _bad("วันที่ตั้งเบิกไม่ถูกต้อง (bad pay-by date)")
     book_no = (b.get("book_no") or "").strip()[:20]
     sheet_no = (b.get("sheet_no") or "").strip()[:20]
-    rq_id, rq_name = requester or (u["id"], _who(u))
-    if b.get("requester_id") not in (None, "", 0, "0"):
-        try:
-            r = c.execute("SELECT id, name, username, COALESCE(pr_full_name,'') pr_full_name FROM users "
-                          "WHERE id=? AND COALESCE(active,1)=1", (int(b["requester_id"]),)).fetchone()
-        except (TypeError, ValueError):
-            r = None
-        if not r:
-            raise _bad("กรุณาเลือกผู้ขอซื้อจากรายการ (requester)")
-        rq_id, rq_name = r["id"], _shown(r)
-    pool = {x["id"]: x["name"] for x in signers(c)}
-    picked = {}
-    for slot, label in (("checker", "ผู้ตรวจสอบ (checker)"), ("approver", "ผู้อนุมัติ (approver)")):
-        try:
-            pid = int(b.get(f"{slot}_id") or 0)
-        except (TypeError, ValueError):
-            pid = 0
-        if pid not in pool:
-            raise _bad(f"กรุณาเลือก{label}จากรายการ")
-        picked[slot] = pid
-    if picked["checker"] == picked["approver"]:
-        raise _bad("ผู้ตรวจสอบและผู้อนุมัติต้องเป็นคนละคน (checker and approver must differ)")
-    if rq_id in picked.values():
-        raise _bad("ผู้ขอซื้อเป็นผู้ตรวจสอบหรือผู้อนุมัติของตัวเองไม่ได้ (the requester cannot check or approve)")
     vat_included = 1 if b.get("vat_included", True) not in (False, 0, "0", "") else 0
     items = _items(b.get("items"))
     entered, sub, vat, grand = totals(items, vat_included, None if items else b.get("amount"))
@@ -676,10 +593,7 @@ def _clean_head(c, b, u, requester=None):
             "purpose_other": other, "reason": reason, "supplier_id": sid, "supplier_name": sname,
             "vat_included": vat_included, "amount_entered": 1 if entered else 0, "subtotal": sub,
             "vat": vat, "grand_total": grand, "net_total": grand, "job_id": job_id,
-            "payment_method": payment_method, "pay_by": pay_by, "book_no": book_no, "sheet_no": sheet_no,
-            "requester_id": rq_id, "requester_name": rq_name,
-            "checker_id": picked["checker"], "checker_name": pool[picked["checker"]],
-            "approver_id": picked["approver"], "approver_name": pool[picked["approver"]]}, items
+            "payment_method": payment_method, "pay_by": pay_by, "book_no": book_no, "sheet_no": sheet_no}, items
 
 
 def _save_items(c, rid, items):
@@ -695,7 +609,7 @@ async def create_request(req: Request):
     u, role, caps = ctx(req, "create")
     b = await req.json()
     with closing(db()) as c:
-        head, items = _clean_head(c, b, u)
+        head, items = _clean_head(c, b)
         t = now()
         rid = None
         for _ in range(5):                 # two people saving in the same second -> next number
@@ -705,16 +619,15 @@ async def create_request(req: Request):
                     "INSERT INTO pr_requests(doc_code,company,department,requester_id,requester_name,supplier_id,"
                     "supplier_name,request_date,purpose,purpose_other,reason,amount_entered,subtotal,vat_included,"
                     "vat,grand_total,net_total,status,pr_status,job_id,payment_method,pay_by,book_no,sheet_no,created_by,"
-                    "created_at,updated_at,checker_id,checker_name,approver_id,approver_name) "
-                    "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                    (code, head["company"], head["department"], head["requester_id"], head["requester_name"],
+                    "created_at,updated_at) "
+                    "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (code, head["company"], head["department"], u["id"], _who(u),
                      head["supplier_id"],
                      head["supplier_name"], head["request_date"], head["purpose"], head["purpose_other"],
                      head["reason"], head["amount_entered"], head["subtotal"], head["vat_included"], head["vat"],
                      head["grand_total"], head["net_total"], "pending_approval", "pending_approval",
                      head["job_id"], head["payment_method"], head["pay_by"], head["book_no"], head["sheet_no"],
-                     u["id"], t, t, head["checker_id"], head["checker_name"], head["approver_id"],
-                     head["approver_name"]))
+                     u["id"], t, t))
                 break
             except Exception as e:
                 if "UNIQUE" not in str(e).upper() and "DUPLICATE" not in str(e).upper():
@@ -728,9 +641,7 @@ async def create_request(req: Request):
         _save_items(c, rid, items)
         _log(c, rid, code, "CREATE", f"สร้างเอกสาร {code} · {head['company']} · {head['department']}", _who(u),
              {"net_total": head["net_total"], "items": len(items), "supplier": head["supplier_name"]})
-        _auto_sign_requester(c, rid, u)
         c.commit()
-        _notify_next(c, rid)
         d = _full(c, rid)
     return d
 
@@ -743,12 +654,10 @@ async def update_request(req: Request, rid: int):
         old = _get(c, rid)
         if not _may_edit(old, caps):
             raise _bad("เอกสารที่อนุมัติ/ยกเลิกแล้วถูกล็อก — เฉพาะผู้อนุมัติแก้ไขได้ (locked: approver only)", 403)
-        head, items = _clean_head(c, b, u, (old.get("requester_id") or u["id"], old.get("requester_name") or _who(u)))
-        if b.get("requester_id") in (None, "", 0, "0"):     # not sent: the requester stays as it was
-            head["requester_id"], head["requester_name"] = old.get("requester_id") or 0, old.get("requester_name") or ""
+        head, items = _clean_head(c, b)
         changed = [k for k in ("company", "department", "request_date", "purpose", "purpose_other", "reason",
                                "supplier_name", "vat_included", "net_total", "payment_method", "pay_by",
-                               "book_no", "sheet_no", "requester_name", "checker_name", "approver_name")
+                               "book_no", "sheet_no")
                    if str(old.get(k) or "") != str(head[k] or "")]
         old_items = [(i["description"], i["quantity"], i["unit_price"], i["note"]) for i in c.execute(
             "SELECT description,quantity,unit_price,note FROM pr_items WHERE request_id=? ORDER BY position", (rid,))]
@@ -756,36 +665,18 @@ async def update_request(req: Request, rid: int):
             changed.append("items")
         c.execute("UPDATE pr_requests SET company=?,department=?,request_date=?,purpose=?,purpose_other=?,reason=?,"
                   "supplier_id=?,supplier_name=?,vat_included=?,amount_entered=?,subtotal=?,vat=?,grand_total=?,"
-                  "net_total=?,job_id=?,payment_method=?,pay_by=?,book_no=?,sheet_no=?,requester_id=?,requester_name=?,"
-                  "checker_id=?,checker_name=?,approver_id=?,approver_name=?,updated_at=? WHERE id=?",
+                  "net_total=?,job_id=?,payment_method=?,pay_by=?,book_no=?,sheet_no=?,updated_at=? WHERE id=?",
                   (head["company"], head["department"], head["request_date"], head["purpose"], head["purpose_other"],
                    head["reason"], head["supplier_id"], head["supplier_name"], head["vat_included"],
                    head["amount_entered"], head["subtotal"], head["vat"], head["grand_total"], head["net_total"],
                    head["job_id"] or old.get("job_id") or 0, head["payment_method"], head["pay_by"],
-                   head["book_no"], head["sheet_no"], head["requester_id"], head["requester_name"],
-                   head["checker_id"], head["checker_name"], head["approver_id"], head["approver_name"], now(), rid))
+                   head["book_no"], head["sheet_no"], now(), rid))
         _save_items(c, rid, items)
         _restatus(c, rid)
         if changed:
             _log(c, rid, old["doc_code"], "UPDATE", f"แก้ไข {old['doc_code']}: {', '.join(changed)}", _who(u),
                  {"changed": changed, "net_total": [old["net_total"], head["net_total"]]})
-            # What was signed changed, so the signatures go; an approved request goes back to
-            # waiting for approval. One with a PR number keeps its approval and signatures.
-            if not (old.get("pr_number") and old["status"] == "approved"):
-                if _signs(c, rid):
-                    c.execute("DELETE FROM pr_signs WHERE request_id=?", (rid,))
-                    _log(c, rid, old["doc_code"], "UNSIGN",
-                         f"{old['doc_code']}: ล้างลายเซ็นเพราะแก้ไขเอกสาร (signatures cleared: document changed)", _who(u))
-                if old["status"] == "approved":
-                    c.execute("UPDATE pr_requests SET status='pending_approval', status_by=?, status_at=? WHERE id=?",
-                              (_who(u), now(), rid))
-                    _log(c, rid, old["doc_code"], "STATUS",
-                         f"{old['doc_code']}: {STATUSES['approved'][0]} → {STATUSES['pending_approval'][0]} "
-                         f"(แก้ไขหลังอนุมัติ)", _who(u), {"from": "approved", "to": "pending_approval"})
-        signed = _auto_sign_requester(c, rid, u)
         c.commit()
-        if changed or signed:
-            _notify_next(c, rid)
         d = _full(c, rid)
     d["can_edit"] = _may_edit(d, caps)
     return d
@@ -793,8 +684,8 @@ async def update_request(req: Request, rid: int):
 
 @router.post("/requests/{rid}/status")
 async def set_status(req: Request, rid: int):
-    """Approver: cancel / reopen (back to pending_approval). Approving here, without a
-    signature, is for the super admin only; everyone else approves by signing."""
+    """Approver: cancel / reopen (back to pending_approval). Nothing is approved here: the PR
+    number approves a request (set_tracking)."""
     u, role, caps = ctx(req, "approve")
     b = await req.json()
     want = b.get("status") or ""
@@ -804,10 +695,7 @@ async def set_status(req: Request, rid: int):
         if want == "reopen" and d.get("pr_number"):
             raise _bad("เอกสารมีเลข PR แล้ว — ลบเลข PR ก่อนเปิดใหม่ (remove the PR number first)")
         if want == "approved":
-            if role != "super_admin":
-                raise _bad("อนุมัติด้วยการลงนามผู้อนุมัติ (approve by signing)", 403)
-            if not _ready(c, rid, d["amount_entered"]):
-                raise _bad("ต้องมียอดรวมและแนบใบเสนอราคาก่อนอนุมัติ (amount + quotation needed before approval)")
+            raise _bad("เอกสารอนุมัติเมื่อ PR Admin ใส่เลข PR (the PR number approves the request)")
         elif want == "cancelled":
             if not note:
                 raise _bad("กรุณาระบุเหตุผลที่ยกเลิก (reason for cancelling)")
@@ -816,208 +704,13 @@ async def set_status(req: Request, rid: int):
         c.execute("UPDATE pr_requests SET status=?, status_note=?, status_by=?, status_at=?, updated_at=? WHERE id=?",
                   ("pending_approval" if want == "reopen" else want, note, _who(u), now(), now(), rid))
         if want == "reopen":
-            c.execute("DELETE FROM pr_signs WHERE request_id=? AND slot='approver'", (rid,))
+            # a cancelled PR number goes back to waiting too, so a new number can be entered
+            c.execute("UPDATE pr_requests SET pr_status='pending_approval', pr_cancel_reason='', pr_date='' "
+                      "WHERE id=? AND pr_status='cancelled'", (rid,))
         st = "pending_approval" if want == "reopen" else want
         _log(c, rid, d["doc_code"], "STATUS",
              f"{d['doc_code']}: {STATUSES[d['status']][0]} → {STATUSES[st][0]}" + (f" ({note})" if note else ""),
              _who(u), {"from": d["status"], "to": st, "note": note})
-        c.commit()
-        out = _full(c, rid)
-    out["can_edit"] = _may_edit(out, caps)
-    return out
-
-
-def _auto_sign_requester(c, rid, u):
-    """Saving a request you are the requester of signs the requester box with your saved
-    signature (when you have one and it is not signed yet). True when it signed."""
-    d = _get(c, rid)
-    if u["id"] != d.get("requester_id") or d["status"] != "pending_approval":
-        return False
-    if c.execute("SELECT 1 FROM pr_signs WHERE request_id=? AND slot='requester'", (rid,)).fetchone():
-        return False
-    r = c.execute("SELECT image FROM pr_user_signs WHERE user_id=?", (u["id"],)).fetchone()
-    if not r or not r["image"]:
-        return False
-    c.execute("INSERT INTO pr_signs(request_id,slot,user_id,name,image,signed_at) VALUES(?,?,?,?,?,?)",
-              (rid, "requester", u["id"], _who(u), r["image"], now()))
-    _log(c, rid, d["doc_code"], "SIGN", f"{d['doc_code']}: ผู้ขอซื้อ ลงนาม (signed on save)", _who(u),
-         {"slot": "requester", "auto": True})
-    return True
-
-
-def _push(user_ids, title, body, url):
-    """A phone notification through the CMMS push service; nothing when it is not set up."""
-    try:
-        from .push import notify_users
-        notify_users([i for i in user_ids if i], title, body, url)
-    except Exception:
-        pass
-
-
-def _next_signer(d, signs):
-    """(slot, user id) whose turn it is to sign, or (None, 0)."""
-    if d["status"] != "pending_approval" or "requester" not in signs:
-        return None, 0
-    if "checker" not in signs:
-        return "checker", d.get("checker_id") or 0
-    if "approver" not in signs:
-        return "approver", d.get("approver_id") or 0
-    return None, 0
-
-
-def _notify_next(c, rid):
-    """Tell the person whose turn it is: the checker once the requester has signed, then the
-    approver once the checker has. When the approver signs, the requester hears it is approved."""
-    d = _get(c, rid)
-    signs = _signs(c, rid)
-    money = f"฿{Decimal(d['net_total'] or '0'):,.2f}" if d.get("amount_entered") else ""
-    body = " · ".join(x for x in (d["doc_code"], d.get("requester_name") or "", money) if x)
-    url = f"/pr.html#detail/{rid}"
-    slot, who = _next_signer(d, signs)
-    if slot == "checker":
-        _push([who], "✍ ขอให้ตรวจสอบใบขอซื้อ (PR)", body, url)
-    elif slot == "approver":
-        _push([who], "✍ ขอให้อนุมัติใบขอซื้อ (PR)", body, url)
-    elif d["status"] == "approved" and "approver" in signs:
-        _push([d.get("requester_id")], "✅ ใบขอซื้ออนุมัติแล้ว", body, url)
-
-
-@router.get("/my-tasks")
-async def my_tasks(req: Request):
-    """Requests waiting for my signature, as checker or approver, oldest first."""
-    u, role, caps = ctx(req, "view")
-    with closing(db()) as c:
-        rows = [dict(r) for r in c.execute(
-            "SELECT r.id, r.doc_code, r.requester_name, r.net_total, r.amount_entered, r.request_date, "
-            "CASE WHEN r.checker_id=? AND NOT EXISTS(SELECT 1 FROM pr_signs s WHERE s.request_id=r.id "
-            "AND s.slot='checker') THEN 'checker' ELSE 'approver' END AS slot "
-            "FROM pr_requests r WHERE r.status='pending_approval' "
-            "AND EXISTS(SELECT 1 FROM pr_signs s WHERE s.request_id=r.id AND s.slot='requester') AND ("
-            " (r.checker_id=? AND NOT EXISTS(SELECT 1 FROM pr_signs s WHERE s.request_id=r.id AND s.slot='checker'))"
-            " OR (r.approver_id=? AND EXISTS(SELECT 1 FROM pr_signs s WHERE s.request_id=r.id AND s.slot='checker')"
-            "     AND NOT EXISTS(SELECT 1 FROM pr_signs s WHERE s.request_id=r.id AND s.slot='approver'))) "
-            "ORDER BY r.request_date, r.id", (u["id"], u["id"], u["id"])).fetchall()]
-    return {"rows": rows, "total": len(rows)}
-
-
-@router.get("/my-signature")
-async def my_signature(req: Request):
-    u, role, caps = ctx(req, "view")
-    with closing(db()) as c:
-        r = c.execute("SELECT image, updated_at FROM pr_user_signs WHERE user_id=?", (u["id"],)).fetchone()
-    return {"image": r["image"] if r else "", "updated_at": r["updated_at"] if r else ""}
-
-
-@router.put("/my-signature")
-async def save_signature(req: Request):
-    u, role, caps = ctx(req, "view")
-    image = _clean_signature((await req.json()).get("image"))
-    with closing(db()) as c:
-        c.execute("DELETE FROM pr_user_signs WHERE user_id=?", (u["id"],))
-        c.execute("INSERT INTO pr_user_signs(user_id,image,updated_at) VALUES(?,?,?)", (u["id"], image, now()))
-        _log(c, 0, "", "SIGNATURE", f"{_who(u)} บันทึกลายเซ็น (saved signature)", _who(u))
-        c.commit()
-    return {"ok": True, "image": image}
-
-
-@router.delete("/my-signature")
-async def delete_signature(req: Request):
-    u, role, caps = ctx(req, "view")
-    with closing(db()) as c:
-        c.execute("DELETE FROM pr_user_signs WHERE user_id=?", (u["id"],))
-        c.commit()
-    return {"ok": True}
-
-
-def _may_sign(d, slot, u, role, caps, signs):
-    """Raise unless this person may sign this box now. Order: requester, checker, approver."""
-    if d["status"] == "cancelled":
-        raise _bad("เอกสารถูกยกเลิกแล้ว (request cancelled)")
-    if slot in signs:
-        raise _bad(f"ช่อง{SIGN_SLOTS[slot][0]}ลงนามแล้ว (already signed)")
-    before = SIGN_ORDER[:SIGN_ORDER.index(slot)]
-    waiting = [SIGN_SLOTS[k][0] for k in before if k not in signs]
-    if waiting:
-        raise _bad(f"ต้องให้{', '.join(waiting)}ลงนามก่อน (sign in order)")
-    if slot == "requester":
-        if u["id"] != d.get("requester_id"):
-            raise _bad("เฉพาะผู้ขอซื้อของเอกสารนี้ลงนามช่องนี้ได้ (only the requester)", 403)
-    elif slot == "checker" and d.get("checker_id"):
-        if u["id"] != d["checker_id"]:
-            raise _bad(f"เอกสารนี้กำหนดผู้ตรวจสอบเป็น {d.get('checker_name') or '-'} (assigned checker only)", 403)
-    elif slot == "approver" and d.get("approver_id"):
-        if u["id"] != d["approver_id"] or "approve" not in caps:
-            raise _bad(f"เอกสารนี้กำหนดผู้อนุมัติเป็น {d.get('approver_name') or '-'} (assigned approver only)", 403)
-    elif slot == "checker":
-        if role not in CHECKER_ROLES:
-            raise _bad("ไม่มีสิทธิ์ลงนามผู้ตรวจสอบ (no permission to check)", 403)
-        if u["id"] == signs["requester"]["user_id"]:
-            raise _bad("ผู้ขอซื้อตรวจสอบเอกสารของตัวเองไม่ได้ (the requester cannot check)", 403)
-    else:
-        if "approve" not in caps:
-            raise _bad("ไม่มีสิทธิ์อนุมัติ (no permission to approve)", 403)
-        if u["id"] == signs["checker"]["user_id"]:
-            raise _bad("ผู้ตรวจสอบอนุมัติเอกสารเดียวกันไม่ได้ (the checker cannot also approve)", 403)
-
-
-@router.post("/requests/{rid}/sign/{slot}")
-async def sign_request(req: Request, rid: int, slot: str):
-    """Put the person's saved signature in a box. The approver's signature approves the request."""
-    if slot not in SIGN_SLOTS:
-        raise _bad("bad slot", 404)
-    u, role, caps = ctx(req, "view")
-    with closing(db()) as c:
-        d = _get(c, rid)
-        signs = _signs(c, rid)
-        _may_sign(d, slot, u, role, caps, signs)
-        r = c.execute("SELECT image FROM pr_user_signs WHERE user_id=?", (u["id"],)).fetchone()
-        if not r or not r["image"]:
-            raise _bad("ยังไม่มีลายเซ็น — ตั้งค่าที่เมนู ลายเซ็นของฉัน ก่อน (save your signature first)")
-        if slot == "approver" and d["status"] != "approved" and not _ready(c, rid, d["amount_entered"]):
-            raise _bad("ต้องมียอดรวมและแนบใบเสนอราคาก่อนอนุมัติ (amount + quotation needed before approval)")
-        at = now()
-        c.execute("INSERT INTO pr_signs(request_id,slot,user_id,name,image,signed_at) VALUES(?,?,?,?,?,?)",
-                  (rid, slot, u["id"], _who(u), r["image"], at))
-        _log(c, rid, d["doc_code"], "SIGN", f"{d['doc_code']}: {SIGN_SLOTS[slot][0]} ลงนาม (signed)", _who(u),
-             {"slot": slot})
-        if slot == "approver" and d["status"] != "approved":
-            c.execute("UPDATE pr_requests SET status='approved', status_note='', status_by=?, status_at=?, "
-                      "updated_at=? WHERE id=?", (_who(u), at, at, rid))
-            _log(c, rid, d["doc_code"], "STATUS",
-                 f"{d['doc_code']}: {STATUSES[d['status']][0]} → {STATUSES['approved'][0]} (ลงนามอนุมัติ)",
-                 _who(u), {"from": d["status"], "to": "approved", "by_sign": True})
-        c.commit()
-        _notify_next(c, rid)
-        out = _full(c, rid)
-    out["can_edit"] = _may_edit(out, caps)
-    return out
-
-
-@router.delete("/requests/{rid}/sign/{slot}")
-async def unsign_request(req: Request, rid: int, slot: str):
-    """The signer (or the super admin) takes a signature off while no later box is signed.
-    Taking the approver's off reopens the request; not while it has a PR number."""
-    if slot not in SIGN_SLOTS:
-        raise _bad("bad slot", 404)
-    u, role, caps = ctx(req, "view")
-    with closing(db()) as c:
-        d = _get(c, rid)
-        signs = _signs(c, rid)
-        if slot not in signs:
-            raise _bad("ช่องนี้ยังไม่ได้ลงนาม (not signed)")
-        if signs[slot]["user_id"] != u["id"] and role != "super_admin":
-            raise _bad("ยกเลิกได้เฉพาะลายเซ็นของตัวเอง (only your own signature)", 403)
-        if slot == "approver" and d.get("pr_number"):
-            raise _bad("เอกสารมีเลข PR แล้ว — ลบเลข PR ก่อนยกเลิกลายเซ็นผู้อนุมัติ (remove the PR number first)")
-        later = [SIGN_SLOTS[k][0] for k in SIGN_ORDER[SIGN_ORDER.index(slot) + 1:] if k in signs]
-        if later:
-            raise _bad(f"{', '.join(later)}ลงนามแล้ว ต้องยกเลิกช่องนั้นก่อน (a later box is signed)")
-        c.execute("DELETE FROM pr_signs WHERE request_id=? AND slot=?", (rid, slot))
-        _log(c, rid, d["doc_code"], "UNSIGN", f"{d['doc_code']}: ยกเลิกลายเซ็น{SIGN_SLOTS[slot][0]} (signature removed)",
-             _who(u), {"slot": slot})
-        if slot == "approver" and d["status"] == "approved":
-            c.execute("UPDATE pr_requests SET status='pending_approval', status_by=?, status_at=?, updated_at=? "
-                      "WHERE id=?", (_who(u), now(), now(), rid))
         c.commit()
         out = _full(c, rid)
     out["can_edit"] = _may_edit(out, caps)
@@ -1092,10 +785,14 @@ async def set_tracking(req: Request, rid: int, kind: str):
             raise _bad(f"เลข {number} ใช้แล้วในเอกสาร {dup['doc_code']} (already used)")
         doc_status = d["status"]
         if kind == "pr":
-            # Only the approver's signature approves (e-sign). The PR number is recorded after
-            # that; cancelling the PR number still cancels the request.
-            if number and d["status"] != "approved":
-                raise _bad("ต้องให้ผู้อนุมัติลงนามอนุมัติก่อน จึงใส่เลข PR ได้ (sign to approve first)")
+            # The PR number approves the request; clearing it sends it back to waiting, and
+            # cancelling it cancels the request.
+            if status == "approved":
+                if d["status"] == "cancelled":
+                    raise _bad("เอกสารถูกยกเลิกแล้ว ต้องเปิดใหม่ก่อนใส่เลข PR (cancelled: reopen it first)")
+                doc_status = "approved"
+            elif status == "pending_approval" and d["status"] == "approved" and d.get("pr_number"):
+                doc_status = "pending_approval"
             if status == "cancelled" and d["pr_status"] != "cancelled":
                 doc_status = "cancelled"
         c.execute(f"UPDATE pr_requests SET {kind}_number=?, {kind}_status=?, {kind}_date=?, {kind}_cancel_reason=?, "
@@ -1103,6 +800,12 @@ async def set_tracking(req: Request, rid: int, kind: str):
         _log(c, rid, d["doc_code"], "TRACKING",
              f"{d['doc_code']}: {kind.upper()} {number or '-'} · {status or '-'}" + (f" ({reason})" if reason else ""),
              _who(u), {"kind": kind, "number": number, "status": status, "date": when})
+        if doc_status != d["status"]:
+            c.execute("UPDATE pr_requests SET status_note=?, status_by=?, status_at=? WHERE id=?",
+                      (reason, _who(u), now(), rid))
+            _log(c, rid, d["doc_code"], "STATUS",
+                 f"{d['doc_code']}: {STATUSES[d['status']][0]} → {STATUSES[doc_status][0]} (เลข PR)",
+                 _who(u), {"from": d["status"], "to": doc_status, "by_number": True})
         c.commit()
         out = _full(c, rid)
     out["can_edit"] = _may_edit(out, caps)
@@ -1483,6 +1186,249 @@ async def export_csv(req: Request):
                     headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
+# ---------------------------------------------------------------- import form (TEST page, no database)
+# The form of "PR-Template to import.xlsx". Nothing is saved: the page posts the form and gets the
+# workbook back. The template itself is server/pr_import_template.xlsx: its hidden sheet "Lookup"
+# holds the codes to choose from, and an export is the same file with only the rows of
+# "Purchase Request" replaced. The XML is edited directly because openpyxl drops the template's
+# drop-down lists (x14 data validations) when it saves.
+IMPORT_TPL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pr_import_template.xlsx")
+IMPORT_SHEET = "Purchase Request"
+IMPORT_COLS = ("P/R No.", "P/R Date", "Confirm", "P/R Person", "Req.Date", "P/R Type", "Oth.Ref.No.",
+               "Def.Receive Dep.", "Department", "Remark", "No.", "Product", "Uom.", "P/R Qty.-Product",
+               "Remark-Product", "No.-Lot", "Lot", "P/R Qty.-Lot", "Remark-Lot")
+IMPORT_LISTS = {"Lot": "lot", "Product": "product", "P/R Person": "person", "Uom.": "uom",
+                "Def.Receive Dep.": "receive", "Department": "department", "Confirm": "confirm"}
+IMPORT_MAX = 200
+_imp = {}
+_imp_lock = threading.Lock()
+
+
+def _import_tpl():
+    """The template read once: {lists, index, sheet (path in the zip), styles per column}."""
+    with _imp_lock:
+        if not os.path.exists(IMPORT_TPL):
+            raise _bad("ไม่พบไฟล์ต้นแบบ server/pr_import_template.xlsx (template file missing)", 503)
+        stamp = os.path.getmtime(IMPORT_TPL)
+        if _imp.get("stamp") == stamp:
+            return _imp
+        import warnings
+        import zipfile
+        from openpyxl import load_workbook
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            wb = load_workbook(IMPORT_TPL, read_only=True)
+        try:
+            ws = wb[IMPORT_SHEET]
+            head = next(ws.iter_rows(min_row=1, max_row=1, values_only=True))
+            if tuple(head[:len(IMPORT_COLS)]) != IMPORT_COLS:
+                raise _bad("หัวคอลัมน์ในไฟล์ต้นแบบไม่ตรงกับแบบฟอร์ม (template headers changed)", 503)
+            sheet = ws._worksheet_path
+            rows = wb["Lookup"].iter_rows(values_only=True)
+            keys = [IMPORT_LISTS.get(h) for h in next(rows)]
+            lists = {k: [] for k in IMPORT_LISTS.values()}
+            for r in rows:
+                for k, v in zip(keys, r):
+                    if k and v not in (None, ""):
+                        lists[k].append(str(v))
+        finally:
+            wb.close()
+        # some lots start with a space: " 191104010" is found by "191104010" too
+        index = {}
+        for k, vals in lists.items():
+            ix = {}
+            for v in vals:
+                ix.setdefault(v.strip(), v)
+            ix.update((v, v) for v in vals)
+            index[k] = ix
+        with zipfile.ZipFile(IMPORT_TPL) as z:
+            xml = z.read(sheet).decode("utf-8")
+        styles = {}
+        for tag in re.findall(r"<col [^>]*>", xml):
+            a = dict(re.findall(r'(\w+)="([^"]*)"', tag))
+            for n in range(int(a["min"]), min(int(a["max"]), len(IMPORT_COLS)) + 1):
+                styles[n] = a.get("style", "0")
+        _imp.clear()
+        _imp.update(stamp=stamp, lists=lists, index=index, sheet=sheet, styles=styles)
+        return _imp
+
+
+def _import_rows(b, index):
+    """The form → rows of 19 texts, written the way the template's example rows are:
+    the head is repeated on every line, dates DD/MM/YYYY HH:MM:SS, quantities with 4 decimals."""
+    def text(v, label, need=False, size=500):
+        v = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]", "", str(v if v is not None else ""))
+        if need and not v.strip():
+            raise _bad(f"กรุณากรอก {label} ({label} is required)")
+        if len(v) > size:
+            raise _bad(f"{label} ยาวเกิน {size} ตัวอักษร (too long)")
+        return v if v.strip() else ""
+
+    def pick(kind, v, label, need=False):
+        v = text(v, label, need)
+        if not v:
+            return ""
+        got = index[kind].get(v) or index[kind].get(v.strip())
+        if not got:
+            where = "แผนกของ CMMS" if kind in ("department", "receive") else "รายการ Lookup ของไฟล์ต้นแบบ"
+            raise _bad(f'{label}: ไม่มี "{v.strip()}" ใน{where} (not in the list)')
+        return got
+
+    def day(v, label, need=False, clock="00:00:00"):
+        v = text(v, label, need)
+        if not v:
+            return ""
+        try:
+            return datetime.strptime(f"{v} {clock}", "%Y-%m-%d %H:%M:%S").strftime("%d/%m/%Y %H:%M:%S")
+        except ValueError:
+            raise _bad(f"{label}: วันที่หรือเวลาไม่ถูกต้อง (invalid date or time)")
+
+    def qty(v, label):
+        try:
+            d = Decimal(str(v if v is not None else "").replace(",", "").strip())
+            if not d.is_finite() or d <= 0 or d >= Decimal("1e12"):
+                raise ValueError
+        except (InvalidOperation, ValueError):
+            raise _bad(f"{label}: จำนวนต้องเป็นตัวเลขมากกว่า 0 (must be a number above 0)")
+        if d != d.quantize(Decimal("0.0001")):
+            raise _bad(f"{label}: ทศนิยมได้ไม่เกิน 4 ตำแหน่ง (4 decimals at most)")
+        return f"{d:.4f}"
+
+    pr_no = text(b.get("pr_no"), "P/R No.", True, 50).strip().upper()
+    if not (pr_no.startswith("PR") and PR_SFX.fullmatch(pr_no[2:])):
+        raise _bad("P/R No. ต้องเป็น PRYYMM-XXXX เช่น PR2611-0042 (P/R No.: PRYYMM-XXXX, digits)")
+    head = [pr_no,
+            day(b.get("pr_date"), "P/R Date", True, str(b.get("pr_time") or "00:00:00")),
+            pick("confirm", b.get("confirm") or "N|สร้างใหม่", "Confirm"),
+            pick("person", b.get("person"), "P/R Person"),
+            day(b.get("req_date"), "Req.Date"),
+            text(b.get("pr_type"), "P/R Type", size=100),
+            text(b.get("ref_no"), "Oth.Ref.No.", size=100),
+            pick("receive", b.get("receive"), "Def.Receive Dep."),
+            pick("department", b.get("department"), "Department", True),
+            text(b.get("remark"), "Remark")]
+    items = b.get("items")
+    if not isinstance(items, list) or not items or not all(isinstance(x, dict) for x in items):
+        raise _bad("ต้องมีสินค้าอย่างน้อย 1 รายการ (add at least one product)")
+    if len(items) > IMPORT_MAX:
+        raise _bad(f"สินค้าได้ไม่เกิน {IMPORT_MAX} รายการ (too many lines)")
+    rows = []
+    for n, x in enumerate(items, 1):
+        at = f"รายการที่ {n} · "
+        row = head + [str(n), pick("product", x.get("product"), at + "Product", True),
+                      pick("uom", x.get("uom"), at + "Uom.", True),
+                      qty(x.get("qty"), at + "P/R Qty.-Product"),
+                      text(x.get("remark"), at + "Remark-Product")]
+        lot = pick("lot", x.get("lot"), at + "Lot")
+        lot_remark = text(x.get("lot_remark"), at + "Remark-Lot")
+        if lot:
+            row += ["1", lot, qty(x.get("lot_qty"), at + "P/R Qty.-Lot"), lot_remark]
+        elif lot_remark or str(x.get("lot_qty") or "").strip():
+            raise _bad(f"{at}กรอกข้อมูล Lot แล้ว กรุณาเลือก Lot ด้วย (choose the Lot)")
+        else:
+            row += ["", "", "", ""]
+        rows.append(row)
+    return rows
+
+
+def _import_xlsx(rows, tpl):
+    """The template with its rows from row 2 down replaced by `rows`; every other part is kept."""
+    import zipfile
+    from xml.sax.saxutils import escape
+    src = zipfile.ZipFile(IMPORT_TPL)
+    with src:
+        strings = src.read("xl/sharedStrings.xml").decode("utf-8")
+        sheet = src.read(tpl["sheet"]).decode("utf-8")
+        m = re.search(r"<sst\b[^>]*>", strings)
+        first = int(re.search(r'uniqueCount="(\d+)"', m[0])[1])
+        count = int(re.search(r'\bcount="(\d+)"', m[0])[1])
+        new, body, used = {}, [], 0
+        for r, row in enumerate(rows, 2):
+            cells = []
+            for n, v in enumerate(row, 1):
+                if v == "":
+                    continue                       # the template leaves empty cells out as well
+                used += 1
+                at = new.setdefault(v, first + len(new))
+                cells.append(f'<c r="{chr(64 + n)}{r}" s="{tpl["styles"].get(n, "0")}" t="s"><v>{at}</v></c>')
+            body.append(f'<row r="{r}" spans="1:19">{"".join(cells)}</row>')
+        head = re.search(r'<sheetData>(<row r="1".*?</row>)', sheet, re.S)[1]
+        sheet = re.sub(r"<sheetData>.*</sheetData>", lambda _: f"<sheetData>{head}{''.join(body)}</sheetData>",
+                       sheet, flags=re.S)
+        sheet = re.sub(r'<dimension ref="[^"]*"/>', f'<dimension ref="A1:S{len(rows) + 1}"/>', sheet)
+        # "_x0041_" typed by a person must not be read back as an escape
+        si = "".join('<si><t xml:space="preserve">'
+                     + escape(re.sub(r"_(?=x[0-9A-Fa-f]{4}_)", "_x005F_", v)) + "</t></si>" for v in new)
+        tag = m[0].replace(f'uniqueCount="{first}"', f'uniqueCount="{first + len(new)}"')
+        tag = re.sub(r'\bcount="\d+"', f'count="{count + used}"', tag, count=1)
+        strings = strings.replace(m[0], tag, 1).replace("</sst>", si + "</sst>")
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+            for i in src.infolist():
+                z.writestr(i.filename, strings if i.filename == "xl/sharedStrings.xml"
+                           else sheet if i.filename == tpl["sheet"] else src.read(i.filename))
+    return out.getvalue()
+
+
+def _import_deps(index):
+    """Department and Def.Receive Dep. are the CMMS departments (code), not the template's own codes."""
+    with closing(db()) as c:
+        deps = departments(c)
+    codes = {v: d["code"] for d in deps for v in (d["code"], d["code"].lower())}
+    return deps, {**index, "department": codes, "receive": codes}
+
+
+@router.get("/import-form")
+async def import_form(req: Request):
+    ctx(req, "import_test")
+    t = await asyncio.to_thread(_import_tpl)
+    deps, _ = _import_deps({})
+    codes = [d["code"] for d in deps]
+    return {"columns": IMPORT_COLS, "max_items": IMPORT_MAX, "departments": deps,
+            "lists": {**{k: v for k, v in t["lists"].items() if k not in ("product", "lot")},
+                      "department": codes, "receive": codes},
+            "counts": {k: len(v) for k, v in t["lists"].items()}}
+
+
+@router.get("/import-form/find/{kind}")
+async def import_find(req: Request, kind: str):
+    """Up to 50 product or lot codes holding the text: those that start with it come first."""
+    ctx(req, "import_test")
+    if kind not in ("product", "lot"):
+        raise _bad("unknown list", 404)
+    t = await asyncio.to_thread(_import_tpl)
+    q = (req.query_params.get("q") or "").strip().lower()
+    start, inside = [], []
+    same = t["index"][kind].get(q) or t["index"][kind].get(q.upper())
+    if same:
+        start.append(same)
+    for v in t["lists"][kind]:
+        if v == same:
+            continue
+        at = v.strip().lower().find(q)
+        if at == 0:
+            start.append(v)
+            if len(start) >= 50:
+                break
+        elif at > 0 and len(inside) < 50:
+            inside.append(v)
+    return {"rows": (start + inside)[:50]}
+
+
+@router.post("/import-form/export")
+async def import_export(req: Request):
+    ctx(req, "import_test")
+    b = await req.json()
+    if not isinstance(b, dict):
+        raise _bad("bad form")
+    t = await asyncio.to_thread(_import_tpl)
+    rows = _import_rows(b, _import_deps(t["index"])[1])
+    data = await asyncio.to_thread(_import_xlsx, rows, t)
+    name = f"PR-Import-{datetime.now():%Y%m%d-%H%M%S}.xlsx"
+    return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
 # ---------------------------------------------------------------- users (who has PR access)
 def _can_users(u, caps):
     return u.get("role") == "admin" or "users" in caps
@@ -1494,7 +1440,7 @@ async def users(req: Request):
     with closing(db()) as c:
         rows = [dict(r) for r in c.execute(
             "SELECT id,username,name,role,COALESCE(department,'') department,COALESCE(pr_role,'') pr_role,"
-            "COALESCE(pr_full_name,'') full_name,factory_id FROM users WHERE active=1 AND COALESCE(can_login,1)=1 ORDER BY (COALESCE(pr_role,'')=''), name")]
+            "COALESCE(pr_full_name,'') full_name,COALESCE(pr_emp_code,'') emp_code,factory_id FROM users WHERE active=1 AND COALESCE(can_login,1)=1 ORDER BY (COALESCE(pr_role,'')=''), name")]
     for r in rows:
         if r["role"] == "admin":
             r["pr_role"] = "super_admin"
@@ -1526,6 +1472,9 @@ async def user_set(req: Request, uid: int):
     if pr_role == "super_admin" and u.get("role") != "admin" and role_of(u) != "super_admin":
         raise _bad("no permission", 403)
     full = re.sub(r"\s+", " ", str(b.get("full_name") or "")).strip()[:120]
+    emp = re.sub(r"\s+", "", str(b.get("emp_code") or ""))
+    if len(emp) > 30:
+        raise _bad("รหัสพนักงานยาวเกิน 30 ตัวอักษร (employee code: 30 characters at most)")
     password = b.get("password")
     if password not in (None, ""):
         # A new sign-in password (the CMMS account's). Super admin only; a CMMS admin account's
@@ -1536,12 +1485,18 @@ async def user_set(req: Request, uid: int):
         if len(password) < 4 or len(password) > 100:
             raise _bad("รหัสผ่านต้องยาว 4–100 ตัวอักษร (password: 4-100 characters)")
     with closing(db()) as c:
-        r = c.execute("SELECT name, role, COALESCE(pr_role,'') pr_role, COALESCE(pr_full_name,'') f FROM users WHERE id=?",
+        r = c.execute("SELECT name, role, COALESCE(pr_role,'') pr_role, COALESCE(pr_full_name,'') f, "
+                      "COALESCE(pr_emp_code,'') e FROM users WHERE id=?",
                       (uid,)).fetchone()
         if not r:
             raise _bad("not found", 404)
         if password and r["role"] == "admin" and u.get("role") != "admin":
             raise _bad("รหัสผ่านของ CMMS admin เปลี่ยนได้เฉพาะ CMMS admin (CMMS admin accounts: CMMS admin only)", 403)
+        if emp and emp != r["e"]:
+            dup = c.execute("SELECT COALESCE(pr_full_name,'') pr_full_name, name, username FROM users "
+                            "WHERE active=1 AND id<>? AND UPPER(pr_emp_code)=UPPER(?)", (uid, emp)).fetchone()
+            if dup:
+                raise _bad(f"รหัสพนักงาน {emp} เป็นของ {_shown(dup)} อยู่แล้ว (employee code already used)")
         if password:
             c.execute("UPDATE users SET password=? WHERE id=?", (hash_pw(password), uid))
             _log(c, 0, "", "USER", f"เปลี่ยนรหัสผ่านของ {r['name']} (password changed)", _who(u))
@@ -1551,6 +1506,9 @@ async def user_set(req: Request, uid: int):
         if "full_name" in b and full != r["f"]:
             c.execute("UPDATE users SET pr_full_name=? WHERE id=?", (full, uid))
             _log(c, 0, "", "USER", f"ชื่อ-นามสกุลของ {r['name']}: {full or '-'}", _who(u))
+        if "emp_code" in b and emp != r["e"]:
+            c.execute("UPDATE users SET pr_emp_code=? WHERE id=?", (emp, uid))
+            _log(c, 0, "", "USER", f"รหัสพนักงานของ {r['name']}: {emp or '-'}", _who(u))
         c.commit()
     signed_out = 0
     if password:
@@ -1561,7 +1519,8 @@ async def user_set(req: Request, uid: int):
         except Exception:
             pass
     return {"ok": True, "pr_role": pr_role if "pr_role" in b else r["pr_role"],
-            "full_name": full if "full_name" in b else r["f"], "password_changed": bool(password),
+            "full_name": full if "full_name" in b else r["f"],
+            "emp_code": emp if "emp_code" in b else r["e"], "password_changed": bool(password),
             "signed_out": signed_out}
 
 

@@ -122,7 +122,7 @@ def thai_text_checks():
 
 
 def numbered_pending_checks():
-    """ensure(): on the first start with e-sign, a request that already has a PR number but is
+    """ensure(): on the first start that makes pr_signs, a request that already has a PR number but is
     still pending becomes approved; after that it never runs again."""
     import sqlite3
     sys.path.insert(0, ROOT)
@@ -131,7 +131,7 @@ def numbered_pending_checks():
     c.row_factory = sqlite3.Row
     c.execute("CREATE TABLE users(id INTEGER PRIMARY KEY, name TEXT)")
     pr.ensure(c)
-    c.execute("DROP TABLE pr_signs")          # as before e-sign
+    c.execute("DROP TABLE pr_signs")          # as before that start
     for code, num, st, ps in (("A", "PR2611-0042", "pending_approval", "pending_approval"),
                               ("B", "", "pending_approval", "pending_approval"),
                               ("C", "PR2611-0043", "cancelled", "cancelled"),
@@ -146,7 +146,7 @@ def numbered_pending_checks():
     c.execute("UPDATE pr_requests SET status='pending_approval' WHERE doc_code='A'")
     pr.ensure(c)
     a = c.execute("SELECT status FROM pr_requests WHERE doc_code='A'").fetchone()["status"]
-    check("after e-sign a PR number no longer approves at start-up", a == "pending_approval", a)
+    check("the start-up approval runs only once", a == "pending_approval", a)
 
 
 def backup_ocr_checks():
@@ -254,111 +254,66 @@ def tiny_png():
             + chunk(b"IDAT", zlib.compress(b"\x00\x00\x00\x00\x00")) + chunk(b"IEND", b""))
 
 
-def esign_checks(adm, u, ap, body, b64, ids):
-    """Saved signatures; requester -> checker -> approver; the approver's signature approves."""
-    png = "data:image/png;base64," + base64.b64encode(tiny_png()).decode()
-    st, d = u.req("POST", "/api/pr/requests", {**body, "reason": "e-sign test"})
-    rid = d["id"]
-    u.req("POST", f"/api/pr/requests/{rid}/files/quotation", {"name": "q.pdf", "data": b64})
-    st, x = u.req("POST", f"/api/pr/requests/{rid}/sign/requester")
-    check("sign without a saved signature refused", st == 400, msg(x))
-    st, x = u.req("PUT", "/api/pr/my-signature", {"image": "data:image/jpeg;base64,AAAA"})
-    check("non-PNG signature refused", st == 400)
-    big = "data:image/png;base64," + base64.b64encode(tiny_png() + b"\0" * (210 * 1024)).decode()
-    st, x = u.req("PUT", "/api/pr/my-signature", {"image": big})
-    check("signature over 200 KB refused", st == 400)
-    for cl in (u, ap, adm):
-        st, x = cl.req("PUT", "/api/pr/my-signature", {"image": png})
-    check("signature saved", st == 200)
-    st, me = u.req("GET", "/api/pr/me")
-    check("/me says the user has a signature", me.get("has_signature") is True)
-    st, x = ap.req("POST", f"/api/pr/requests/{rid}/sign/checker")
-    check("checker cannot sign before the requester", st == 400, msg(x))
-    st, x = ap.req("POST", f"/api/pr/requests/{rid}/sign/requester")
-    check("only the request's requester signs the requester box", st == 403, msg(x))
-    st, x = u.req("POST", f"/api/pr/requests/{rid}/sign/requester")
-    check("requester signs", st == 200 and x["signs"]["requester"]["user_id"] == ids["tech1"]
-          and x["signs"]["requester"]["image"] == png, msg(x))
-    st, x = u.req("POST", f"/api/pr/requests/{rid}/sign/checker")
-    check("the requester cannot also check", st == 403, msg(x))
-    st, x = ap.req("POST", f"/api/pr/requests/{rid}/sign/checker")
-    check("approver-role user signs as checker", st == 200 and "checker" in x["signs"], msg(x))
-    st, x = ap.req("POST", f"/api/pr/requests/{rid}/sign/approver")
-    check("the checker cannot also approve", st == 403, msg(x))
-    st, x = u.req("DELETE", f"/api/pr/requests/{rid}/sign/requester")
-    check("requester cannot unsign after the checker signed", st == 400, msg(x))
-    st, x = adm.req("POST", f"/api/pr/requests/{rid}/sign/approver")
-    check("approver signature approves the request", st == 200 and x["status"] == "approved"
-          and "approver" in x["signs"], (x.get("status"), msg(x)))
-    st, x = adm.req("DELETE", f"/api/pr/requests/{rid}/sign/approver")
-    check("removing the approver signature reopens it", st == 200 and x["status"] == "pending_approval"
-          and "approver" not in x["signs"], x.get("status"))
-    st, x = u.req("PUT", f"/api/pr/requests/{rid}", {**body, "reason": "e-sign test changed"})
-    check("editing a signed (not approved) request clears its signatures (the requester's own save signs again)",
-          st == 200 and set(x["signs"]) == {"requester"}, list(x.get("signs", {})))
-    st, x = u.req("POST", f"/api/pr/requests/{rid}/sign/requester")
-    st, x = ap.req("POST", f"/api/pr/requests/{rid}/sign/checker")
-    st, x = adm.req("POST", f"/api/pr/requests/{rid}/sign/approver")
-    st, x = adm.req("POST", f"/api/pr/requests/{rid}/status", {"status": "reopen"})
-    check("reopen removes the approver signature", st == 200 and "approver" not in x["signs"]
-          and "checker" in x["signs"], list(x.get("signs", {})))
-    st, x = u.req("DELETE", "/api/pr/my-signature")
-    st, x = adm.req("GET", f"/api/pr/requests/{rid}")
-    check("deleting a saved signature keeps signed documents", "requester" in x["signs"], list(x["signs"]))
-    st, x = adm.req("DELETE", f"/api/pr/requests/{rid}")   # keep the later counts as they were
-    check("e-sign test request deleted", st == 200, msg(x))
+def import_form_checks(adm, u):
+    """The import form test page: the exported workbook is the template with new rows."""
+    import re, warnings, zipfile
+    from openpyxl import load_workbook
+    tpl = os.path.join(ROOT, "server", "pr_import_template.xlsx")
+    if not os.path.exists(tpl):          # *.xlsx is not in git: copied to each machine by hand
+        print("  - import form checks skipped: server/pr_import_template.xlsx is not here")
+        return
+    url = "/api/pr/import-form"
+    st, _ = u.req("GET", url)
+    check("import form: super admin only", st == 403, st)
+    st, f = adm.req("GET", url)
+    check("import form: lists come from the template", st == 200 and len(f["columns"]) == 19
+          and "Kgs" in f["lists"]["uom"] and "lot" not in f["lists"] and f["counts"]["product"] > 1000, f.get("counts"))
+    st, r = adm.req("GET", url + "/find/product?q=01fi001-1000000")
+    check("import form: product search, exact code first", st == 200 and r["rows"][:1] == ["01FI001-1000000"], r)
 
-
-def routing_checks(adm, u, ap, body, b64, ids):
-    """The form names the checker and approver (PR approvers / admins); saving signs for the
-    requester; each one sees the request in 'my tasks' when it is their turn, in order."""
-    st, me = u.req("GET", "/api/pr/me")
-    pool = {x["id"] for x in me.get("signers", [])}
-    check("/me lists approvers and admins as signers", {ids["manager1"], ids["admin1"]} <= pool
-          and ids["tech1"] not in pool, me.get("signers"))
-    st, x = u.req("POST", "/api/pr/requests", {**body, "checker_id": None})
-    check("request without a checker refused", st == 400, msg(x))
-    st, x = u.req("POST", "/api/pr/requests", {**body, "approver_id": ids["tech2"]})
-    check("approver not in the list refused", st == 400, msg(x))
-    st, x = u.req("POST", "/api/pr/requests", {**body, "approver_id": ids["manager1"]})
-    check("same person as checker and approver refused", st == 400, msg(x))
-    st, x = ap.req("POST", "/api/pr/requests", {**body, "requester_id": ids["manager1"]})
-    check("requester cannot be their own checker", st == 400, msg(x))
-
-    png = "data:image/png;base64," + base64.b64encode(tiny_png()).decode()
-    for cl in (u, ap, adm):
-        cl.req("PUT", "/api/pr/my-signature", {"image": png})
-    st, d = u.req("POST", "/api/pr/requests", {**body, "reason": "routing test"})
-    rid = d["id"]
-    check("saving as the requester signs the requester box", st == 200 and "requester" in d.get("signs", {})
-          and (d["checker_id"], d["approver_id"]) == (ids["manager1"], ids["admin1"]), msg(d) or d.get("signs"))
-    u.req("POST", f"/api/pr/requests/{rid}/files/quotation", {"name": "q.pdf", "data": b64})
-    task = lambda cl: [t["slot"] for t in cl.req("GET", "/api/pr/my-tasks")[1]["rows"] if t["id"] == rid]
-    check("checker sees it in my tasks", task(ap) == ["checker"], task(ap))
-    check("approver does not see it before the checker signs", task(adm) == [], task(adm))
-    st, x = adm.req("POST", f"/api/pr/requests/{rid}/sign/checker")
-    check("only the picked checker signs the checker box", st == 403, msg(x))
-    st, x = ap.req("POST", f"/api/pr/requests/{rid}/sign/checker")
-    check("picked checker signs", st == 200 and "checker" in x["signs"], msg(x))
-    check("then the approver sees it in my tasks", task(adm) == ["approver"] and task(ap) == [], (task(adm), task(ap)))
-    st, x = adm.req("POST", f"/api/pr/requests/{rid}/sign/approver")
-    check("picked approver signs -> approved", st == 200 and x["status"] == "approved", msg(x))
-    check("nothing left in my tasks", task(adm) == [], task(adm))
-    st, x = u.req("POST", "/api/pr/requests", {**body, "reason": "routing test 2", "checker_id": ids["admin1"],
-                                               "approver_id": ids["manager1"]})
-    r2 = x["id"]
-    st, x = adm.req("POST", f"/api/pr/requests/{r2}/sign/checker")
-    st, x = adm.req("POST", f"/api/pr/requests/{r2}/sign/approver")
-    check("the picked approver only (admin may not approve someone else's)", st == 403, msg(x))
-    for i in (rid, r2):
-        adm.req("DELETE", f"/api/pr/requests/{i}")      # keep the later counts as they were
-
-    sys.path.insert(0, ROOT)
-    from server import pr
-    d = {"status": "pending_approval", "checker_id": 5, "approver_id": 6}
-    check("next signer: nobody until the requester signs", pr._next_signer(d, {}) == (None, 0))
-    check("next signer: checker", pr._next_signer(d, {"requester": 1}) == ("checker", 5))
-    check("next signer: approver", pr._next_signer(d, {"requester": 1, "checker": 1}) == ("approver", 6))
+    def cells(src):
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            ws = load_workbook(src)["Purchase Request"]
+        return [[(c.value, c.font.color and c.font.color.rgb, c.fill.fgColor.rgb, c.alignment.horizontal)
+                 for c in row] for row in ws.iter_rows(max_col=19)]
+    form = {"pr_no": "PR2610-0001", "pr_date": "2026-10-01", "pr_time": "14:01:59", "person": "62063",
+            "req_date": "2026-10-01", "pr_type": "วัตถุดิบ", "receive": "RMS", "department": "rms",
+            "remark": "วัตถุดิบซิ้อจากเพ็ทแคร์ ใช้ระหว่างวันที่ 19/10/69-31/12/69 (ปรับราคา3รายการ)",
+            "items": [{"product": p, "uom": "Kgs", "qty": "200,000"}
+                      for p in ("01FI001-1000000", "01FI009-1000000", "01PT004-2000000")]}
+    st, raw = adm.req("POST", url + "/export", form, raw=True)
+    check("import form: the template's example exports cell for cell", st == 200
+          and [r[1:7] + r[9:] for r in cells(io.BytesIO(raw))]
+          == [r[1:7] + r[9:] for r in cells(tpl)], st)   # all but P/R No. and the departments
+    check("import form: P/R No. and CMMS departments on every row, styled as in the template",
+          [[r[0], r[7], r[8]] for r in cells(io.BytesIO(raw))[1:]]
+          == [[("PR2610-0001",) + r[0][1:], ("RMS",) + r[7][1:], ("RMS",) + r[8][1:]] for r in cells(tpl)[1:]])
+    core = [d["code"] for d in adm.req("GET", "/api/pr/me")[1]["departments"]]
+    check("import form: departments are the CMMS ones", core and f["lists"]["department"] == f["lists"]["receive"] == core
+          and [d["code"] for d in f["departments"]] == core and f["departments"][0]["name_th"], core)
+    with zipfile.ZipFile(tpl) as a, zipfile.ZipFile(io.BytesIO(raw)) as b:
+        diff = [n for n in a.namelist() if a.read(n) != b.read(n)]
+        rules = [re.sub(r"<sheetData>.*</sheetData>", "", z.read("xl/worksheets/sheet2.xml").decode("utf-8"))
+                 for z in (a, b)]
+        check("import form: only the rows change, drop-down lists kept", a.namelist() == b.namelist()
+              and len(diff) == 2 and rules[0] == rules[1] and "Lookup!$B$2" in rules[1], diff)
+    line = {"product": "01FI001-1000000", "uom": "Kgs", "qty": "1.5"}
+    odd = "a & <b> \"q\" _x0041_"
+    st, raw = adm.req("POST", url + "/export", {**form, "remark": odd, "items": [
+        {**line, "lot": "PKG220804003", "lot_qty": "1", "lot_remark": "x"}]}, raw=True)
+    got = [c[0] for c in cells(io.BytesIO(raw))[1]] if st == 200 else []
+    check("import form: lot columns filled", got[13:] == ["1.5000", None, "1", "PKG220804003", "1.0000", "x"], got[13:])
+    check("import form: special characters kept", b"a &amp; &lt;b&gt;" in zipfile.ZipFile(io.BytesIO(raw))
+          .read("xl/sharedStrings.xml") and got[9:10] == [odd], got[9:10])
+    for name, bad in (("no department", {"department": ""}),
+                      ("a department code the CMMS does not have", {"department": "D203"}), ("unknown product", {"items": [{**line, "product": "NOPE"}]}),
+                      ("zero quantity", {"items": [{**line, "qty": "0"}]}), ("no lines", {"items": []}),
+                      ("lot quantity without a lot", {"items": [{**line, "lot_qty": "5"}]}),
+                      ("bad time", {"pr_time": "25:00:00"}), ("no PR number", {"pr_no": "PR2610-"}),
+                      ("PR number not PRYYMM-XXXX", {"pr_no": "Temp"}), ("PR number month 13", {"pr_no": "PR2613-0001"})):
+        st, x = adm.req("POST", url + "/export", {**form, **bad})
+        check(f"import form refuses: {name}", st == 400 and msg(x), st)
 
 
 def full_name_checks(adm, u, ap, ids):
@@ -373,9 +328,6 @@ def full_name_checks(adm, u, ap, ids):
     st, us = adm.req("GET", "/api/pr/users")
     check("changing the role keeps the full name",
           next(r for r in us["users"] if r["id"] == mid)["full_name"] == "สมศรี ใจดี")
-    st, me = u.req("GET", "/api/pr/me")
-    check("checker/approver list shows the full name", any(r["id"] == mid and r["name"] == "สมศรี ใจดี"
-                                                           for r in me["signers"]), me["signers"])
     st, me = ap.req("GET", "/api/pr/me")
     check("/me name is the full name", me["name"] == "สมศรี ใจดี", me["name"])
     st, x = u.req("POST", f"/api/pr/users/{mid}", {"full_name": "x"})
@@ -383,6 +335,19 @@ def full_name_checks(adm, u, ap, ids):
     adm.req("POST", f"/api/pr/users/{mid}", {"full_name": ""})
     st, me = ap.req("GET", "/api/pr/me")
     check("empty full name -> the CMMS name again", me["name"] != "สมศรี ใจดี" and me["name"], me["name"])
+    # รหัสพนักงาน
+    url = "/api/pr/users/"
+    emp = lambda uid: next(r for r in adm.req("GET", "/api/pr/users")[1]["users"] if r["id"] == uid)["emp_code"]
+    st, x = adm.req("POST", f"{url}{mid}", {"emp_code": " 062063 "})
+    check("employee code saved as text (leading zero kept)", st == 200 and x["emp_code"] == emp(mid) == "062063", x)
+    adm.req("POST", f"{url}{mid}", {"full_name": ""})
+    check("other edits keep the employee code", emp(mid) == "062063")
+    st, x = adm.req("POST", f"{url}{ids['tech1']}", {"emp_code": "062063"})
+    check("an employee code belongs to one person", st == 400 and msg(x) and emp(ids["tech1"]) == "", x)
+    check("employee code over 30 characters refused", adm.req("POST", f"{url}{mid}", {"emp_code": "1" * 31})[0] == 400)
+    check("only PR user admins set employee codes", u.req("POST", f"{url}{mid}", {"emp_code": "1"})[0] == 403)
+    adm.req("POST", f"{url}{mid}", {"emp_code": ""})
+    check("employee code can be cleared", emp(mid) == "")
 
 
 def password_checks(adm, ap, ids):
@@ -451,8 +416,7 @@ def run():
             "reason": "Mixer paddle spare", "supplier_id": sid, "vat_included": True,
             "items": [{"description": "Paddle", "quantity": "2", "unit_price": "1500.50"},
                       {"description": "Bolt set", "quantity": "1", "unit_price": "99.99", "note": "M12"},
-                      {"description": "", "quantity": "", "unit_price": ""}],
-            "checker_id": ids["manager1"], "approver_id": ids["admin1"]}
+                      {"description": "", "quantity": "", "unit_price": ""}]}
     st, d = u.req("POST", "/api/pr/requests", body)
     check("create request", st == 200, msg(d))
     rid = d.get("id")
@@ -484,18 +448,20 @@ def run():
     # paper form: เล่มที่/เลขที่, 4th company, requester picked from a list, project name
     smec = [c for c in m["companies"] if c["code"] == "SMEC"]
     check("/me lists SMEC with its Thai name", smec and "สยามแมค" in smec[0]["name_th"], m["companies"])
-    check("/me lists requesters", any(r["id"] == ids["planner1"] for r in m.get("requesters", [])))
-    check("requester defaults to the signed-in user", d.get("requester_id") == ids["tech1"], d.get("requester_id"))
+    check("the requester is the signed-in user", d.get("requester_id") == ids["tech1"], d.get("requester_id"))
     st, x = u.req("PUT", f"/api/pr/requests/{d2['id']}", {**body, "items": [], "book_no": "242", "sheet_no": "12073",
                                                          "requester_id": ids["planner1"], "purpose": "Project",
                                                          "purpose_other": "Line 3"})
-    check("book/sheet no, requester and project saved", st == 200 and (
+    check("book/sheet no and project saved; a sent requester is ignored", st == 200 and (
         x.get("book_no"), x.get("sheet_no"), x.get("requester_id"), x.get("purpose_other"))
-        == ("242", "12073", ids["planner1"], "Line 3"), msg(x))
-    st, x = u.req("PUT", f"/api/pr/requests/{d2['id']}", {**body, "items": [], "book_no": "242", "sheet_no": "12073"})
-    check("requester kept when not sent", st == 200 and x.get("requester_id") == ids["planner1"], x.get("requester_id"))
-    st, bad = u.req("PUT", f"/api/pr/requests/{d2['id']}", {**body, "items": [], "requester_id": 999999})
-    check("unknown requester refused", st == 400)
+        == ("242", "12073", ids["tech1"], "Line 3"), msg(x))
+    st, x = adm.req("PUT", f"/api/pr/requests/{d2['id']}", {**body, "items": [], "book_no": "242", "sheet_no": "12073"})
+    check("someone else's edit keeps the requester", st == 200 and x.get("requester_id") == ids["tech1"], x.get("requester_id"))
+    check("no signing data in a request or /me", "signs" not in x and "signers" not in m and "sign_slots" not in m)
+    for method, path in (("POST", f"/api/pr/requests/{d2['id']}/sign/approver"), ("GET", "/api/pr/my-signature"),
+                         ("GET", "/api/pr/my-tasks")):
+        st, _ = u.req(method, path)
+        check(f"signing API removed: {path.rsplit('/', 1)[1]}", st in (404, 405), st)
 
     b64 = base64.b64encode(PDF).decode()
     st, bad = u.req("POST", f"/api/pr/requests/{rid}/files/quotation", {"name": "q.pdf", "data": base64.b64encode(b"hello").decode()})
@@ -510,30 +476,25 @@ def run():
 
     ap = Client(); ap.login("manager1")
     st, x = ap.req("POST", f"/api/pr/requests/{rid}/status", {"status": "approved"})
-    check("approver cannot approve without signing (403)", st == 403, msg(x))
-    st, x = adm.req("POST", f"/api/pr/requests/{d2['id']}/status", {"status": "approved"})
-    check("approve without amount+quotation refused", st == 400)
+    check("approver cannot approve: the PR number does", st == 400, msg(x))
+    st, x = adm.req("POST", f"/api/pr/requests/{rid}/status", {"status": "approved"})
+    check("nor can the super admin", st == 400, msg(x))
     st, x = ap.req("POST", f"/api/pr/requests/{rid}/status", {"status": "cancelled"})
     check("cancel without reason refused", st == 400)
-    st, d = adm.req("POST", f"/api/pr/requests/{rid}/status", {"status": "approved"})
-    check("super admin may approve without signing", st == 200 and d["status"] == "approved")
-    st, x = u.req("PUT", f"/api/pr/requests/{rid}", body)
-    check("approved request locked for requester", st == 403)
-    st, x = ap.req("PUT", f"/api/pr/requests/{rid}", {**body, "reason": "Mixer paddle spare (urgent)"})
-    check("approver edits an approved request -> back to waiting for approval",
-          st == 200 and x["status"] == "pending_approval", msg(x) or x.get("status"))
-    st, d = adm.req("POST", f"/api/pr/requests/{rid}/status", {"status": "approved"})
-
-    esign_checks(adm, u, ap, body, b64, ids)
-    routing_checks(adm, u, ap, body, b64, ids)
     full_name_checks(adm, u, ap, ids)
 
     pa = Client(); pa.login("planner1")
-    st, x = pa.req("POST", f"/api/pr/requests/{d2['id']}/tracking/pr", {"number": "2611-0099"})
-    check("PR number refused before the request is approved", st == 400, msg(x))
+    st, x = u.req("POST", f"/api/pr/requests/{rid}/tracking/pr", {"number": "2611-0012"})
+    check("requester cannot enter a PR number (403)", st == 403)
     st, x = pa.req("POST", f"/api/pr/requests/{rid}/tracking/pr", {"number": "2611-0012"})
     check("PR admin types YYMM-XXXX, stored PRYYMM-XXXX", st == 200 and x["pr_number"] == "PR2611-0012"
           and x["pr_status"] == "approved" and x["pr_date"], (x.get("pr_number"), x.get("pr_status")))
+    check("the PR number approves the request", x["status"] == "approved" and x["status_by"], x.get("status"))
+    st, x = u.req("PUT", f"/api/pr/requests/{rid}", body)
+    check("approved request locked for requester", st == 403)
+    st, x = ap.req("PUT", f"/api/pr/requests/{rid}", {**body, "reason": "Mixer paddle spare (urgent)"})
+    check("approver edits an approved request: it stays approved", st == 200 and x["status"] == "approved",
+          msg(x) or x.get("status"))
     today = time.strftime("%Y-%m-%d")
     st, x = pa.req("POST", f"/api/pr/requests/{rid}/tracking/pr", {"number": "PR2611-0012", "date": "2020-01-01"})
     check("PR date is filled in on save (typed date ignored)", st == 200 and x["pr_date"] == today, x.get("pr_date"))
@@ -571,12 +532,11 @@ def run():
     st, w = u.req("GET", "/api/pr/requests?stage=pr_wait")
     check("PR waiting: an open request with no PR number", r3 in [r["id"] for r in w["rows"]]
           and w["total"] == w["pr_waiting"], (w.get("total"), w.get("pr_waiting")))
-    adm.req("POST", f"/api/pr/requests/{r3}/status", {"status": "approved"})
     st, x = pa.req("POST", f"/api/pr/requests/{r3}/tracking/pr", {"number": "pr2611-0034"})
     st, w = u.req("GET", "/api/pr/requests?stage=po_wait")
     check("PO waiting: a PR number but no PO number", r3 in [r["id"] for r in w["rows"]]
           and w["total"] == w["po_waiting"], (w.get("total"), w.get("po_waiting")))
-    check("PR number typed with PR prefix accepted on an approved request",
+    check("PR number typed with PR prefix accepted; it approves the request",
           st == 200 and x["pr_number"] == "PR2611-0034" and x["status"] == "approved", (x.get("pr_number"), x.get("status")))
     st, x = pa.req("POST", f"/api/pr/requests/{r3}/tracking/pr", {"number": "2611-0034", "status": "pending_approval"})
     check("pending with a PR number refused", st == 400)
@@ -589,8 +549,16 @@ def run():
     check("editing an approved request with a PR number keeps it approved", st == 200 and x["status"] == "approved",
           x.get("status"))
     st, x = pa.req("POST", f"/api/pr/requests/{r3}/tracking/pr", {"number": ""})
-    check("clearing the PR number keeps the approval", st == 200 and x["status"] == "approved"
+    check("clearing the PR number sends the request back to waiting", st == 200 and x["status"] == "pending_approval"
           and x["pr_status"] == "pending_approval" and not x["pr_date"], (x.get("status"), x.get("pr_status"), x.get("pr_date")))
+    st, x = pa.req("POST", f"/api/pr/requests/{r3}/tracking/pr", {"status": "cancelled", "cancel_reason": "wrong"})
+    st, x = pa.req("POST", f"/api/pr/requests/{r3}/tracking/pr", {"number": "2611-0035"})
+    check("a PR number on a cancelled request refused", st == 400, msg(x))
+    st, x = ap.req("POST", f"/api/pr/requests/{r3}/status", {"status": "reopen"})
+    check("reopen puts the request and its PR status back to waiting", st == 200
+          and (x["status"], x["pr_status"]) == ("pending_approval", "pending_approval"), msg(x))
+    st, x = pa.req("POST", f"/api/pr/requests/{r3}/tracking/pr", {"number": "2611-0035"})
+    check("a reopened request takes a PR number", st == 200 and x["status"] == "approved", msg(x))
     adm.req("DELETE", f"/api/pr/requests/{r3}")    # keep the later counts as they were
     st, x = pa.req("POST", f"/api/pr/requests/{d2['id']}/tracking/pr", {"status": "cancelled", "cancel_reason": "duplicate"})
     check("cancelling PR number cancels the request", st == 200 and x["status"] == "cancelled", x.get("status"))
@@ -624,6 +592,7 @@ def run():
     check("approver cannot delete (super admin only)", st == 403)
     st, x = adm.req("DELETE", f"/api/pr/requests/{d2['id']}")
     check("super admin deletes", st == 200)
+    import_form_checks(adm, u)
     st, x = adm.req("POST", f"/api/pr/users/{ids['tech1']}", {"pr_role": ""})
     st, _ = u.req("GET", "/api/pr/requests")
     check("role removed -> access gone at once", st == 403)
