@@ -271,7 +271,55 @@ def _jobs_for(c, fac, frm, to):
         for d in {(r["planned_date"] or "")[:10], (r["due_date"] or "")[:10]}:
             if d:
                 out.setdefault((r["machine_id"], d), dict(r))
+                # b682: the same PM moved to another day of its period is still that
+                # occurrence's job — keyed by (machine, freq, period) as a fallback
+                out.setdefault((r["machine_id"], r["pm_freq"] or "", _period(r["pm_freq"], d)), dict(r))
     return out
+
+
+def _period(freq, d):
+    """The week (weekly) or month (everything longer) a PM day belongs to."""
+    try:
+        dd = date.fromisoformat(d[:10])
+    except Exception:
+        return d
+    if (freq or "") in ("", "weekly", "w"):
+        return "W" + (dd - timedelta(days=dd.weekday())).isoformat()
+    return "M" + d[:7]
+
+
+_STUCK_DONE = False
+
+
+def reopen_stuck(c):
+    """b682 — all-electrical PMs sent back before b659 (or with the plant part only) kept
+    their electrical part marked done: the electrical screen said "Completed", there is no
+    plant technician on them, so nobody could ever finish them again. Reopen their
+    electrical part so the CE technician can redo it (and sign it). Once a server start."""
+    global _STUCK_DONE
+    if _STUCK_DONE:
+        return
+    _STUCK_DONE = True
+    try:
+        n = 0
+        for r in c.execute("""SELECT j.id FROM jobs j JOIN pm_elec e ON e.job_id=j.id
+                WHERE j.jobtype='PM' AND j.status='Rework' AND COALESCE(e.done_at,'')<>''""").fetchall():
+            j = job_row(c, r["id"])
+            cl = pm.job_checklist(c, j) or {}
+            if cl.get("el_total") and cl.get("total") == cl.get("el_total"):
+                c.execute("UPDATE pm_elec SET done_at='', done_by=NULL, reopened_at=? WHERE job_id=?", (now(), r["id"]))
+                c.execute("UPDATE jobs SET sign_elec='' WHERE id=?", (r["id"],))
+                n += 1
+        # rows written without a plant: take it from the job's machine
+        c.execute("""UPDATE pm_elec SET factory_id=(SELECT m.factory_id FROM jobs j JOIN machines m ON m.id=j.machine_id
+                     WHERE j.id=pm_elec.job_id) WHERE factory_id IS NULL OR factory_id=0""")
+        c.commit()
+        if n:
+            import logging
+            logging.getLogger("cmms").info("[elec] b682: %d sent-back electrical PM(s) reopened", n)
+    except Exception as e:
+        import logging
+        logging.getLogger("cmms").warning("[elec] reopen_stuck: %s", e)
 
 
 @router.get("/plan")
@@ -297,8 +345,17 @@ async def plan(req: Request, d_from: str = "", d_to: str = ""):
                 AND COALESCE(i.active,1)=1 ORDER BY i.seq""", (fac,)):
             items.setdefault((r["tid"], r["freq"]), []).append([r["seq"], r["item"]])
         cnt = counts(c, fac)
+        reopen_stuck(c)
         jobs = _jobs_for(c, fac, frm, to)
-        st = {r["job_id"]: dict(r) for r in c.execute("SELECT * FROM pm_elec WHERE factory_id=?", (fac,))}
+        # b682: by the job, whatever plant the pm_elec row was written with — a row written
+        # by a send-back (factory_id taken from the job, often empty) was not found, and the
+        # technician given that part showed as "— none —" again on the plan
+        _ids = sorted({j["id"] for j in jobs.values()}) or [0]
+        st = {}
+        for k in range(0, len(_ids), 500):
+            _ch = _ids[k:k + 500]
+            for r in c.execute("SELECT * FROM pm_elec WHERE job_id IN (%s)" % ",".join("?" * len(_ch)), _ch):
+                st[r["job_id"]] = dict(r)
         names = user_names(c)
         days, summ = {}, {"due": 0, "done": 0, "late": 0, "not_counted": 0}
         for o in occ:
@@ -308,7 +365,7 @@ async def plan(req: Request, d_from: str = "", d_to: str = ""):
             el = items.get((tid, o["freq"]))
             if not el:
                 continue
-            j = jobs.get((o["machine_id"], o["date"]))
+            j = jobs.get((o["machine_id"], o["date"])) or jobs.get((o["machine_id"], o["freq"], _period(o["freq"], o["date"])))
             cl = None
             if j:
                 try:
@@ -401,6 +458,7 @@ async def mine(req: Request):
     td = today()
     with closing(db()) as c:
         pm._ensure(c)
+        reopen_stuck(c)
         cf = count_from(c)
         rows = c.execute("""SELECT j.id FROM jobs j JOIN machines m ON m.id=j.machine_id
             WHERE j.jobtype='PM' AND m.factory_id=? AND j.status NOT IN ('Cancelled','Rejected','Done')
@@ -524,6 +582,11 @@ async def done(jid: int, req: Request):
         if cl["el_ng_no_remark"]:
             raise HTTPException(409, "ข้อที่ NG ต้องใส่หมายเหตุ — ข้อ %s / an NG needs a remark — no. %s"
                                 % (", ".join(map(str, cl["el_ng_no_remark"])), ", ".join(map(str, cl["el_ng_no_remark"]))))
+        # b682: the electrical part is signed by the one who did it before it counts as done —
+        # PMs were sent back for "no performer signature" because Stop never asked for one
+        _sg = c.execute("SELECT COALESCE(sign_elec,'') s FROM jobs WHERE id=?", (jid,)).fetchone()
+        if not (_sg and _sg["s"]):
+            raise HTTPException(409, "กรุณาเซ็นชื่อก่อนหยุดงานไฟฟ้า / sign the electrical part before Stop")
         fac = c.execute("SELECT factory_id FROM machines WHERE id=?", (j["machine_id"],)).fetchone()
         fac = fac["factory_id"] if fac else _fac(u)
         if c.execute("SELECT 1 FROM pm_elec WHERE job_id=?", (jid,)).fetchone():
@@ -546,6 +609,10 @@ async def done(jid: int, req: Request):
             rec = f"{j.get('mcode') or j['jobid']}_{now()[:10]}"
             note = f"PM {cl['label']} · {cl['total']} รายการ · OK {cl['total'] - cl['ng']} · NG {cl['ng']}"
             c.execute("UPDATE jobs SET report_name=?, solution=? WHERE id=?", (rec[:120], note, jid))
+            # an all-electrical PM has no plant technician: its performer's signature is the
+            # electrical one, so the sheet's "ช่างผู้ทำงาน" box is not left empty
+            c.execute("UPDATE jobs SET sign_tech=CASE WHEN COALESCE(sign_tech,'')='' THEN sign_elec ELSE sign_tech END,"
+                      " lead_tech=COALESCE(lead_tech,?) WHERE id=?", (u["id"], jid))
             log_status(c, jid, "ServiceCompleted", u["id"])
             set_stage(c, jid)
             closed = True

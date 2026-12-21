@@ -96,6 +96,13 @@ def collect(jid):
                             (j["machine_id"],)).fetchone()
             _fac = _fr["factory_id"] if _fr else None
         _company = factory_company(c, _fac)
+        # b682: who stopped (and signed) the electrical part
+        try:
+            _e = c.execute("SELECT done_by, tech, done_at FROM pm_elec WHERE job_id=?", (j["id"],)).fetchone()
+            j["elec_name"] = names.get(str((_e["done_by"] or _e["tech"]) if _e else ""), "")
+            j["elec_done_at"] = _e["done_at"] if _e else ""
+        except Exception:
+            j["elec_name"], j["elec_done_at"] = "", ""
     j["checklist"] = cl
     j["machine"] = m
     j["work_a"], j["work_b"] = (sp["a"], sp["b"]) if sp else (None, None)
@@ -328,12 +335,14 @@ def _sheet(j, style, width_mm):
                              f'{_dmy(when_ts) if when_ts else "วันที่ ....... / ....... / ......."}</para>', SM))
         return out
 
-    sigs = Table([[Paragraph("ช่างผู้ทำงาน", HC), Paragraph("หัวหน้าช่างซ่อมบำรุง", HC),
-                   Paragraph("ผู้ตรวจรับ", HC)],
-                  [sigcell(j.get("sign_tech"), j.get("tech_name"), j.get("done_at")),
-                   sigcell("", "", ""),
-                   sigcell(j.get("sign_appr"), j.get("approver_name"), j.get("approved_at"))]],
-                 colWidths=[width_mm / 3 * mm] * 3,
+    _two = bool(j.get("sign_elec")) and j.get("sign_elec") != j.get("sign_tech")
+    _h = [Paragraph("ช่างผู้ทำงาน", HC)] + ([Paragraph("ช่างไฟฟ้า", HC)] if _two else []) + \
+         [Paragraph("หัวหน้าช่างซ่อมบำรุง", HC), Paragraph("ผู้ตรวจรับ", HC)]
+    _c = [sigcell(j.get("sign_tech"), j.get("tech_name"), j.get("done_at"))] + \
+         ([sigcell(j.get("sign_elec"), j.get("elec_name"), j.get("elec_done_at"))] if _two else []) + \
+         [sigcell("", "", ""), sigcell(j.get("sign_appr"), j.get("approver_name"), j.get("approved_at"))]
+    sigs = Table([_h, _c],
+                 colWidths=[width_mm / len(_h) * mm] * len(_h),
                  style=TableStyle([("BOX", (0, 0), (-1, -1), .8, colors.black),
                                    ("INNERGRID", (0, 0), (-1, -1), .4, colors.black),
                                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#F4F6F9")),

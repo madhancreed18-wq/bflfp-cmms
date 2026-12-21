@@ -2061,7 +2061,7 @@ const patch=(u,b,o)=>api(u,{method:'PATCH',body:JSON.stringify(b),...(o||{})});
 const isNetErr=e=>{const m=(e&&e.message)||'';return m==='offline'||m==='timeout';};
 const esc=s=>(s||'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
 const P=['','ปกติ','เร่ง','ด่วน!'];
-const UIBUILD='b676';
+const UIBUILD='b683';
 /* b391 — the sliding shape under the selected tab. Every screen redraws its tabs from
    scratch, so the shape is added after each draw: it starts where the previous tab was
    (remembered per tab set) and slides to the new one; the content after the tabs slides
@@ -12770,7 +12770,13 @@ function elPhotos(){
     return `<div class="dthumb" style="display:flex;align-items:center;justify-content:center;color:#94A3B8">—</div>`;};
   return `<div class="card"><div class="dlbl" style="margin-top:2px"><span class="licon" style="color:#D97706">⚡</span> ${TH?'รูปงานไฟฟ้า':'Electrical photos'}: <span style="color:#94A3B8;font-weight:400">max 2</span></div>
     <div style="display:flex;gap:8px;align-items:center">${slot('elec1',1)}${slot('elec2',2)}</div>
-    <div class="muted" style="font-size:11px;margin-top:4px">${TH?'แยกจากรูปของช่างกล — ไม่ทับกัน แสดงในใบรายงาน PM':'Kept apart from the mechanical team’s photos — neither overwrites the other. Printed on the PM report.'}</div></div>`;
+    <div class="muted" style="font-size:11px;margin-top:4px">${TH?'แยกจากรูปของช่างกล — ไม่ทับกัน แสดงในใบรายงาน PM':'Kept apart from the mechanical team’s photos — neither overwrites the other. Printed on the PM report.'}</div>
+    <div class="dlbl" style="margin-top:8px"><span class="licon" style="color:#D97706">✍</span> ${TH?'ลายเซ็นช่างไฟฟ้า':'Electrical signature'}:</div>
+    ${j.sign_elec?`<img src="${j.sign_elec}" alt="sign" style="max-height:60px;background:#fff;border:1px solid #E2E8F0;border-radius:6px;padding:2px">${(can.elec1)?` <a href="#" onclick="sigDlg(${id},'sign_elec','⚡ ${TH?'ลายเซ็นช่างไฟฟ้า':'Electrical signature'}',()=>renderElecJob(${id}));return false" style="font-size:12px">${TH?'เซ็นใหม่':'re-sign'}</a>`:''}`
+      :(ELJ.done&&can.elec1)
+        // b683: stopped before b682 asked for a signature, not accepted yet — sign it now
+        ?`<button class="btn" style="background:#FFFBEB;border:1.5px dashed #D97706;color:#B45309;font-weight:700" onclick="sigDlg(${id},'sign_elec','⚡ ${TH?'ลายเซ็นช่างไฟฟ้า':'Electrical signature'}',()=>renderElecJob(${id}))">✍ ${TH?'เซ็นชื่อตอนนี้ (หยุดงานแล้วแต่ยังไม่ได้เซ็น)':'Sign now (stopped but not signed yet)'}</button>`
+        :`<div class="muted" style="font-size:12px">${TH?'ยังไม่ได้เซ็น — ระบบจะให้เซ็นตอนกดหยุด':'not signed yet — you sign when you press Stop'}</div>`}</div>`;
 }
 function elBlocked(){
   const TH=LANG==='TH',L=elItems();
@@ -12823,7 +12829,16 @@ function elSet(iid,res){
 function elRemark(iid,v){const it=elItems().find(i=>i.item_id===iid);if(!it)return;it.remark=v;elSave(it);elPaint();}
 async function elDone(){
   const why=elBlocked();if(why){toastMsg(why);return;}
-  let r;try{r=await post(`/api/elec/${ELJ.id}/done`,{});}catch(e){return;}
+  // b682: the electrical part is signed by whoever did it, before Stop — PMs were sent
+  // back for "no performer signature" because Stop never asked for one
+  const TH=LANG==='TH';
+  if(!(ELJ.j&&ELJ.j.sign_elec)){
+    sigDlg(ELJ.id,'sign_elec',TH?'⚡ ลายเซ็นช่างไฟฟ้า (ผู้ทำงาน)':'⚡ Electrical technician signature',()=>elDoneGo());
+    return;}
+  return elDoneGo();
+}
+async function elDoneGo(){
+  let r;try{r=await post(`/api/elec/${ELJ.id}/done`,{});}catch(e){renderElecJob(ELJ.id);return;}
   toastMsg(LANG==='TH'?'✓ หยุดแล้ว — งานไฟฟ้าเสร็จ (stopped — electrical done)':'✓ Stopped — electrical done');
   renderElecJob(ELJ.id);
 }
@@ -13689,6 +13704,10 @@ async function renderDetail(id){
     <div class="row">
       ${sig('sign_tech',j.sign_tech,TH?'ช่างผู้ทำงาน':'Technician',TH?'Technician':'ช่างผู้ทำงาน',
             TH?'เซ็นตอนช่างกดเสร็จงาน':'signed when the technician finishes',j.done_at,false)}
+      ${/* b682: a two-part PM — the electrical technician's own signature */''}
+      ${(j.sign_elec&&j.sign_elec!==j.sign_tech)||(((j.checklist||{}).el_total||0)>0&&((j.checklist||{}).total||0)>((j.checklist||{}).el_total||0))
+        ?sig('sign_elec',j.sign_elec,TH?'⚡ ช่างไฟฟ้า':'⚡ Electrical technician',TH?'Electrical':'ช่างไฟฟ้า',
+            TH?'เซ็นตอนช่างไฟฟ้ากดหยุด':'signed when the electrical technician stops',((j.checklist||{}).elec_state||{}).done_at,false):''}
       ${/* The reporter's box. It used to be tappable by any planner or admin (CANSIGN) —
             a planner could sign the acceptance for the person who reported the job, and
             the box invited it by saying "tap to sign". The signature is that person's
@@ -16491,7 +16510,7 @@ function fdur(m){if(m==null)return '—';if(MTUNIT==='days')return (m/1440).toFi
    ▲ / ▼ = change against the month (or week) before — green when it moves the right way. */
 let WKV=(()=>{try{return localStorage.getItem('bflfp_wkv')||'an'}catch(e){return 'an'}})();
 function wkView(v){WKV=v;try{localStorage.setItem('bflfp_wkv',v)}catch(e){}wkTrendDraw();}
-const AN={at:0,fk:null,monUser:false,crit:(()=>{try{return localStorage.getItem('bflfp_ancrit')||'A'}catch(e){return 'A'}})(),show:'pm',mon:null,v1:'cum',norm:'n',sun:false,d:null,busy:false};
+const AN={style:(()=>{try{return localStorage.getItem('bflfp_anstyle')||'line'}catch(e){return 'line'}})(),at:0,fk:null,monUser:false,crit:(()=>{try{return localStorage.getItem('bflfp_ancrit')||'A'}catch(e){return 'A'}})(),show:'pm',mon:null,v1:'cum',norm:'n',sun:false,d:null,busy:false};
 const anNS='http://www.w3.org/2000/svg';
 function anE(t,a,p,txt){const e=document.createElementNS(anNS,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;p&&p.appendChild(e);return e;}
 function anTip(el,html){el.addEventListener('mousemove',e=>{const t=document.getElementById('anTip');if(!t)return;t.innerHTML=html;t.style.display='block';let x=e.clientX+14;if(x>innerWidth-340)x=e.clientX-340;t.style.left=x+'px';t.style.top=(e.clientY+12)+'px';});
@@ -16510,12 +16529,17 @@ function anPart(m){const D=AN.d;if(!D)return '';const TH=LANG==='TH';if(m===D.fi
   if(m===D.today.slice(0,7))return '1–'+(+D.today.slice(8))+' '+AN_MN(m)+(TH?' (ยังไม่จบเดือน)':' (so far)');return '';}
 async function anLoad(){const box=document.getElementById('anBox');if(!box)return;const TH=LANG==='TH';
   const fk=(typeof ME!=='undefined'&&ME&&(ME.active_factory||ME.factory_id))||0,want0=(DT&&DT.to||'').slice(0,7);
-  if(AN.d&&AN.d.crit===AN.crit&&AN.fk===fk&&Date.now()-AN.at<60000){if(!AN.monUser&&AN.d.months.includes(want0))AN.mon=want0;anDraw();return;}
+  if(AN.d&&AN.d.crit===AN.crit&&AN.fk===fk&&Date.now()-AN.at<60000){AN.mon=anMonth();anDraw();return;}
   if(!box.innerHTML)box.innerHTML=`<div class="muted" style="padding:30px;text-align:center">${TH?'กำลังโหลด…':'Loading…'}</div>`;
   try{AN.d=await api('/api/kpi/analysis?crit='+AN.crit);AN.at=Date.now();AN.fk=fk;}catch(e){box.innerHTML=`<div class="muted" style="padding:20px">${esc(e.message||String(e))}</div>`;return;}
-  const ms=AN.d.months,want=(DT&&DT.to||AN.d.today).slice(0,7);if(!AN.monUser&&ms.includes(want))AN.mon=want;if(!AN.mon||!ms.includes(AN.mon))AN.mon=ms.includes(want)?want:ms[Math.max(0,ms.length-(anPart(ms[ms.length-1])?2:1))];
+  AN.mon=anMonth();
   anDraw();}
-function anSet(k,v){AN[k]=v;if(k==='mon')AN.monUser=true;if(k==='crit'){try{localStorage.setItem('bflfp_ancrit',v)}catch(e){}anLoad();}else anDraw();}
+// b679: ONE month control — the period picked at the top. The month is that of its To date
+// (clamped to the months the system has data for); there is no separate Month box any more.
+function anMonth(){const ms=(AN.d&&AN.d.months)||[];if(!ms.length)return null;
+  const to=((typeof DT!=='undefined'&&DT&&DT.to)||(AN.d&&AN.d.today)||'').slice(0,7);
+  return ms.includes(to)?to:(to>ms[ms.length-1]?ms[ms.length-1]:ms[0]);}
+function anSet(k,v){AN[k]=v;if(k==='style'){try{localStorage.setItem('bflfp_anstyle',v)}catch(e){}}if(k==='crit'){try{localStorage.setItem('bflfp_ancrit',v)}catch(e){}anLoad();}else anDraw();}
 function anDraw(){const box=document.getElementById('anBox'),D=AN.d;if(!box||!D)return;const TH=LANG==='TH';
   const sel=(k,opts)=>`<select onchange="anSet('${k}',this.value)" style="width:auto;padding:5px 26px 5px 9px;font-weight:600">${opts.map(([v,l])=>`<option value="${v}"${AN[k]===v?' selected':''}>${l}</option>`).join('')}</select>`;
   const pill=t=>`<span style="font-size:11px;background:#EEF2FF;color:#3730A3;border-radius:20px;padding:2px 8px;font-weight:600">${t}</span>`;
@@ -16527,53 +16551,77 @@ function anDraw(){const box=document.getElementById('anBox'),D=AN.d;if(!box||!D)
   const nm=D.nomach||{};
   box.innerHTML=`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0">
      <span class="muted" style="font-size:12px">${TH?'เครื่องจักร':'Machines'}</span>${sel('crit',[['A',TH?'A เท่านั้น':'A only'],['B',TH?'B เท่านั้น':'B only'],['AB','A & B'],['ALL',TH?'งานทั้งหมด (รวมงานไม่ระบุเครื่อง)':'All jobs (incl. no machine)']])}
-     <span class="muted" style="font-size:12px">${TH?'เดือน':'Month'}</span>${sel('mon',D.months.map(m=>[m,AN_MN(m)+' '+m.slice(0,4)+(anPart(m)?' · '+anPart(m):'')]))}
+     <span style="font-size:12px;background:#EFF6FF;color:#1D4ED8;border-radius:7px;padding:5px 10px;font-weight:600">${TH?'เดือน':'Month'}: ${AN_MN(AN.mon)} ${AN.mon.slice(0,4)}${anPart(AN.mon)?' · '+anPart(AN.mon):''} <span style="font-weight:400;color:#64748B">${TH?'(ตามช่วงวันที่ด้านบน)':'(from the dates at the top)'}</span></span>
      <span class="muted" style="font-size:12px">${TH?'แสดง':'Show'}</span>${sel('show',[['pm','PM'],['cm','CM'],['bd','BD']])}
      <span style="flex:1"></span><span class="muted" style="font-size:11.5px">${D.nm} ${TH?'เครื่องในกลุ่มนี้':'machines in this selection'} · ${TH?'ข้อมูลถึง':'data to'} ${D.today}</span></div>
    ${AN.crit!=='ALL'&&(nm.cm||nm.bd)?`<div style="background:#FFF7ED;border:1px solid #FDBA74;color:#9A3412;border-radius:8px;padding:6px 10px;font-size:12px;margin-bottom:6px">⚠ ${TH?`CM <b>${nm.cm}</b> งาน และ BD <b>${nm.bd}</b> งาน ไม่ได้ระบุเครื่อง จึงนับใน A / B ไม่ได้ — เลือก “งานทั้งหมด” เพื่อรวม และให้ทีมเลือกเครื่องทุกครั้งที่แจ้งงาน`:`<b>${nm.cm}</b> CM and <b>${nm.bd}</b> BD jobs have <b>no machine</b> attached, so they can't be counted under A / B. Pick “All jobs” to include them — and ask the team to always pick the machine when raising a job.`}</div>`:''}
-   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(520px,100%),1fr));gap:10px">
-    ${card(1,hd(TH?'Ⓐ PM ได้ผลไหม? — PM ตรงเวลา เทียบ CM & BD รายเดือน':'Ⓐ Is PM working? — PM on time vs CM & BD, month by month',TH?'เป้าหมาย: PM ▲ → CM ▼ → BD ▼':'goal: PM ▲ → CM ▼ → BD ▼',`<span style="display:inline-flex;gap:4px">${tb('norm','n',TH?'จำนวน':'Count')}${tb('norm','r',TH?'ต่อ 100 เครื่อง':'Per 100 machines')}</span>`)
+   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(700px,100%),1fr));gap:10px">
+    ${card(1,hd(TH?'Ⓐ PM ได้ผลไหม? — PM ตรงเวลา เทียบ CM & BD รายเดือน':'Ⓐ Is PM working? — PM on time vs CM & BD, month by month',TH?'เป้าหมาย: PM ▲ → CM ▼ → BD ▼':'goal: PM ▲ → CM ▼ → BD ▼',`<span style="display:inline-flex;gap:4px">${tb('style','line',TH?'📈 เส้น':'📈 Lines')}${tb('style','bar',TH?'📊 แท่ง':'📊 Bars')}</span><span style="display:inline-flex;gap:4px">${tb('norm','n',TH?'จำนวน':'Count')}${tb('norm','r',TH?'ต่อ 100 เครื่อง':'Per 100 machines')}</span>`)
       +'<div id="anKA" style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0;font-size:12px;color:#64748B"></div><svg id="anA" viewBox="0 0 1200 310" style="display:block;width:100%;height:auto"></svg>'
       +lg([['background:#2563EB;height:3px',TH?'PM ตรงเวลา % (แกนขวา เป้า 95%)':'PM on time % (right axis, target 95%)'],['background:#F97316','CM'],['background:#DC2626','BD'],['background:repeating-linear-gradient(45deg,#CBD5E1 0 3px,#fff 3px 6px)',TH?'ไม่เต็มเดือน':'part month'],['background:#DCFCE7',TH?'▲▼ เทียบเดือนก่อน — เขียว = ดีขึ้น แดง = แย่ลง':'▲▼ vs month before — green = better, red = worse']])
       +note('',TH?'เดือนที่ไม่เต็มเดือน (เดือนแรกที่เริ่มระบบ และเดือนปัจจุบัน) แสดงลายเส้น และไม่นำมาเทียบ % ผลของ PM ที่ดีขึ้นมักเห็นใน CM หลัง 1–3 เดือน และ BD ช้ากว่านั้น':'Part months (the month the system started and the current month) are hatched and not used for the ▲▼ changes. Better PM usually shows in CM after 1–3 months, and in BD later still.'),1)}
-    ${card(0,hd(TH?'Ⓑ งานตามแผน vs งานซ่อม':'Ⓑ Planned vs reactive work',TH?'สัดส่วนงานตามแผน':'share of work that is planned')+'<svg id="anB" viewBox="0 0 600 300" style="display:block;width:100%;height:auto"></svg>'
+    ${card(0,hd(TH?'Ⓑ งานตามแผน vs งานซ่อม':'Ⓑ Planned vs reactive work',TH?'สัดส่วนงานตามแผน':'share of work that is planned')+'<svg id="anB" viewBox="0 0 600 300" style="display:block;width:100%;max-width:680px;height:auto;margin:0 auto"></svg>'
       +lg([['background:#2563EB',TH?'PM ที่ทำ':'PM done'],['background:#F97316','CM'],['background:#DC2626','BD']])+note('',TH?'งานตามแผน % = PM ที่ทำ ÷ (PM ที่ทำ + CM + BD ที่แจ้ง) ในเดือน เป้า ≥ 80%':'Planned % = PM done ÷ (PM done + CM + BD raised) in the month. Target ≥ 80%.'))}
-    ${card(0,hd(TH?'Ⓒ รายเครื่อง — PM ตรงเวลา vs CM ที่แจ้ง':'Ⓒ Machine by machine — PM on time vs CM raised',TH?'เครื่องไหน PM ได้ผล?':'which machines prove it?')+'<svg id="anC" viewBox="0 0 600 300" style="display:block;width:100%;height:auto"></svg>'+note('anNC'))}
+    ${card(0,hd(TH?'Ⓒ รายเครื่อง — PM ตรงเวลา vs CM ที่แจ้ง':'Ⓒ Machine by machine — PM on time vs CM raised',TH?'เครื่องไหน PM ได้ผล?':'which machines prove it?')+'<svg id="anC" viewBox="0 0 600 300" style="display:block;width:100%;max-width:680px;height:auto;margin:0 auto"></svg>'+note('anNC'))}
     ${card(1,`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px"><b style="font-size:14px" id="anT1"></b><span id="anQ1"></span><span style="flex:1"></span>
        <label id="anSunW" style="display:flex;align-items:center;gap:4px;font-size:12px;color:#475569;cursor:pointer;margin:0"><input type="checkbox" style="width:auto" ${AN.sun?'checked':''} onchange="AN.sun=this.checked;anC1()"> ${TH?'วันอาทิตย์':'Sundays'}</label>
        <span style="display:inline-flex;gap:4px">${tb('v1','cum',TH?'① ยอดสะสม':'① Running total')}${tb('v1','wk',TH?'② รายสัปดาห์ + %':'② Weekly + %')}${tb('v1','day',TH?'รายวัน':'Daily bars')}</span></div>
        <div id="anK1" style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0;font-size:12px;color:#64748B"></div><svg id="an1" viewBox="0 0 1200 300" style="display:block;width:100%;height:auto"></svg><div id="anL1"></div>${note('anN1')}`)}
-    ${card(0,hd(TH?'③ Pareto เครื่องเสีย (BD)':'③ Breakdown Pareto',TH?'แก้ที่ไหนก่อน?':'where do we act?')+'<svg id="an3" viewBox="0 0 600 300" style="display:block;width:100%;height:auto"></svg>'+note('anN3'))}
-    ${card(0,hd((TH?'⑤ CM / BD ที่ยังค้าง ตามอายุงาน — ณ ':'⑤ Open CM / BD by age — as of ')+D.today,TH?'อะไรรอนานเกินไป?':'what has waited too long?')+'<svg id="an5" viewBox="0 0 600 300" style="display:block;width:100%;height:auto"></svg>'
+    ${card(0,hd(TH?'③ Pareto เครื่องเสีย (BD)':'③ Breakdown Pareto',TH?'แก้ที่ไหนก่อน?':'where do we act?')+'<svg id="an3" viewBox="0 0 600 300" style="display:block;width:100%;max-width:680px;height:auto;margin:0 auto"></svg>'+note('anN3'))}
+    ${card(0,hd((TH?'⑤ CM / BD ที่ยังค้าง ตามอายุงาน — ณ ':'⑤ Open CM / BD by age — as of ')+D.today,TH?'อะไรรอนานเกินไป?':'what has waited too long?')+'<svg id="an5" viewBox="0 0 600 300" style="display:block;width:100%;max-width:680px;height:auto;margin:0 auto"></svg>'
       +lg([['background:#F97316',TH?'CM ค้าง':'CM open'],['background:#DC2626',TH?'BD ค้าง':'BD open']])+note('anN5'))}
     ${card(1,hd('<span id="anT4"></span>',TH?'มีรูปแบบซ้ำไหม?':'any patterns?')+'<svg id="an4" viewBox="0 0 1200 380" style="display:block;width:100%;height:auto"></svg>'+note('anN4'))}
    </div><div id="anTip" style="position:fixed;display:none;pointer-events:none;background:#1E293B;color:#fff;font-size:12px;border-radius:8px;padding:7px 10px;line-height:1.5;z-index:50;max-width:340px"></div>`;
   anA();anB();anCc();anC1();anP3();anA5();anC4();}
+// b680: a full-width chart is drawn at the width it is shown at, so its text stays at its
+// real size (a 1200-unit drawing stretched over a 1900 px screen made every label ~1.6x).
+function anFit(svg,H){const W=Math.max(640,Math.round((svg.getBoundingClientRect().width)||1200));svg.setAttribute('viewBox',`0 0 ${W} ${H}`);return W;}
 function anHatch(svg){const d=anE('defs',{},svg),p=anE('pattern',{id:'anHx',width:6,height:6,patternUnits:'userSpaceOnUse',patternTransform:'rotate(45)'},d);anE('rect',{width:3,height:6,fill:'#fff',opacity:.55},p);}
+window.addEventListener('resize',(()=>{let t=null;return()=>{clearTimeout(t);t=setTimeout(()=>{if(document.getElementById('anA')&&AN.d)anDraw();},250);};})());
 function anFull(){return AN.d.monthly.filter(o=>!anPart(o.m));}
 function anA(){const svg=document.getElementById('anA');if(!svg)return;svg.innerHTML='';anHatch(svg);const TH=LANG==='TH',D=AN.d,M=D.monthly,f=q=>AN.norm==='r'?+(q*100/Math.max(1,D.nm)).toFixed(1):q;
-  const L=50,R=1130,T=30,B=258,bw=(R-L)/Math.max(1,M.length),[mx,st]=anNice(Math.max(1,...M.map(o=>Math.max(f(anV(o,'cm_r')),f(anV(o,'bd_r')))))),y=anAxis(svg,L,R,T,B,mx,st),yp=q=>B-(B-T)*q/100;
+  const W=anFit(svg,310),L=50,R=W-70,T=30,B=258,bw=(R-L)/Math.max(1,M.length),[mx,st]=anNice(Math.max(1,...M.map(o=>Math.max(f(anV(o,'cm_r')),f(anV(o,'bd_r')))))),y=anAxis(svg,L,R,T,B,mx,st),yp=q=>B-(B-T)*q/100;
   for(let q=0;q<=100;q+=25)anE('text',{x:R+8,y:yp(q)+4,'font-size':10.5,fill:'#2563EB'},svg,q+'%');
+  // b677: axis titles — left = CM / BD jobs (or per 100 machines), right = PM on time %
+  anE('text',{x:12,y:(T+B)/2,'text-anchor':'middle','font-size':11,fill:'#C2410C','font-weight':600,transform:`rotate(-90 12 ${(T+B)/2})`},svg,
+    (AN.norm==='r'?(TH?'CM / BD ต่อ 100 เครื่อง':'CM / BD per 100 machines'):(TH?'จำนวนงาน CM / BD':'CM / BD jobs'))+(AN.style==='bar'?(TH?' (แท่ง)':' (bars)'):(TH?' (เส้นส้ม / แดง)':' (orange / red lines)')));
+  anE('text',{x:W-10,y:(T+B)/2,'text-anchor':'middle','font-size':11,fill:'#2563EB','font-weight':600,transform:`rotate(90 ${W-10} ${(T+B)/2})`},svg,TH?'PM ตรงเวลา % (เส้น)':'PM on time % (line)');
   anE('line',{x1:L,x2:R,y1:yp(95),y2:yp(95),stroke:'#2563EB','stroke-dasharray':'5 4',opacity:.6},svg);anE('text',{x:L+4,y:yp(95)-5,'font-size':10.5,fill:'#2563EB'},svg,TH?'เป้า PM 95%':'PM target 95%');
+  const si=M.findIndex(o=>o.m===AN.mon);
+  if(si>=0){anE('rect',{x:L+si*bw+4,y:T-6,width:bw-8,height:B-T+6,rx:8,fill:'#FEF9C3',opacity:.7},svg);
+    anE('text',{x:L+si*bw+bw/2,y:T-10,'text-anchor':'middle','font-size':10.5,fill:'#A16207','font-weight':700},svg,TH?'เดือนที่เลือก':'selected month');}
   const pts=[];let prev=null;
   M.forEach((o,i)=>{const c=L+i*bw+bw/2,w=Math.min(70,bw*.24),part=!!anPart(o.m),pv=prev&&!part?prev:null;
-    [['cm_r','#F97316','#C2410C',-1],['bd_r','#DC2626','#B91C1C',1]].forEach(([k,col,tc,sd])=>{const q=f(anV(o,k)),x=sd<0?c-w-3:c+3;
+    if(AN.style==='bar')[['cm_r','#F97316','#C2410C',-1],['bd_r','#DC2626','#B91C1C',1]].forEach(([k,col,tc,sd])=>{const q=f(anV(o,k)),x=sd<0?c-w-3:c+3;
       const r=anE('rect',{x,y:y(q),width:w,height:B-y(q),fill:col,rx:2,opacity:part?.55:1},svg);if(part)anE('rect',{x,y:y(q),width:w,height:B-y(q),fill:'url(#anHx)'},svg);
-      anE('text',{x:x+w/2,y:y(q)-5,'text-anchor':'middle','font-size':12,'font-weight':700,fill:tc},svg,q);
+      anE('text',{x:x+w/2,y:y(q)-5,'text-anchor':'middle','font-size':12,'font-weight':700,fill:tc},svg,(k==='cm_r'?'CM ':'BD ')+q);   // b677: say which bar is which
       if(pv)anArrSvg(svg,x+w/2,B-6,anV(pv,k),anV(o,k),false);
       anTip(r,`<b>${AN_MN(o.m)} ${o.m.slice(0,4)}</b>${part?' · '+anPart(o.m):''}<br>${k==='cm_r'?'CM':'BD'} ${TH?'แจ้ง':'raised'} <b>${anV(o,k)}</b> · ${TH?'เสร็จ':'completed'} ${anV(o,k.slice(0,2))}${pv?'<br>'+(TH?'เทียบเดือนก่อน ':'vs month before ')+anArr(anV(pv,k),anV(o,k),false):''}${k==='bd_r'?'<br>'+(TH?'เวลา BD (แจ้ง→เสร็จ) ':'BD time report→done ')+anV(o,'bdh').toFixed(1)+' h':''}`);});
     anE('text',{x:c,y:B+17,'text-anchor':'middle','font-size':12,fill:'#334155','font-weight':600},svg,AN_MN(o.m)+' '+o.m.slice(0,4));
     if(part)anE('text',{x:c,y:B+31,'text-anchor':'middle','font-size':10.5,fill:'#94A3B8'},svg,anPart(o.m));
     const p=anPct(anV(o,'pm_ont'),anV(o,'pm_due'));if(p!=null)pts.push([c,yp(p),p,o,part]);if(!part)prev=o;});
+  // b678: CM and BD as LINES (default) — every series a line, one month per point. A part
+  // month (system start / this month) is a hollow point on a dashed segment and is not compared.
+  if(AN.style!=='bar'){
+    [['cm_r','#F97316','#C2410C','CM',-1],['bd_r','#DC2626','#B91C1C','BD',1]].forEach(([k,col,tc,nm,sd])=>{
+      const P=M.map((o,i)=>({o,x:L+i*bw+bw/2,v:f(anV(o,k)),part:!!anPart(o.m)}));
+      for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i];anE('line',{x1:a.x,y1:y(a.v),x2:b.x,y2:y(b.v),stroke:col,'stroke-width':3,'stroke-dasharray':(a.part||b.part)?'6 5':'',opacity:(a.part||b.part)?.7:1},svg);}
+      let pv=null;P.forEach(p=>{const ci=anE('circle',{cx:p.x,cy:y(p.v),r:6,fill:p.part?'#fff':col,stroke:col,'stroke-width':2.5},svg);
+        anE('text',{x:p.x+(sd<0?-10:10),y:y(p.v)+(sd<0?-10:18),'text-anchor':sd<0?'end':'start','font-size':12,'font-weight':700,fill:tc,stroke:'#fff','stroke-width':3,'paint-order':'stroke'},svg,nm+' '+p.v);
+        if(pv&&!p.part)anArrSvg(svg,p.x+(sd<0?-34:34),y(p.v)+(sd<0?8:-6),anV(pv,k),anV(p.o,k),false);
+        anTip(ci,`<b>${AN_MN(p.o.m)} ${p.o.m.slice(0,4)}</b>${p.part?' · '+anPart(p.o.m):''}<br>${nm} ${TH?'แจ้ง':'raised'} <b>${anV(p.o,k)}</b> · ${TH?'เสร็จ':'completed'} ${anV(p.o,k.slice(0,2))}${pv&&!p.part?'<br>'+(TH?'เทียบเดือนก่อน ':'vs month before ')+anArr(anV(pv,k),anV(p.o,k),false):''}${k==='bd_r'?'<br>'+(TH?'เวลา BD (แจ้ง→เสร็จ) ':'BD time report→done ')+anV(p.o,'bdh').toFixed(1)+' h':''}`);
+        if(!p.part)pv=p.o;});});}
   anE('polyline',{points:pts.map(p=>p[0]+','+p[1]).join(' '),fill:'none',stroke:'#2563EB','stroke-width':3},svg);
   let pp=null;pts.forEach(p=>{const ci=anE('circle',{cx:p[0],cy:p[1],r:6,fill:p[2]>=95?'#2563EB':'#fff',stroke:'#2563EB','stroke-width':2.5},svg);
-    anE('text',{x:p[0],y:p[1]-11,'text-anchor':'middle','font-size':12,'font-weight':700,fill:'#1D4ED8',stroke:'#fff','stroke-width':3,'paint-order':'stroke'},svg,p[2]+'%');
+    anE('text',{x:p[0],y:p[1]-11,'text-anchor':'middle','font-size':12,'font-weight':700,fill:'#1D4ED8',stroke:'#fff','stroke-width':3,'paint-order':'stroke'},svg,'PM '+p[2]+'%');
     if(pp&&!p[4])anArrSvg(svg,p[0]+46,p[1]+4,pp[2],p[2],true,true);
     anTip(ci,`<b>${AN_MN(p[3].m)}</b> PM ${TH?'ตรงเวลา':'on time'} ${anV(p[3],'pm_ont')} / ${anV(p[3],'pm_due')} = <b>${p[2]}%</b>${pp&&!p[4]?'<br>'+anArr(pp[2],p[2],true,true):''}`);if(!p[4])pp=p;});
   // the two newest full months, and the whole-history trend of CM
-  const F=anFull(),a=F[F.length-2],b=F[F.length-1],ka=document.getElementById('anKA');if(!ka)return;
-  if(!b){ka.innerHTML=`<span>${TH?'ยังไม่มีเดือนเต็มให้เทียบ':'No full month to compare yet'}</span>`;return;}
-  const lbl=a?`${AN_MN(a.m)} → ${AN_MN(b.m)}`:AN_MN(b.m),pa=a&&anPct(anV(a,'pm_ont'),anV(a,'pm_due')),pb=anPct(anV(b,'pm_ont'),anV(b,'pm_due'));
+  // b679: the month picked at the top against the month before it
+  const F=anFull(),bi=M.findIndex(o=>o.m===AN.mon),b=M[bi],a=bi>0?M[bi-1]:null,ka=document.getElementById('anKA');if(!ka)return;
+  if(!b){ka.innerHTML=`<span>${TH?'ไม่มีข้อมูลเดือนนี้':'No data for this month'}</span>`;return;}
+  const pnote=(a&&anPart(a.m))||anPart(b.m)?` <span style="color:#A16207">(${TH?'มีเดือนไม่เต็ม':'part month'})</span>`:'';
+  const lbl=(a?`${AN_MN(a.m)} → ${AN_MN(b.m)}`:AN_MN(b.m))+pnote,pa=a&&anPct(anV(a,'pm_ont'),anV(a,'pm_due')),pb=anPct(anV(b,'pm_ont'),anV(b,'pm_due'));
   let tr='';if(F.length>=3){const n=F.length,ys=F.map(o=>anV(o,'cm_r')),mx_=(n-1)/2,my=ys.reduce((s,v)=>s+v,0)/n,sl=ys.reduce((s,v,i)=>s+(i-mx_)*(v-my),0)/ys.reduce((s,v,i)=>s+(i-mx_)**2,0),pc=my?Math.round(100*sl/my):0;
     tr=`<div style="background:${pc<0?'#F0FDF4':'#FEF2F2'};border-radius:8px;padding:6px 10px">${TH?'แนวโน้ม CM':'CM trend'} (${n} ${TH?'เดือน':'months'}) <b style="font-size:15px;color:${pc<0?'#15803D':pc>0?'#B91C1C':'#64748B'}">${pc<0?'▼':pc>0?'▲':'►'} ${Math.abs(pc)}% ${TH?'ต่อเดือน':'a month'}</b></div>`;}
   const box=(bg,t)=>`<div style="background:${bg};border-radius:8px;padding:6px 10px">${t}</div>`;
@@ -16587,6 +16635,7 @@ function anB(){const svg=document.getElementById('anB');if(!svg)return;svg.inner
     [[anV(o,'pm_done'),'#2563EB'],[anV(o,'cm_r'),'#F97316'],[anV(o,'bd_r'),'#DC2626']].forEach(([q,c])=>{const h=100*q/t;const r=anE('rect',{x,y:y(acc+h),width:w,height:y(acc)-y(acc+h),fill:c,opacity:part?.6:1},svg);acc+=h;
       anTip(r,`<b>${AN_MN(o.m)}</b>${part?' · '+anPart(o.m):''}<br>PM ${TH?'ทำ':'done'} ${anV(o,'pm_done')} · CM ${anV(o,'cm_r')} · BD ${anV(o,'bd_r')}<br>${TH?'ตามแผน':'planned'} <b>${pl}%</b>`);});
     anE('text',{x:x+w/2,y:y(pl)+16,'text-anchor':'middle','font-size':12,'font-weight':700,fill:'#fff'},svg,pl+'%');
+    if(o.m===AN.mon)anE('rect',{x:x-3,y:T-3,width:w+6,height:B-T+6,fill:'none',stroke:'#CA8A04','stroke-width':2.5,rx:3},svg);
     if(prev&&!part)anArrSvg(svg,x+w/2,T-4,prev,pl,true,true);
     anE('text',{x:x+w/2,y:B+16,'text-anchor':'middle','font-size':11,fill:'#475569'},svg,AN_MN(o.m)+(part?'*':''));if(!part)prev=pl;});
   anE('line',{x1:L,x2:R,y1:y(80),y2:y(80),stroke:'#16A34A','stroke-dasharray':'5 4','stroke-width':1.5},svg);
@@ -16610,7 +16659,7 @@ function anCc(){const svg=document.getElementById('anC');if(!svg)return;svg.inne
     :`${P.length} machines with ≥ 2 PMs due (${per}). <b style="color:#15803D">${g}</b> PM working · <b style="color:#B45309">${yl}</b> PM not on time · <b style="color:#B91C1C">${red.length}</b> PM done but CM still ≥ ${hi}`+(red.length?': '+red.slice(0,5).map(p=>`<b>${esc(p.code)}</b> (${p.cm} CM)`).join(', '):'')+'. Hover a dot for the machine.';}
 function anDays(){const D=AN.d.daily,[yy,mm]=AN.mon.split('-').map(Number),n=new Date(yy,mm,0).getDate(),o=[];for(let d=1;d<=n;d++){const k=`${AN.mon}-${String(d).padStart(2,'0')}`;if(k>AN.d.today)break;if(k<AN.d.first)continue;o.push({d,k,dow:new Date(yy,mm-1,d).getDay(),...(D[k]||{})});}return o;}
 const AN_C=()=>{const TH=LANG==='TH';return{pm:['#2563EB','#BFDBFE','PM',TH?'ครบรอบ':'due',TH?'เสร็จตรงเวลา':'done on time',95],cm:['#F97316','#FED7AA','CM',TH?'แจ้ง':'raised',TH?'เสร็จ':'completed',90],bd:['#DC2626','#FECACA','BD',TH?'แจ้ง':'raised',TH?'เสร็จ':'completed',90]};};
-function anC1(){const svg=document.getElementById('an1');if(!svg)return;svg.innerHTML='';const TH=LANG==='TH',sh=AN.show,[col,lt,n,a,b,tg]=AN_C()[sh],Dall=anDays(),mn=AN_MN(AN.mon),L=50,R=1150,T=26,B=262;
+function anC1(){const svg=document.getElementById('an1');if(!svg)return;svg.innerHTML='';const TH=LANG==='TH',sh=AN.show,[col,lt,n,a,b,tg]=AN_C()[sh],Dall=anDays(),mn=AN_MN(AN.mon),W=anFit(svg,300),L=50,R=W-50,T=26,B=262;
   const sw=document.getElementById('anSunW');if(sw)sw.style.visibility=AN.v1==='day'?'visible':'hidden';
   const tr=Dall.reduce((s,o)=>s+anV(o,sh+'_r'),0),td=Dall.reduce((s,o)=>s+anV(o,sh),0);
   // the month before, for the ▲▼ on the totals
@@ -16621,7 +16670,7 @@ function anC1(){const svg=document.getElementById('an1');if(!svg)return;svg.inne
     +(sh!=='pm'&&pm&&!anPart(pm.m)?`<div style="background:#F8FAFC;border-radius:8px;padding:6px 10px">${n} ${a} ${AN_MN(pm.m)} ${anV(pm,sh+'_r')} → ${mn} <b>${tr}</b> ${anArr(anV(pm,sh+'_r'),tr,false)}${anPart(AN.mon)?' <span>('+(TH?'ยังไม่จบเดือน':'month not over')+')</span>':''}</div>`:'')
     +(sh==='bd'?`<div style="background:#F8FAFC;border-radius:8px;padding:6px 10px"><b style="font-size:16px;color:#0F172A">${Dall.reduce((s,o)=>s+anV(o,'bdh'),0).toFixed(1)}</b> h ${TH?'แจ้ง→เสร็จ':'report→done'}</div>`:'');
   const lg=document.getElementById('anL1'),nt=document.getElementById('anN1'),lgh=items=>`<div style="display:flex;gap:12px;font-size:12px;color:#475569;flex-wrap:wrap">${items.map(([s,t])=>`<span><i style="display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px;${s}"></i>${t}</span>`).join('')}</div>`;
-  if(!Dall.length){anE('text',{x:600,y:140,'text-anchor':'middle','font-size':14,fill:'#94A3B8'},svg,TH?'ไม่มีข้อมูล':'No data');return;}
+  if(!Dall.length){anE('text',{x:W/2,y:140,'text-anchor':'middle','font-size':14,fill:'#94A3B8'},svg,TH?'ไม่มีข้อมูล':'No data');return;}
   if(AN.v1==='cum'){let ca=0,cb=0;const P=Dall.map(o=>{ca+=anV(o,sh+'_r');cb+=anV(o,sh);return{d:o.d,a:ca,b:cb};});const [mx,st]=anNice(Math.max(1,ca)),y=anAxis(svg,L,R,T,B,mx,st),nd=new Date(+AN.mon.slice(0,4),+AN.mon.slice(5,7),0).getDate(),x=d=>L+(R-L)*(d-1)/Math.max(1,nd-1);
     anE('path',{d:'M'+P.map(p=>x(p.d)+','+y(p.a)).join('L')+'L'+P.slice().reverse().map(p=>x(p.d)+','+y(p.b)).join('L')+'Z',fill:'#FEE2E2'},svg);
     anE('polyline',{points:P.map(p=>x(p.d)+','+y(p.a)).join(' '),fill:'none',stroke:col,'stroke-width':2,'stroke-dasharray':'6 4'},svg);
@@ -16675,7 +16724,7 @@ function anA5(){const svg=document.getElementById('an5');if(!svg)return;svg.inne
   if(n5)n5.innerHTML=TH?`CM/BD ค้าง <b>${tot}</b> งาน (รวมพักงาน) · <b style="color:#B91C1C">${old}</b> งานค้างเกิน 2 สัปดาห์`:`<b>${tot}</b> CM/BD jobs still open (including on hold); <b style="color:#B91C1C">${old}</b> open for more than 2 weeks.`;}
 function anC4(){const svg=document.getElementById('an4');if(!svg)return;svg.innerHTML='';const TH=LANG==='TH',D=anDays(),sh=AN.show,bd=sh==='bd',[col,lt,n,a,b]=AN_C()[sh],t4=document.getElementById('anT4');
   if(t4)t4.textContent=(TH?'④ ปฏิทิน — ':'④ Calendar — ')+(bd?(TH?'เวลา BD ต่อวัน':'BD time per day'):`${n} ${b} % ${TH?'ต่อวัน':'per day'}`)+', '+AN_MN(AN.mon);
-  const L=20,T=28,cw=166,ch=56,[yy,mm]=AN.mon.split('-').map(Number),first=(new Date(yy,mm-1,1).getDay()+6)%7;
+  const W=anFit(svg,380),L=20,T=28,cw=(W-40)/7,ch=56,[yy,mm]=AN.mon.split('-').map(Number),first=(new Date(yy,mm-1,1).getDay()+6)%7;
   (TH?['จ.','อ.','พ.','พฤ.','ศ.','ส.','อา.']:['Mon','Tue','Wed','Thu','Fri','Sat','Sun']).forEach((d,i)=>anE('text',{x:L+i*cw+cw/2,y:T-10,'text-anchor':'middle','font-size':11.5,fill:i===6?'#DC2626':'#64748B','font-weight':600},svg,d));
   const mxh=Math.max(1,...D.map(o=>anV(o,'bdh')));let bad=[];
   D.forEach(o=>{const i=first+o.d-1,cx=L+(i%7)*cw,cy=T+Math.floor(i/7)*ch;let f,lab;

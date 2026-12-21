@@ -1535,7 +1535,7 @@ async def job_media(jid: int, req: Request):
     b = await req.json()
     kind, data = b.get("kind"), b.get("data", "")
     _signer = None
-    if kind in ("sign_tech", "sign_appr", "sign_requester", "sign_inspector") and not b.get("remove"):
+    if kind in ("sign_tech", "sign_appr", "sign_requester", "sign_inspector", "sign_elec") and not b.get("remove"):
         from .signature import resolve as _sres          # b406: "reg:<id>" → the stored signature
         data, _signer = _sres(u, data, b.get("signer"))
     # A signature is a claim about who did the work. The technician's is written by the
@@ -1575,11 +1575,20 @@ async def job_media(jid: int, req: Request):
         raise HTTPException(403, "only the technician may sign for the work")
     if kind == "sign_inspector" and u["role"] not in ("planner", "admin"):
         raise HTTPException(403, "only a planner may sign the review")
+    if kind == "sign_elec":
+        # b682: the electrical part's performer signs it — the CE technician on this PM
+        # (or a planner entering a paper signature later); nobody signs for anybody else.
+        with closing(db()) as c:
+            _jr = dict(_job_in_factory(c, jid, u))
+            if u["role"] not in ("planner", "admin") and not photo_can_remove(c, u, _jr, "elec1"):
+                raise HTTPException(403, "ลายเซ็นงานไฟฟ้า: เฉพาะช่างไฟฟ้าของงานนี้ / only the electrical"
+                                         " technician on this PM may sign the electrical part")
     col = {"before": "img_before", "after": "img_after",
            "before2": "img_before2", "after2": "img_after2",
            "elec1": "img_elec1", "elec2": "img_elec2",
            "sign_tech": "sign_tech", "sign_appr": "sign_appr",
-           "sign_requester": "sign_requester", "sign_inspector": "sign_inspector"}.get(kind)
+           "sign_requester": "sign_requester", "sign_inspector": "sign_inspector",
+           "sign_elec": "sign_elec"}.get(kind)
     if not col:
         raise HTTPException(400, "bad media")
     if kind in PHOTO_KINDS:
@@ -1654,6 +1663,18 @@ async def job_media(jid: int, req: Request):
         if _signer:                                       # b406: who actually signed
             from .signature import record as _srec
             _srec(c, jid, kind, u, _signer)
+        if kind == "sign_elec":
+            # b683: an all-electrical PM signed after its Stop (stopped before b682 asked):
+            # the electrical technician is its performer, so the sheet's technician box too
+            try:
+                from .pm import job_checklist as _jcl2
+                _jr2 = dict(c.execute("SELECT * FROM jobs WHERE id=?", (jid,)).fetchone())
+                _cl2 = _jcl2(c, _jr2) or {}
+                if _cl2.get("el_total") and _cl2.get("total") == _cl2.get("el_total"):
+                    c.execute("UPDATE jobs SET sign_tech=? WHERE id=? AND COALESCE(sign_tech,'')=''",
+                              (f"/uploads/{fn}", jid))
+            except Exception:
+                pass
         if kind == "sign_inspector":
             # the review moment, printed on the form beside the planner's signature
             c.execute("UPDATE jobs SET inspected_at=? WHERE id=?", (now(), jid))
@@ -1988,6 +2009,10 @@ async def signoff(jid: int, req: Request):
                     el_back = part in ("elec", "both", "elec_only")
             plant_back = part in ("plant", "both", "elec_only") or not el_back
             if el_back:
+                # b682: the electrical signature went with the work that was sent back
+                c.execute("UPDATE jobs SET sign_elec='' WHERE id=?", (jid,))
+                if part == "elec_only":
+                    c.execute("UPDATE jobs SET sign_tech='' WHERE id=?", (jid,))
                 if c.execute("SELECT 1 FROM pm_elec WHERE job_id=?", (jid,)).fetchone():
                     c.execute("UPDATE pm_elec SET done_at='', done_by=NULL, reopened_at=? WHERE job_id=?", (now(), jid))
                 else:

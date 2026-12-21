@@ -274,6 +274,17 @@ tr.pkdel td{background:#F1F5F9!important;color:#94A3B8}tr.pkdel td b,tr.pkdel td
 .pkd-c small{color:#64748B}.pkd-c.on{background:#0F172A;border-color:#0F172A;color:#fff;font-weight:700}.pkd-c.on small{color:#CBD5E1}
 .pkd-live{margin-left:auto;height:32px;display:inline-flex;align-items:center;gap:4px;background:#DBEAFE;color:#1E3A8A;border-radius:999px;padding:0 12px;font-size:12.5px;font-weight:600}.pkd-live small{color:#1E3A8A;font-weight:600}
 .pkd-k{display:grid;grid-template-columns:repeat(7,1fr);gap:12px;margin:12px 0}
+.ldg{border:1px solid #DCE3EC;border-radius:12px;overflow:hidden;margin:0 0 10px;background:#fff}
+.ldg-h{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 12px;background:#E8F1FB;border-bottom:1px solid #DCE3EC}.ldg-h.done{background:#EAF7EE}
+.ldg-lot{font-size:15px;color:#1B75BC;cursor:pointer;margin-right:4px}.ldg-c{display:inline-block;font-size:12px;padding:2px 8px;border-radius:6px;white-space:nowrap;background:#F1F5F9;color:#334155}
+.ldg-c.w{background:#fff;color:#475569;border:1px solid #E2E8F0}.ldg-c.g{background:#DCFCE7;color:#166534}.ldg-c.a{background:#FEF3C7;color:#92400E}.ldg-c.r{background:#FEE2E2;color:#991B1B}.ldg-c.b{background:#DBEAFE;color:#1E3A8A}.ldg-c.p{background:#EDE9FE;color:#5B21B6}
+.ldg-hd,.ldg-r{display:grid;grid-template-columns:120px minmax(0,1.6fr) minmax(0,1.1fr) minmax(0,1.5fr) 120px;gap:12px;padding:10px 12px;align-items:start}
+.ldg-hd{font-size:12px;color:#64748B;padding:5px 12px;border-bottom:1px solid #EEF1F4}.ldg-r+.ldg-r{border-top:1px dashed #E2E8F0}
+.ldg-nm{font-weight:600;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ldg-bar{height:6px;border-radius:3px;background:#EEF1F4;margin:5px 0 3px}.ldg-bar i{display:block;height:6px;border-radius:3px}
+.ldg-cs{display:flex;flex-wrap:wrap;gap:4px}.ldg-a{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.ldg-miss{margin:-4px 0 10px;padding:7px 12px;border-radius:8px;background:#FEE2E2;color:#991B1B;font-size:13px}
+.ldg-v{display:flex;border:1px solid #CBD5E1;border-radius:10px;overflow:hidden;height:42px}.ldg-v button{border:0;background:#fff;padding:0 12px;cursor:pointer;font:inherit;font-size:13.5px}.ldg-v button.on{background:#1B75BC;color:#fff;font-weight:700}
+@media(max-width:900px){.ldg-hd{display:none}.ldg-r{grid-template-columns:1fr 1fr}}
 .ldm-f{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;padding:12px 16px}.ldm-f label{display:block;font-size:12.5px;color:#475569;margin-bottom:4px}.ldm-f .in{width:auto}
 .ldm-mp{height:42px;min-width:170px;border:1px solid #CBD5E1;background:#fff;border-radius:10px;cursor:pointer;font:inherit;font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px;padding:0 12px}.ldm-mp:hover{border-color:#1B75BC}.ldm-mp small{font-weight:400;color:#64748B;font-size:12px}.ldm-mp .cv{margin-left:auto;color:#64748B;font-size:12px}
 .ldm-pop{position:absolute;z-index:9000;background:#fff;border:1px solid #E2E8F0;border-radius:12px;box-shadow:0 12px 32px rgba(15,23,42,.18);padding:10px;width:290px}
@@ -1233,7 +1244,7 @@ let LDQ='',LDR=null;
    Year + month (calendar) + production day (YYMMDD, the lot's own date, running no. left out),
    a search bar in the middle (several words = all must match, like the CMMS), column filters and sort.
    Click a lot -> the lot's own dashboard (as before), "‹ All lots" goes back to the list. */
-let LDM={ym:'',day:'',q:'',data:null,f:{},py:''};
+let LDM={ym:'',day:'',q:'',data:null,f:{},py:'',view:(()=>{try{return localStorage.getItem('ldm_view')||'lot'}catch(e){return 'lot'}})(),nl:30};
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],MONT=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
 async function pgLotDash(){
   if(LDQ)return ldDetailPage();
@@ -1246,6 +1257,7 @@ async function pgLotDash(){
       <input id="ldmQ" value="${esc(LDM.q)}" autocomplete="off" placeholder="🔍 ${L('ค้นหา ล็อต สินค้า รหัส FG เครื่องแพค ไลน์ PKG … (หลายคำ = ต้องตรงทุกคำ)','Search lot, product, FG code, machine, line, PKG … (several words = all must match)')}" oninput="LDM.q=this.value;ldmDraw()">
       <button class="x" title="${L('ล้าง','Clear')}" onclick="LDM.q='';$('#ldmQ').value='';ldmDraw()">✕</button></div></div>
     <div><label>${PKB('ล็อต (YYMMDD)','lot (YYMMDD)')}</label><select class="in mono" id="ldmD" style="height:42px" onchange="LDM.day=this.value;ldmDraw()"></select></div>
+    <div><label>${PKB('มุมมอง','view')}</label><div class="ldg-v" id="ldmV"></div></div>
     <button class="btn" style="height:42px" title="${L('โหลดใหม่','Refresh')}" onclick="ldmLoad(LDM.ym)">↻</button>
    </div><div class="ldm-chips" id="ldmC"></div></div>
    <div class="pkd-k" id="ldmK"></div>
@@ -1324,6 +1336,8 @@ function ldmDraw(){
     ['รอ Checker แพค','waiting pack check',T.w,'#F59E0B'],['FG รับแล้ว','accepted by FG',T.f,'#0D9488']];
   $('#ldmK').innerHTML=K.map(k=>`<div class="pkd-t" style="border-left-color:${k[3]}"><div class="k">${PKB(k[0],k[1])}</div><div class="v">${n0(k[2])}</div></div>`).join('');
   const dm=t=>t?t.slice(8,10)+'/'+t.slice(5,7)+' '+t.slice(11,16):'-',lst=v=>esc((v||'').split(',').join(', '));
+  $('#ldmV').innerHTML=[['lot','▦',L('ตามล็อต','By lot')],['table','▤',L('ตาราง','Table')]].map(([k,i,t])=>`<button class="${LDM.view===k?'on':''}" onclick="ldmView('${k}')">${i} ${t}</button>`).join('');
+  if(LDM.view==='lot')return ldgDraw(rows);
   xTable($('#ldmT'),'ldm',[
     XC('date',L('วันผลิต','Prod. day'),{val:x=>yymmdd(x.date),fmt:x=>`<b class="mono">${yymmdd(x.date)}</b><div class="muted">${dd(x.date)}</div>`,cls:'nw'}),
     XC('lot','Lot No.',{cls:'mono nw',fmt:x=>`<b style="color:#1B75BC">${esc(x.lot)}</b>`}),
@@ -1339,6 +1353,52 @@ function ldmDraw(){
     XC('fgok',L('FG รับแล้ว','Accepted by FG'),{r:1,num:1,fmt:x=>`${x.fgok}/${x.pallets}`+(x.fgr?` <span class="pill p-rejected">✕ ${x.fgr}</span>`:'')}),
     XC('first',L('แพค แรก – ล่าสุด','First – last packed'),{fmt:x=>`${dm(x.first)} – ${dm(x.last)}`,cls:'nw'})],
     rows,{pageSize:25,onRow:x=>ldGo(x.lot),empty:`<div class="muted">${L('ไม่มีล็อตในช่วงที่เลือก','No lots for this selection')}</div>`});
+}
+/* b681 — Lot dashboard "by lot" view (default): one coloured header bar per lot (lot no., FG codes, running no.,
+   date, EXT line, packing machine, packed total, FG received, SEMI, lot closed) and one row per FG code under it:
+   kg/bag, bags + kg packed, pallets passed by the packing checker (bar), printed / passed / waiting / rejected /
+   FG received / SEMI, status. A red bar shows a lot running no. that is missing between two lots of the month. */
+function ldmView(k){LDM.view=k;LDM.nl=30;try{localStorage.setItem('ldm_view',k)}catch(e){}ldmDraw();}
+const ldgSeq=l=>{const m=/^\d{6}(\d{1,4})/.exec(l||'');return m?+m[1]:null;},ldgPad=(n,w)=>String(n).padStart(w,'0');
+function ldgDraw(rows){
+  const dd=d=>d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4),hm=t=>t?t.slice(8,10)+'/'+t.slice(5,7)+' '+t.slice(11,16):'-';
+  const sp=v=>(v||'').split(',').map(z=>z.trim()).filter(Boolean),t2=kg=>kg>=1000?(kg/1000).toFixed(2)+' '+L('ตัน','t'):n0(Math.round(kg))+' kg';
+  const G=new Map();rows.forEach(x=>{let g=G.get(x.lot);if(!g){g={lot:x.lot,date:x.date,seq:ldgSeq(x.lot),rows:[]};G.set(x.lot,g);}g.rows.push(x);});
+  const lots=[...G.values()].sort((a,b)=>a.date!==b.date?(a.date<b.date?1:-1):((b.seq??-1)-(a.seq??-1))||(a.lot<b.lot?1:-1));
+  /* missing running no.: checked against every lot of the month (filters do not hide a lot from this) */
+  const all=[...new Set(LDM.data.rows.map(x=>ldgSeq(x.lot)).filter(v=>v!=null))].sort((a,b)=>a-b),has=new Set(all);
+  const wid=Math.max(3,...LDM.data.rows.map(x=>{const m=/^\d{6}(\d{1,4})/.exec(x.lot||'');return m?m[1].length:3;}));
+  const miss=s=>{if(s==null||!all.length||s<=all[0])return [];const out=[];for(let v=s-1;v>=all[0]&&!has.has(v)&&out.length<11;v--)out.push(v);return has.has(s-1-out.length)||s-1-out.length<all[0]?out.reverse():[];};
+  const chip=(t,c)=>`<span class="ldg-c ${c||''}">${t}</span>`;
+  const show=lots.slice(0,LDM.nl);
+  const html=show.map((g,i)=>{
+    const R=g.rows,S=k=>R.reduce((a,x)=>a+(+x[k]||0),0),P=S('pallets'),fgok=S('fgok'),pcok=S('pcok'),pcw=S('pcw'),sob=S('so_bags');
+    const lines=[...new Set(R.flatMap(x=>sp(x.line)))],mcs=[...new Set(R.flatMap(x=>sp(x.mc)))];
+    const closed=R.every(x=>x.lst==='closed'),paused=!closed&&R.some(x=>x.lst==='paused');
+    const ms=miss(g.seq),warn=ms.length&&i<show.length?`<div class="ldg-miss">⚠ <b>${L('ข้ามลำดับล็อต','Lot no. skipped')}</b> ${L(`หายไป ${ms.length} ลำดับ (ระหว่าง ${ldgPad(ms[0]-1,wid)} → ${ldgPad(g.seq,wid)})`,`${ms.length} missing between ${ldgPad(ms[0]-1,wid)} → ${ldgPad(g.seq,wid)}`)}: <b class="mono">${ms.map(v=>ldgPad(v,wid)).join(', ')}</b>${ms.length>10?' …':''}</div>`:'';
+    const head=`<div class="ldg-h ${closed?'done':''}"><b class="ldg-lot mono" onclick="ldGo('${esc(g.lot)}')">▦ LOT ${esc(g.lot)}</b>
+      ${chip(R.length+' FG','g')}${g.seq!=null?chip('#'+ldgPad(g.seq,wid),'w'):''}${chip(dd(g.date),'w')}${lines.map(v=>chip(esc(v),'w')).join('')}${mcs.map(v=>chip(esc(v),'b')).join('')}
+      ${closed?chip('🔒 '+L('ปิดล็อตแล้ว','Lot closed'),'g'):paused?chip('⏸ '+L('พักล็อต','Paused'),'a'):''}
+      <span style="flex:1"></span>
+      ${chip(`${L('แพครวม','Packed')}: <b>${t2(S('kg'))}</b> · ${P} ${L('พาเลท','pallets')}`,'g')}
+      ${chip(`${L('FG รับแล้ว','FG received')} ${fgok}/${P}`,fgok>=P?'g':'a')}
+      ${sob?chip(`SEMI ${n0(sob)} ${L('ถุง','bags')}`,'p'):''}</div>`;
+    const body=R.map(x=>{const pct=x.pallets?Math.round(x.pcok/x.pallets*100):0,done=x.lst==='closed'&&x.pcw===0;
+      const st=x.fgok>=x.pallets&&x.lst==='closed'?chip('✔ '+L('ครบ','Done'),'g'):x.lst==='closed'?chip('✔ '+L('แพคครบ','Packed'),'g'):x.lst==='paused'?chip('⏸ '+L('พัก','Paused'),'a'):chip('⏳ '+L('กำลังแพค','Packing'),'a');
+      return `<div class="ldg-r">
+       <div><b>${dd(x.date)}</b><div class="muted">${esc(sp(x.line).join(', ')||'-')} · ${esc(sp(x.mc).join(', ')||'-')}</div></div>
+       <div style="min-width:0"><span class="ldg-c w mono">${esc(x.code)}</span><div class="ldg-nm" title="${esc(x.name)}">${esc(x.name)}</div>
+         <div class="muted">${x.kgb?n0(x.kgb)+' kg/'+L('ถุง','bag'):''}${x.pkg?' · PKG '+esc(sp(x.pkg).join(', ')):''}</div></div>
+       <div><b>${n0(x.bags)} ${L('ถุง','bags')}</b> <span class="muted">(${t2(x.kg)})</span>
+         <div class="ldg-bar"><i style="width:${pct}%;background:${pct>=100?'#16A34A':'#F59E0B'}"></i></div>
+         <div class="muted">${L(`Checker ผ่าน ${x.pcok} จาก ${x.pallets} พาเลท (${pct}%)`,`checker passed ${x.pcok} of ${x.pallets} pallets (${pct}%)`)}</div></div>
+       <div class="ldg-cs">${chip(L('พิมพ์','Printed')+' '+x.pallets,'b')}${chip(L('ผ่าน','Passed')+' '+x.pcok,'g')}${x.pcw?chip(L('รอตรวจ','Waiting')+' '+x.pcw,'a'):''}${x.pcr?chip(L('ไม่ผ่าน','Rejected')+' '+x.pcr,'r'):''}
+         ${chip(L('FG รับ','FG received')+' '+x.fgok,x.fgok>=x.pallets?'g':'w')}${x.fgr?chip(L('FG ตีกลับ','FG rejected')+' '+x.fgr,'r'):''}${x.so_n?chip(`SEMI ${n0(x.so_bags)} ${L('ถุง','bags')} (${t2(x.so_kg)})`,'p'):''}
+         <div class="muted" style="width:100%">${hm(x.first)} – ${hm(x.last)}${x.lfin&&x.lst==='closed'?' · '+L('ปิด','closed')+' '+hm(x.lfin):''}</div></div>
+       <div class="ldg-a">${st}<button class="btn sm" onclick="ldGo('${esc(x.lot)}')">${L('ดูพาเลท','Pallets')} ›</button></div></div>`;}).join('');
+    return `<div class="ldg">${head}<div class="ldg-hd"><span>${L('วันที่ / เครื่อง','Date / machine')}</span><span>${L('รหัส FG และชื่อสินค้า','FG code and product')}</span><span>${L('แพคสะสม','Packed')}</span><span>${L('พาเลท: Checker และ FG','Pallets: checker and FG')}</span><span>${L('สถานะ','Status')}</span></div>${body}</div>${warn}`;}).join('');
+  $('#ldmT').innerHTML=lots.length?html+(lots.length>LDM.nl?`<div style="text-align:center;padding:8px"><button class="btn" onclick="LDM.nl+=30;ldmDraw()">${L('แสดงเพิ่ม','Show more')} (${lots.length-LDM.nl})</button></div>`:'')
+    :`<div class="muted" style="padding:16px">${L('ไม่มีล็อตในช่วงที่เลือก','No lots for this selection')}</div>`;
 }
 function ldBack(){LDQ='';ldClose();pgLotDash();}
 async function ldDetailPage(){

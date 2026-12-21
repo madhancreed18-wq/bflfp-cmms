@@ -4235,9 +4235,17 @@ async def lot_dash_month(req: Request, ym: str = ""):
                        SUM(total_weight) kg, GROUP_CONCAT(DISTINCT pack_machine) mcs, GROUP_CONCAT(DISTINCT pd_line) lines,
                        MAX(pkg_code) pkg, SUM(pc_status='approved') pcok, SUM(COALESCE(pc_status,'pending')='pending') pcw,
                        SUM(pc_status='rejected') pcr, SUM(status='moved_to_fg') fgok, SUM(status='rejected_by_fg') fgr,
-                       MIN(packed_at) first, MAX(packed_at) last
+                       MIN(packed_at) first, MAX(packed_at) last, MAX(weight_unit) kgb,
+                       SUM(CASE WHEN NOT """ + FG_SQL + """ THEN 1 ELSE 0 END) so_n,
+                       SUM(CASE WHEN NOT """ + FG_SQL + """ THEN qty ELSE 0 END) so_bags,
+                       SUM(CASE WHEN NOT """ + FG_SQL + """ THEN total_weight ELSE 0 END) so_kg
                 FROM fg_packing WHERE factory_id=? AND src='slip' AND status<>'cancelled' AND COALESCE(lot_no,'')<>''
                 GROUP BY lot_no, product_code""", (fac,)).fetchall()
+            # b681: lot state (open / paused / closed) of the newest run of each product + lot
+            lst = {}
+            for r in c.execute("SELECT product_code, lot_no, run, status, finished_at FROM fg_lot WHERE factory_id=? ORDER BY run",
+                               (fac,)):
+                lst[(r["product_code"], r["lot_no"])] = (r["status"] or "open", (r["finished_at"] or "")[:16])
         months, out = {}, []
         for r in rows:
             d = _d(r["lot_no"], r["first"])
@@ -4247,7 +4255,10 @@ async def lot_dash_month(req: Request, ym: str = ""):
             out.append({"date": d, "lot": r["lot_no"], "code": r["pc"] or "", "name": r["pn"] or "", "pallets": r["n"],
                         "bags": r["bags"] or 0, "kg": round(r["kg"] or 0, 1), "mc": r["mcs"] or "", "line": r["lines"] or "",
                         "pkg": r["pkg"] or "", "pcok": r["pcok"] or 0, "pcw": r["pcw"] or 0, "pcr": r["pcr"] or 0,
-                        "fgok": r["fgok"] or 0, "fgr": r["fgr"] or 0, "first": (r["first"] or "")[:16], "last": (r["last"] or "")[:16]})
+                        "fgok": r["fgok"] or 0, "fgr": r["fgr"] or 0, "first": (r["first"] or "")[:16], "last": (r["last"] or "")[:16],
+                        # b681: for the "by lot" view
+                        "kgb": _num(r["kgb"]), "so_n": r["so_n"] or 0, "so_bags": r["so_bags"] or 0, "so_kg": round(r["so_kg"] or 0, 1),
+                        "lst": lst.get((r["pc"], r["lot_no"]), ("open", ""))[0], "lfin": lst.get((r["pc"], r["lot_no"]), ("open", ""))[1]})
         want = ym if re.match(r"^\d{4}-\d{2}$", ym or "") else (max(months) if months else datetime.date.today().strftime("%Y-%m"))
         sel = sorted((x for x in out if x["date"][:7] == want), key=lambda x: (x["date"], x["lot"]), reverse=True)
         return {"ym": want, "months": [{"ym": k, "n": v} for k, v in sorted(months.items())], "rows": sel}

@@ -1,6 +1,43 @@
 # Changelog — BFLFP CMMS
 All notable changes. Format: version · date · changes. Newest on top.
 
+## CMMS b683 — 2026-12-17 (Electrical PM: sign one already stopped)
+- Electrical parts stopped before b682 (no signature asked) and not yet accepted show **✍ Sign now** on the electrical screen — the same pad, the technician's registered signature in one tap. On an all-electrical PM that signature also fills the sheet's ช่างผู้ทำงาน box.
+- Files: server/jobs.py, static/index.html, static/sw.js.
+
+## CMMS b682 — 2026-12-17 (Electrical PM: signature, stuck sent-back PMs, plan assignments)
+- **The electrical technician signs.** Pressing ⚡ **Stop — submit electrical** now opens the signature pad first (own registered signature in one tap, as elsewhere); Stop is refused without it. The signature is the job's own `sign_elec` (new column, added on start-up). On an all-electrical PM it also fills the sheet's **ช่างผู้ทำงาน** box (and the job's lead) — those PMs were being sent back for "no performer signature". On a two-part PM it is a separate **⚡ ช่างไฟฟ้า** box on the job page and on the printed PM report. Sending the electrical part back clears it, so the redo is signed again.
+- **Sent-back electrical PMs could not be finished.** All-electrical PMs sent back before b659 (or with the plant part only) kept their electrical part marked done: the electrical screen said "Completed", there is no plant technician on them, so nobody could ever close them. On the first electrical list / plan after start-up those are reopened for the CE technician to redo and sign.
+- **Electrical plan showed "— none —" for parts already given to a technician.** The plan only read assignments written with its plant, and a send-back wrote them with none — now read by job, and the plant is repaired. A PM moved to another day inside its week / month is still matched to its occurrence (it fell back to "no job" before, and assigning again could raise a second PM).
+- Files: server/db.py, server/jobs.py, server/elec.py, server/pmreport.py, static/index.html, static/sw.js.
+
+## FG Stock b681 — 2026-12-17 (Lot dashboard: "by lot" view)
+- The Lot dashboard month list has a new **view** switch: **▦ By lot** (now the default) and **▤ Table** (the list as before). The choice is remembered on that PC.
+- **By lot:** one coloured header bar per lot showing lot no., number of FG codes, running no. (#058), date, EXT line, packing machine, packed total (t + pallets), FG received x/y, SEMI bags, and 🔒 Lot closed / ⏸ Paused. The bar turns green when the lot is closed.
+- Under it, one row per FG code: date and line/machine, FG code, name, kg/bag, PKG, bags and kg packed, a bar of pallets passed by the packing checker, chips (printed / passed / waiting / rejected / FG received / FG rejected / SEMI), first–last packed, and a status (Packing / Paused / Packed / Done). "Pallets ›" opens the lot.
+- **Lot no. skipped:** a red bar under a lot when the running no. before it is missing from the month (e.g. 056 → 058: 057). Checked against every lot of the month, so a filter does not cause a false warning. Gaps over 10 are not shown.
+- Search, filters, month and day picker work in both views. 30 lots at a time, then "Show more".
+- Not included yet (no data in the app): order quantity per lot and packaging issue/return.
+- `server/fg.py` (`/api/fg/lot-dash/month`: kg/bag, SEMI, lot state), `static/fg.html`, `static/sw.js`.
+
+## CMMS b680 — 2026-12-16 (Analysis charts: normal-size text on wide screens)
+- The analysis charts were drawn 1200 units wide and stretched to the card, so on a wide screen every label came out ~1.6× too big. The full-width charts (Ⓐ, ① / ② / daily, ④ calendar) are now drawn at the width they are shown at — text stays at its real size — and redraw when the window is resized. The half-width charts (Ⓑ, Ⓒ, ③, ⑤) are no longer stretched past their own size, and sit two to a row on a wide screen.
+- Files: static/index.html, static/sw.js.
+
+## CMMS b679 — 2026-12-16 (Analysis: one month control — the dates at the top)
+- The analysis panel's own **Month** box is gone. The From / To dates at the top of the dashboard decide the month for everything: the month of the **To** date (kept inside the months the system has data for). The panel shows which month it is using ("Month: Oct 2026 (from the dates at the top)").
+- Ⓐ boxes now compare **the selected month with the month before it** (e.g. dates in October → Sep → Oct), marked when either is a part month; the CM trend box still covers all full months.
+- The selected month is highlighted in Ⓐ (yellow band) and Ⓑ (outlined bar); ① running total / ② weekly / daily, ③ Pareto and ④ calendar use it as before.
+- Files: static/index.html, static/sw.js.
+
+## CMMS b678 — 2026-12-16 (Analysis chart: CM and BD as lines)
+- Ⓐ Is PM working?: CM and BD are now **lines** too (orange CM, red BD, left axis) beside the blue PM on-time line (right axis), one point per month, each labelled (CM 33, BD 6, PM 90%) with its ▲ / ▼ against the month before. A part month is a hollow point on a dashed segment. **📈 Lines / 📊 Bars** switches back to bars; the choice is remembered.
+- Files: static/index.html, static/sw.js.
+
+## CMMS b677 — 2026-12-16 (Analysis chart: which number is which)
+- Ⓐ Is PM working?: every bar label now says what it is — **CM 33**, **BD 6** — and the line's labels say **PM 90%**. Axis titles added: left = CM / BD jobs (or per 100 machines) for the bars, right = PM on time % for the line.
+- Files: static/index.html, static/sw.js.
+
 ## CMMS b676 — 2026-12-16 (fix: Assign-work board — saved jobs went back to the waiting list)
 - The board's waiting list shows every job nobody is on, **whatever day it is planned for** (so a planner can pull work forward). The save only took this day's, earlier days' and undated jobs — a job planned for a **later** day that was dragged onto a crew was skipped without a word, and after the save it sat in the waiting list again ("I planned and saved, and it went back to the left"). Seen on BFLPC: next-day PM jobs in today's waiting list.
 - Save now takes those too; assigning one re-dates it to the board's day (as dragging it there means).
