@@ -2452,10 +2452,22 @@ def _last_prints(c, fac, ids):
     return out
 
 
+# b685: the FG team (receiver / issuer / checker / admin) may print a QR label for an old-stock pallet
+# (a slip made from the Access history), e.g. when the same lot is packed again and the old pallets need a label.
+FG_OLD_PRINT = {"receive", "issue", "check", "admin"}
+
+
+def _print_ctx(req):
+    u, fac, x = ctx(req, "view")
+    if not ({"pack"} | FG_OLD_PRINT) & caps_of(u):
+        raise HTTPException(403, {"msg": "no print rights"})
+    return u, fac, x
+
+
 @router.post("/slips-print-check")
 async def slips_print_check(req: Request):
     """b497: asked before the print window opens — which of these slips were already printed (and by whom)."""
-    u, fac, _ = ctx(req, "pack")
+    u, fac, _ = _print_ctx(req)
     b = await req.json()
     ids = [int(x) for x in (b.get("ids") or [])][:200]
     with closing(conn()) as c:
@@ -2466,7 +2478,8 @@ async def slips_print_check(req: Request):
 async def slips_printed(req: Request):
     """The print window opened for these slips. b497: one fg_print_log row per slip (copy no, user, ip);
     a second or later copy is a REPRINT and must carry a reason — written to the audit trail."""
-    u, fac, _ = ctx(req, "pack")
+    u, fac, _ = _print_ctx(req)
+    fgok = bool(FG_OLD_PRINT & caps_of(u))
     b = await req.json()
     ids = [int(x) for x in (b.get("ids") or [])][:200]
     reason = (b.get("reason") or "").strip()[:300]
@@ -2474,7 +2487,8 @@ async def slips_printed(req: Request):
     with closing(conn()) as c:
         for i in ids:
             r = c.execute("SELECT COALESCE(print_count,0) n, src FROM fg_packing WHERE id=? AND factory_id=?", (i, fac)).fetchone()
-            if not r or r["src"] == "access":      # b515: Access-made slips are not real pallets — never printed
+            # b685: an old-stock (Access) slip is printed only by the FG team; a packing slip only by packing
+            if not r or (r["src"] == "access" and not fgok) or (r["src"] != "access" and "pack" not in caps_of(u)):
                 continue
             copy = int(r["n"] or 0) + 1
             re_ = copy > 1

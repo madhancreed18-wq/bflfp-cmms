@@ -2966,7 +2966,7 @@ function pkClear(){['sfPc','sfPn','pkPn','sfLot','sfBg','sfBw','sfTw','sfMfg','s
 const PKKV=(k,v)=>`<div class="kv"><span>${k}</span><b>${v}</b></div>`;
 /* b515: slips made from an old Access receive line are NOT real pallets (one Access line is often a whole lot,
    e.g. 2,530 bags). Kept for history, labelled, left out of the totals, and they cannot be printed. */
-const ACC=s=>!!(s&&s.src==='access');
+const ACC=s=>!!(s&&s.src==='access'),FGOLD=()=>can('receive')||can('issue')||can('check')||can('admin');   // b685: FG team prints old-stock labels
 const accTag=()=>`<span class="pill" style="background:#E5E7EB;color:#374151" title="${L('สร้างจากข้อมูลรับเข้าเก่าใน Access — 1 รายการอาจเป็นทั้งล็อต ไม่ใช่ 1 พาเลท','Made from an old Access receive line — one line can be a whole lot, not one pallet')}">${L('จาก Access — ไม่ใช่พาเลทจริง','From Access — not a real pallet')}</span>`;
 function pkPvDraw(){
   const prev=$('#pkPrev'),next=$('#pkNext');if(!prev)return;
@@ -2977,7 +2977,7 @@ function pkPvDraw(){
   $('#pkPid').textContent=`${s.lot_no} · #${s.pallet_no}`;
   $('#pkPtag').innerHTML=(s.status==='packed'?pcPill(s.pc_status):stPill(s.status))+` <span class="muted">${PKPV+1} / ${PKVIEW.length}</span>`+(ACC(s)?'<div style="margin-top:6px">'+accTag()+'</div>':'');
   pkA6Show(s,PKPV);
-  $('#pkQt').innerHTML=`<div style="display:flex;gap:6px;margin-top:4px"><button class="btn sm" style="flex:1" onclick="slipPreview(${s.id})">${L('ขยาย','Enlarge')}</button>${ACC(s)?'':`<button class="btn sm" style="flex:1" onclick="printSlips([PKVIEW[${PKPV}]])">${L('พิมพ์','Print')}</button>`}</div>`;
+  $('#pkQt').innerHTML=`<div style="display:flex;gap:6px;margin-top:4px"><button class="btn sm" style="flex:1" onclick="slipPreview(${s.id})">${L('ขยาย','Enlarge')}</button>${ACC(s)&&!FGOLD()?'':`<button class="btn sm" style="flex:1" onclick="printSlips([PKVIEW[${PKPV}]])">${L('พิมพ์','Print')}</button>`}</div>`;
 }
 /* b519 — the preview IS the A6 slip as it will print, scaled to the column; ‹ › walk the saved slips */
 let PKA6SEQ=0;
@@ -3522,7 +3522,7 @@ async function slipHtml(s,copy){
   const q=await qrSvgStr(s.qr);
   const dt=s.packed_at||'',row=(th,en,v,cls)=>`<tr><td class="l">${th}<br>${en}</td><td class="v ${cls||''}">${v}</td></tr>`;
   const lg=facLogo(ME.factory_code,s.packed_at);
-  return `<div class="a6"><div class="hd"><div class="lg"><img src="${location.origin+lg}" alt="Bluefalo" style="${lg.includes('fac_pc')?'height:17mm;margin:0 0 0 -2.4mm':ME.factory_code==='FP'?'margin-left:-1mm':''}"></div><div class="tt"><b>ใบพาเลท · PALLET SLIP</b><span>${copy>1?`<b style="border:1.5px solid #000;padding:0 4px;margin-right:4px">REPRINT · COPY ${copy}</b>`:''}${s.src==='split'?`<strong style="display:inline-block;font-size:9pt;border:1.5px solid #000;padding:0 4px;margin-right:4px">แบ่งจาก / SPLIT FROM #${esc(s.parent_no||'')}</strong>`:''}FG ${esc(ME.factory_code)} · ${esc(s.pack_type||'')} · ${fmtD(dt.slice(0,10))} ${esc(dt.slice(11,16))}</span></div>
+  return `<div class="a6"><div class="hd"><div class="lg"><img src="${location.origin+lg}" alt="Bluefalo" style="${lg.includes('fac_pc')?'height:17mm;margin:0 0 0 -2.4mm':ME.factory_code==='FP'?'margin-left:-1mm':''}"></div><div class="tt"><b>ใบพาเลท · PALLET SLIP</b><span>${copy>1?`<b style="border:1.5px solid #000;padding:0 4px;margin-right:4px">REPRINT · COPY ${copy}</b>`:''}${s.src==='split'?`<strong style="display:inline-block;font-size:9pt;border:1.5px solid #000;padding:0 4px;margin-right:4px">แบ่งจาก / SPLIT FROM #${esc(s.parent_no||'')}</strong>`:''}${s.src==='access'?`<strong style="display:inline-block;font-size:9pt;border:1.5px solid #000;padding:0 4px;margin-right:4px">ยอดยกมา / OLD STOCK</strong>`:''}FG ${esc(ME.factory_code)} · ${esc(s.pack_type||'')} · ${fmtD(dt.slice(0,10))} ${esc(dt.slice(11,16))}</span></div>
     <div class="no"><small>Pallet / Slip No.</small><b>${esc(s.pallet_no)}</b>${(s.lot_run||1)>1?`<small style="font-weight:700">รอบ RUN ${s.lot_run}</small>`:''}</div></div>
    <div class="bd"><div style="flex:1;min-width:0"><table>
     ${row('เบอร์อาหาร','Formula code',esc(s.product_code))}
@@ -3544,11 +3544,11 @@ const PRWHY=()=>[['jam',L('กระดาษติด / พิมพ์ไม�
   ['lost',L('ใบพาเลทหาย','Slip lost')],['fixed',L('แก้ไขข้อมูลแล้ว','Data was corrected')],['other',L('อื่นๆ','Other')]];
 async function printSlips(list){
   list=(list||[]).filter(Boolean);
-  const acc=list.filter(s=>s.src==='access');   // b515
-  if(acc.length){list=list.filter(s=>s.src!=='access');alert(L(`${acc.length} ใบมาจากข้อมูล Access (ไม่ใช่พาเลทจริง) — ไม่พิมพ์`,`${acc.length} slip(s) come from the old Access data (not real pallets) — not printed`));}
+  const acc=list.filter(s=>s.src==='access');   // b515 · b685: the FG team may print old-stock (Access) labels
+  if(acc.length&&!FGOLD()){list=list.filter(s=>s.src!=='access');alert(L(`${acc.length} ใบมาจากข้อมูล Access (ยอดยกมา) — พิมพ์ได้เฉพาะทีม FG`,`${acc.length} slip(s) come from the old Access data (old stock) — only the FG team can print them`));}
   if(!list.length)return;
   let pr=[];
-  if(can('pack')){try{pr=(await post('/api/fg/slips-print-check',{ids:list.map(s=>s.id)})).printed||[];}catch(e){}}
+  if(can('pack')||FGOLD()){try{pr=(await post('/api/fg/slips-print-check',{ids:list.map(s=>s.id)})).printed||[];}catch(e){}}
   const PM={};pr.forEach(p=>PM[p.id]=p);PRQ={list,PM};
   const re=pr.length;
   dlg(`<h2>${re?'⚠️ '+L('ใบพาเลทนี้เคยพิมพ์แล้ว','Already printed — this is a REPRINT'):L('ยืนยันการพิมพ์ใบพาเลท','Confirm pallet slip print')}</h2>
@@ -3560,24 +3560,36 @@ async function printSlips(list){
     <label class="f" style="margin-top:8px">${L('รายละเอียด','Details')}<input class="in" id="prTx" oninput="prChk()" placeholder="${L('จำเป็นถ้าเลือก อื่นๆ','required for Other')}"></label>
     <label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-size:13.5px"><input type="checkbox" id="prAck" onchange="prChk()" style="margin-top:3px">
      <span>${L('ฉันจะเก็บ / ทำลายใบเก่า ให้มีใบพาเลทเพียงใบเดียวบนพาเลท','I will remove / destroy the old slip so only ONE slip is on the pallet')}</span></label>`:''}
+   <div class="card" style="margin-top:12px;padding:10px 12px"><b>${L('ขนาดกระดาษ','Paper size')}</b>
+    <div style="display:flex;gap:8px;margin-top:6px">${[['A6',L('A6 (148 × 105 มม.)','A6 (148 × 105 mm)')],['A4',L('A4 (ครึ่งบนของแผ่น + เส้นตัด)','A4 (top half + cut line)')]].map(([k,t])=>
+     `<label class="card" style="flex:1;display:flex;gap:8px;align-items:center;margin:0;padding:8px 10px;cursor:pointer"><input type="radio" name="prPaper" value="${k}" ${prPaper()===k?'checked':''} onchange="try{localStorage.setItem('fg_paper',this.value)}catch(e){}" style="width:18px;height:18px"><span><b>${k}</b><br><small class="muted">${t}</small></span></label>`).join('')}</div>
+    <small class="muted">${L('เลือกให้ตรงกับกระดาษในเครื่องพิมพ์ — เครื่องนี้จะจำไว้','Pick the paper that is in the printer — this PC remembers it')}</small></div>
    <div class="btns" style="justify-content:flex-end;margin-top:14px"><button class="btn" onclick="closeDlg()">${L('ยกเลิก','Cancel')}</button>
     <button class="btn ${re?'bad':'pri'}" id="prGo" ${re?'disabled':''} onclick="prGo()">${re?L('พิมพ์ซ้ำ','Reprint'):L('พิมพ์','Print')} ${list.length} ${L('ใบ','slip(s)')}</button></div>`);
 }
+/* b686: paper size for slip printing — A6 (the slip as it is) or A4 landscape (the same slip ×2, one per page) */
+function prPaper(){let v='A6';try{v=localStorage.getItem('fg_paper')||'A6'}catch(e){}return v==='A4'?'A4':'A6';}
+/* A4 = the same layout as the split-slip print: the slip on the top half of an A4 portrait sheet, cut line under it */
+const A4CSS=`@page{size:A4 portrait;margin:0}.a4{width:210mm;height:296mm;page-break-after:always;position:relative;overflow:hidden}.a4:last-child{page-break-after:auto}
+ .a4 .top{width:210mm;height:148mm;display:flex;align-items:center;justify-content:center}.a4 .a6{transform:scale(1.36);transform-origin:center;page-break-after:auto}
+ .a4 .cut{font-size:8pt;color:#666;text-align:center;letter-spacing:1px}`;
+const a4Wrap=h=>`<div class="a4"><div class="top">${h}</div><div class="cut">✂ - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -</div></div>`;
 function prReason(){const w=$('#prWhy');if(!w)return '';const t=($('#prTx').value||'').trim(),o=PRWHY().find(x=>x[0]===w.value);return o?(o[1]+(t?' — '+t:'')):'';}
 function prChk(){const b=$('#prGo');if(!b)return;const w=$('#prWhy').value,t=($('#prTx').value||'').trim();
   b.disabled=!(w&&(w!=='other'||t)&&$('#prAck').checked);}
 async function prGo(){
   if(!PRQ)return;const {list,PM}=PRQ;const reason=prReason();
+  const pc=document.querySelector('input[name=prPaper]:checked'),paper=pc?pc.value:prPaper();try{localStorage.setItem('fg_paper',paper)}catch(e){}
   if(Object.keys(PM).length&&!reason)return;
   const w=window.open('','_blank');   // opened inside the click so the browser does not block it
   if(!w){alert(L('เบราว์เซอร์บล็อกหน้าต่างพิมพ์ — อนุญาต pop-up','The browser blocked the print window — allow pop-ups'));return;}
   closeDlg();
   w.document.write('<p style="font-family:sans-serif">Preparing…</p>');
-  let pages='';for(const s of list)pages+=await slipHtml(s,PM[s.id]?PM[s.id].print_count+1:1);
+  let pages='';for(const s of list){const h=await slipHtml(s,PM[s.id]?PM[s.id].print_count+1:1);pages+=paper==='A4'?a4Wrap(h):h;}
   w.document.open();
-  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Pallet slip</title><style>${A6CSS}</style></head><body>${pages}<script>window.onload=function(){setTimeout(function(){window.print()},200)}<\/script></body></html>`);
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Pallet slip</title><style>${A6CSS}${paper==='A4'?A4CSS:''}</style></head><body>${pages}<script>window.onload=function(){setTimeout(function(){window.print()},200)}<\/script></body></html>`);
   w.document.close();
-  if(can('pack'))post('/api/fg/slips-printed',{ids:list.map(s=>s.id),reason}).catch(()=>{});
+  if(can('pack')||FGOLD())post('/api/fg/slips-printed',{ids:list.map(s=>s.id),reason}).catch(()=>{});
   PRQ=null;
 }
 async function slipPreview(id){

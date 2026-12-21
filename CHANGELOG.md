@@ -1,6 +1,18 @@
 # Changelog — BFLFP CMMS
 All notable changes. Format: version · date · changes. Newest on top.
 
+## FG Stock b686 — 2026-12-22 (Slip print: choose A6 or A4)
+- The print confirm dialog for pallet slips has a **paper size** choice: **A6** (148 × 105 mm, as before) or **A4** (the slip enlarged on the top half of an A4 portrait sheet with a cut line, the same layout as the split-slip print). Each PC remembers its last choice.
+- Works for every slip print: Packing, Pallet slips, the slip preview, and the old-stock labels from b685.
+- `static/fg.html`, `static/sw.js`.
+
+## FG Stock b685 — 2026-12-22 (FG team can print QR labels for old-stock pallets)
+- Slips made from the old Access stock (ยอดยกมา, src `access`) could not be printed at all (b515). The warehouse needs a label for an old-stock pallet, e.g. when the same lot is packed again (lot 261021118-PC).
+- Now the **FG team** (receiver, issuer, checker, admin) can print them from the slip preview, the Packing register and Pallet slips. The slip shows a **"ยอดยกมา / OLD STOCK"** box in the header. The print is logged like any slip; a second print is a REPRINT that needs a reason.
+- Packing-only users still can't print old-stock slips (they get a message that only the FG team can). Packing slips are unchanged.
+- Scanning the label to issue works as before: an old-stock pallet issues from the lot balance.
+- `server/fg.py` (`FG_OLD_PRINT`, `_print_ctx`), `static/fg.html`, `static/sw.js`.
+
 ## CMMS b684 — 2026-12-19 (Assign-work board: the hover card says which machine and what is wrong)
 - Resting the mouse on a card on the Assign-work board now shows, above the tag explanations:
   🏭 Machine — code · name; 📍 Location — floor · line · department · group.
