@@ -7,20 +7,23 @@
 #  Nothing is downloaded: the small service program is built here with the C#
 #  compiler that is already part of Windows (.NET Framework 4).
 #
-#  1. Put this file and autoroute-push.ps1 in the same folder, e.g. C:\SmartFactory
+#  1. Put this file and the push script in the same folder, e.g. C:\SmartFactory
+#     (Auto Route PC: autoroute-push.ps1 - Middleware server: middleware-push.ps1)
 #  2. Fill in the settings at the top of autoroute-push.ps1 and test it with -Once
 #  3. Right-click PowerShell > Run as administrator, then:
 #       powershell -ExecutionPolicy Bypass -File C:\SmartFactory\install-bfl-smart-pack.ps1
+#     on the middleware server add:  -Script middleware-push.ps1
 #  To remove:  ... install-bfl-smart-pack.ps1 -Uninstall
 # ============================================================================
-param([switch]$Uninstall)
+param([switch]$Uninstall, [string]$Script = "autoroute-push.ps1")   # -Script middleware-push.ps1 on the middleware server
 
 $ErrorActionPreference = "Stop"
 $Name    = "BFLSmartPack"          # service name (sc / net start)
 $Display = "BFL Smart Pack"        # name shown in Services
 $Dir     = $PSScriptRoot
 $Exe     = Join-Path $Dir "BFLSmartPack.exe"
-$Script  = Join-Path $Dir "autoroute-push.ps1"
+$ScriptName = $Script
+$Script  = Join-Path $Dir $ScriptName
 
 $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
           [Security.Principal.WindowsBuiltInRole]::Administrator)
@@ -39,10 +42,10 @@ function Remove-Svc {
 if ($Uninstall) { Remove-Svc; exit 0 }
 
 # ---- checks ---------------------------------------------------------------
-if (-not (Test-Path $Script)) { Write-Host "autoroute-push.ps1 not found in $Dir" -ForegroundColor Red; exit 1 }
+if (-not (Test-Path $Script)) { Write-Host "$ScriptName not found in $Dir" -ForegroundColor Red; exit 1 }
 $txt = Get-Content $Script -Raw
-if ($txt -match 'PASTE-TOKEN' -or $txt -match 'PASTE-SQL-PASSWORD') {
-    Write-Host "Fill in `$Token and `$SqlPassword in autoroute-push.ps1 first (and test with -Once)." -ForegroundColor Red; exit 1
+if ($txt -match 'PASTE-TOKEN' -or $txt -match 'PASTE-SQL-PASSWORD' -or $txt -match 'PASTE-DATABASE-NAME') {
+    Write-Host "Fill in the settings at the top of $ScriptName first (and test with -Once)." -ForegroundColor Red; exit 1
 }
 
 # ---- build the service program -------------------------------------------
@@ -97,7 +100,14 @@ public class BflSmartPack : ServiceBase
 
     private void Loop()
     {
-        string script = Path.Combine(dir, "autoroute-push.ps1");
+        string name = "autoroute-push.ps1";
+        try
+        {
+            string cfg = Path.Combine(dir, "bfl-smart-pack.script");
+            if (File.Exists(cfg)) { string t = File.ReadAllText(cfg).Trim(); if (t.Length > 0) name = t; }
+        }
+        catch { }
+        string script = Path.Combine(dir, name);
         string ps = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
         while (!stopping)
         {
@@ -140,6 +150,7 @@ if (-not (Test-Path $csc)) { $csc = Join-Path $env:windir "Microsoft.NET\Framewo
 if (-not (Test-Path $csc)) { Write-Host "C# compiler (.NET Framework 4) not found." -ForegroundColor Red; exit 1 }
 
 Remove-Svc                                   # an older copy holds the exe open
+Set-Content -Path (Join-Path $Dir "bfl-smart-pack.script") -Value $ScriptName -Encoding ASCII   # which script the service runs
 $src = Join-Path $env:TEMP "BFLSmartPack.cs"
 Set-Content -Path $src -Value $cs -Encoding UTF8
 $out = & $csc /nologo /target:exe /optimize+ "/out:$Exe" /reference:System.ServiceProcess.dll $src 2>&1
@@ -151,10 +162,10 @@ Write-Host "Built $Exe"
 
 # ---- install ----------------------------------------------------------------
 New-Service -Name $Name -DisplayName $Display -BinaryPathName "`"$Exe`"" -StartupType Automatic `
-    -Description "BFL Smart Factory: sends Auto Route packing bins PK01-PK06 to the Packing dashboard (autoroute-push.ps1)." | Out-Null
+    -Description "BFL Smart Factory: sends packing bins PK01-PK06 to the Packing dashboard ($ScriptName)." | Out-Null
 & sc.exe config $Name start= delayed-auto | Out-Null                       # start after the network is up
 & sc.exe failure $Name reset= 86400 actions= restart/10000/restart/10000/restart/30000 | Out-Null
 Start-Service -Name $Name
 Start-Sleep -Seconds 3
 Get-Service -Name $Name | Format-Table Name, DisplayName, Status, StartType -AutoSize
-Write-Host "Logs: $Dir\autoroute-push.log  and  $Dir\bfl-smart-pack-service.log" -ForegroundColor Green
+Write-Host ("Runs: {0}   Logs: {1}  and  {2}" -f $ScriptName, (Join-Path $Dir ([IO.Path]::ChangeExtension($ScriptName, ".log"))), (Join-Path $Dir "bfl-smart-pack-service.log")) -ForegroundColor Green

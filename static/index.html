@@ -1539,6 +1539,16 @@ dialog:has(.mdform){width:min(760px,95vw);padding:0}
 @media(max-width:899px){.mdgrid{grid-template-columns:1fr 1fr}.mdf:first-child,.mdf.w{grid-column:span 2}.mdwrap{height:auto}.mdscroll{max-height:70vh}}
 #tnav .tdd .tdsec{font-size:10.5px;font-weight:700;color:#94A3B8;text-transform:uppercase;letter-spacing:.06em;padding:8px 12px 2px}
 .snav .sksec{font-size:10px;font-weight:700;color:#6B7280;text-transform:uppercase;letter-spacing:.06em;padding:6px 11px 2px}
+body.vo #app input[type=checkbox]{pointer-events:none;opacity:.35}
+.antop-r{display:grid;grid-template-columns:20px minmax(120px,210px) 1fr 96px;align-items:center;gap:8px;padding:4px;border-radius:6px;cursor:pointer}
+.antop-r:hover,.antop-r:focus{background:#EFF6FF;outline:none}.antop-n{font-weight:700;color:#94A3B8;text-align:right;font-size:12.5px}
+.antop-l{font-size:12.5px;line-height:1.25;min-width:0}.antop-l div{font-size:11px;color:#64748B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.antop-b{display:flex;align-items:center;gap:8px;min-width:0}.antop-v{white-space:nowrap;font-size:13px}.antop-v span{font-size:11px;color:#64748B}
+.antop-f{font-size:11px;color:#475569;text-align:right;line-height:1.3}.ancz-r{display:grid;grid-template-columns:minmax(130px,230px) 1fr 92px;align-items:center;gap:8px;padding:4px 2px;font-size:12.5px;border-radius:6px;cursor:pointer}
+.ancz-r:hover,.ancz-r:focus{background:#EFF6FF;outline:none}
+.andq{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}.andq>div{border-radius:8px;padding:8px 10px}.andq>div[tabindex]:hover{filter:brightness(.97)}
+.antop-jr:hover td{background:#F8FAFC}
+@media (max-width:640px){.antop-r{grid-template-columns:18px 100px 1fr}.antop-f{display:none}}
 </style>
 <script src="/fnbar.js"></script>
 </head>
@@ -1921,11 +1931,23 @@ function monReport(kind,o){try{if(!ME)return;
   if(v&&vis&&d>=3000)monReport('freeze',{ms:d,detail:'screen stopped responding'});last=n;vis=v;},1000);})();
 /* b601: ❄️ Air-con Planning — an admin's view of the Central Air Conditioning team's screens.
    While it is on, the lists, calendars, boards and manpower ask the server for AC work only. */
-let ACV=false;
+let ACV=false,ITV=false;   // b694: ITV = in the 💻 IT-Plan menu (?it=1)
 const ACV_RX=/^\/api\/(kpi|dashboard|jobs(\?|\/counts|$)|pm\/(planned|pending|cm-calendar)|teams\/(day|save|now|by-tech|timeline)|manpower\/)/;
 let MEV=false;   // b663: an admin in Mechanical › Jobs / Assigned jobs / Planning / CM Plan sees the plant planner's list (?mech=1)
+/* b709: DEPARTMENTS — a planner has FULL access to his own department(s) (ME.depts, from the
+   server: M = Mech-Plan, E = Elec-Plan, A = Air-Con Plan, I = IT-Plan) and VIEW ONLY on every
+   other department's Jobs list. VOD = the department of the view-only page now open ('' = none). */
+let VOD='';
+const VOK={M:'jobs',E:'eljobs',A:'acjobs',I:'itjobs'},VOKD={jobs:'M',eljobs:'E',acjobs:'A',itjobs:'I'};
+const myDepts=()=>new Set((ME&&ME.depts&&ME.depts.length)?ME.depts:[{'':'M',CE:'E',AC:'A',IT:'I'}[(ME&&ME.team)||'']||'M']);
+const voName=d=>({M:'🔧 Mech-Plan',E:'⚡ Elec-Plan',A:'❄️ Air-Con Plan',I:'💻 IT-Plan'})[d]||d;
+const voMsg=()=>LANG==='TH'?`ดูได้อย่างเดียว — งานของ ${voName(VOD)} แก้ไขจากบัญชีนี้ไม่ได้ ให้ผู้วางแผนของแผนกนั้นเป็นผู้แก้ไข`
+  :`View only — ${voName(VOD)} jobs can't be changed from this login. Their own planner makes the changes.`;
+// the requests that CHANGE a job or a plan — refused on a view-only page before they leave
+const VO_WRITE=/^\/api\/(jobs(\/\d+)?(\?|$)|jobs\/plan|jobs\/\d+\/(trade|reissue|kpi-exclude|ack-due|media|signoff)|teams\/save|segments\/)/;
 let CEV=false;   // b660: an admin in ⚡ Electrical jobs / assigned jobs sees what the CE planner sees (?ce=1)
 const acUrl0=u=>{if(ACV&&typeof u==='string'&&ACV_RX.test(u)&&!/[?&]ac=1/.test(u))return u+(u.includes('?')?'&':'?')+'ac=1';
+  if(ITV&&typeof u==='string'&&ACV_RX.test(u)&&!/[?&]it=1/.test(u))return u+(u.includes('?')?'&':'?')+'it=1';
   if(CEV&&typeof u==='string'&&ACV_RX.test(u)&&!/[?&]ce=1/.test(u))return u+(u.includes('?')?'&':'?')+'ce=1';
   if(MEV&&typeof u==='string'&&/^\/api\/(jobs(\?|\/counts|$)|pm\/cm-calendar|teams\/(day|now|by-tech|timeline))/.test(u)&&!/[?&]mech=1/.test(u))return u+(u.includes('?')?'&':'?')+'mech=1';return u;};
 /* b621: breakdown figures (MTTR, MTBF, down per BD, availability, BD downtime) count Rank A
@@ -1940,6 +1962,8 @@ function bdCritBtn(){const TH=LANG==='TH',a=BDCRIT!=='all';
     <button class="btn sm" style="border:none;border-radius:0;${a?'':'background:#334155;color:#fff'}" onclick="bdCritSet('all')">${TH?'ทุกเครื่อง':'All'}</button></span>`;}
 const api=async(url,opt={})=>{
   url=acUrl(url);
+  if(VOD&&opt&&opt.method&&!/^GET$/i.test(opt.method)&&VO_WRITE.test(String(url))){       // b709
+    if(!/^\/api\/jobs(\?|$)/.test(String(url))||!/^POST$/i.test(opt.method)){alert(voMsg());const e=new Error(voMsg());e.vo=1;throw e;}}
   const _mon0=Date.now(),_monLong=/[?&]wait=\d|\/(media|photos?|import-|upload|bundle|export|pdf|reports?\b)|\/monitor\/|\/log\/client/.test(url);
   const _monT=_monLong?null:setTimeout(()=>monReport('hang',{path:String(url).split('?')[0],ms:10000,detail:'still waiting after 10 s'}),10000);
   try{return await _api0(url,opt);}
@@ -2062,7 +2086,7 @@ const patch=(u,b,o)=>api(u,{method:'PATCH',body:JSON.stringify(b),...(o||{})});
 const isNetErr=e=>{const m=(e&&e.message)||'';return m==='offline'||m==='timeout';};
 const esc=s=>(s||'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
 const P=['','ปกติ','เร่ง','ด่วน!'];
-const UIBUILD='b684';
+const UIBUILD='b710';
 /* b391 — the sliding shape under the selected tab. Every screen redraws its tabs from
    scratch, so the shape is added after each draw: it starts where the previous tab was
    (remembered per tab set) and slides to the new one; the content after the tabs slides
@@ -3370,18 +3394,19 @@ async function prjRebase(){
 /* ---------------- BOTTOM NAVIGATION ---------------- */
 let NAV=[],NAVI=0;
 // sidebar tree: parent nav key -> child nav keys (rendered nested + collapsible)
-const NAVKIDS={prod:['mdata'],jobs:['asgjobs','reports','dash'],plan:['pm','cm','prj'],assets:['ahist','qr','mach','imp'],sys:['ptypes','hours','audit','logs','health','backup','dbview','line','retro'],elplan:['elec','elcm','elprj','eljobs','elasg']};
+const NAVKIDS={adm:['tteam'],prod:['mdata'],jobs:['asgjobs','reports','dash'],plan:['pm','cm','prj'],assets:['ahist','qr','mach','imp'],sys:['ptypes','hours','audit','logs','health','backup','dbview','line','retro'],elplan:['elec','elcm','elprj','eljobs','elasg']};
 /* b407: these always sit under their parent, whatever menu order was saved before —
    Dashboard under Reports; Checklists and Import assets under Assets. */
 // b500: Reports / Assigned jobs / Dashboard live under Jobs; Problem types, Hours, Logs, Health under System settings
-const NAVPIN={mdata:'prod',asgjobs:'jobs',reports:'jobs',dash:'jobs',ptypes:'sys',hours:'sys',audit:'sys',logs:'sys',health:'sys',backup:'sys',line:'sys',retro:'sys',mach:'assets',imp:'assets'};
+const NAVPIN={tteam:'adm',mdata:'prod',asgjobs:'jobs',reports:'jobs',dash:'jobs',ptypes:'sys',hours:'sys',audit:'sys',logs:'sys',health:'sys',backup:'sys',line:'sys',retro:'sys',mach:'assets',imp:'assets'};
 // b662: the Jobs group is the mechanical team's — its heading reads "Mechanical", its
 // first item stays "Jobs", and Planning with its PM plan / CM Plan / Project sits inside it
 // b669: the three team menus, each opening on its Jobs list
-const NAVHEAD={jobs:['Mech-Plan','แผนช่างกล (Mech-Plan)'],eljobs:['⚡ Elec-Plan','⚡ แผนไฟฟ้า (Elec-Plan)'],acjobs:['❄️ Air-Con Plan','❄️ แผนแอร์ (Air-Con Plan)']};
+const NAVHEAD={jobs:['🔧 Mech-Plan','🔧 แผนช่างกล (Mech-Plan)'],eljobs:['⚡ Elec-Plan','⚡ แผนไฟฟ้า (Elec-Plan)'],acjobs:['❄️ Air-Con Plan','❄️ แผนแอร์ (Air-Con Plan)'],itjobs:['💻 IT-Plan','💻 แผนไอที (IT-Plan)']};
 const NAVTEAM=[['jobs',['prj','plan','cm','pm','asgjobs','dash','reports']],
                ['eljobs',['elprj','elplan','elcm','elec','elasg','eldash','elrep']],
-               ['acjobs',['acprj','acplan','accm','acpm','acasg','acdash','acrep','acassets']]];
+               ['acjobs',['acprj','acplan','accm','acpm','acasg','acdash','acrep','acassets']],
+               ['itjobs',['itprj','itplan','itcm','itpm','itasg','itdash','itrep']]];
 const navHead=k=>{const h=NAVHEAD[k];return h?(LANG==='TH'?h[1]:h[0]):null;};
 const NAVSEP=new Set();          // b669: no divider inside the team menus (was above Planning)   // a divider above this item inside a group
 const NAVGROUP=new Set(['sys']);   // a heading only — its own page is its first item
@@ -4521,6 +4546,9 @@ function buildNav(){
   // b651: Machine status (ShareIO → MQTT) — running / stopped of the Rank A machines
   if(['admin','engcenter','manager','planner','technician'].includes(ME.role)&&!NAV.some(n=>n[3]==='ms')){const at=NAV.findIndex(n=>n[3]==='dash');
     NAV.splice(at<0?NAV.length:at+1,0,[svgIcon('<path d="M3 12h4l3-8 4 16 3-8h4"/>'),(LANG==='TH'?'สถานะเครื่องจักร':'Machine status'),renderMS,'ms']);}
+  // b691: Users › Technician teams — admin only
+  if(ME.role==='admin'&&!NAV.some(n=>n[3]==='tteam')){const at=NAV.findIndex(n=>n[3]==='adm');
+    NAV.splice(at<0?NAV.length:at+1,0,[IC.adm,(LANG==='TH'?'ทีมของช่าง':'Technician teams'),renderTechTeams,'tteam']);}
   // b573: System settings › Backup — admin only
   if(ME.role==='admin'&&!NAV.some(n=>n[3]==='backup')){const at=NAV.findIndex(n=>n[3]==='health');
     NAV.splice(at<0?NAV.length:at+1,0,[svgIcon('<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>'),
@@ -4560,11 +4588,22 @@ function buildNav(){
   if(ME.role==='admin')NAV.splice(1,0,...teamPages('el'));       // b670
   // b601: …and ❄️ Air-con Planning — the Central Air Conditioning team's plan, PM, CM, jobs
   if(ME.role==='admin'){const at=NAV.findIndex(n=>n[3]==='elrep')+1;NAV.splice(at,0,...teamPages('ac'));}   // b670
+  if(ME.role==='admin'){const at=NAV.findIndex(n=>n[3]==='acassets')+1;NAV.splice(at,0,...teamPages('it'));}   // b694: 💻 IT-Plan
   // b603: the AC planner gets the same asset list, after Assets
   // b661: …and works only inside ❄️ Air-con Planning — Jobs and Planning are the mechanical
   // planner's. Same pages as the admin's Air-con group (the server scopes them to AC by team).
+  if(ISIT()&&ME.role==='planner'){                                         // b694: the IT planner
+    NAV=teamPages('it').concat(NAV.filter(n=>!['jobs','asgjobs','plan','pm','cm','prj','dash','reports','acassets'].includes(n[3])));}
   if(ISAC()&&ME.role==='planner'){
     NAV=teamPages('ac').concat(NAV.filter(n=>!['jobs','asgjobs','plan','pm','cm','prj','dash','reports','acassets'].includes(n[3])));}   // b670
+  // b709: a planner's extra departments in full (hor: Mech-Plan + Air-Con Plan), then every
+  // other department's Jobs list, view only. Their Planning / PM / CM / Dashboard stay hidden.
+  if(ME.role==='planner'){const own=myDepts(),has=k=>NAV.some(n=>n[3]===k);
+    const tKeys=new Set(NAVTEAM.flatMap(([h,ks])=>[h,...ks]));
+    const endTeams=()=>{let a=-1;NAV.forEach((n,i)=>{if(tKeys.has(n[3]))a=i;});return a+1;};
+    [['E','el',ISCE],['A','ac',ISAC],['I','it',ISIT]].forEach(([d,t,is])=>{if(own.has(d)&&!is()&&!has(t+'jobs'))NAV.splice(endTeams(),0,...teamPages(t));});
+    ['M','E','A','I'].forEach(d=>{const k=VOK[d];if(own.has(d)||has(k))return;
+      NAV.splice(endTeams(),0,[IC.jobs,navHead(k),renderPlanner,k]);});}     // b710: named for the department — view only goes without saying
   // b495: Production → Master Data, for the Production department (PRD) and admin
   if(ME.master_see&&!OPTECH()){const at=NAV.findIndex(n=>n[3]==='chat');
     NAV.splice(at<0?NAV.length:at,0,
@@ -4585,7 +4624,7 @@ function buildNav(){
   // A planner has twelve pages and a phone has room for five. The rest are not lost —
   // they move to More, which lists every page this role has. Twelve buttons squeezed
   // into 390px is a row nobody can hit and a label nobody can read.
-  const keep=PHONE()&&(ISCE()&&ME.role==='planner'?['eljobs','elplan','chat','more']:ISAC()&&ME.role==='planner'?['acjobs','acplan','acdash','chat','more']:ISCE()&&ME.role==='technician'?null:PPBAR[ME.role]);
+  const keep=PHONE()&&(ISCE()&&ME.role==='planner'?['eljobs','elplan','chat','more']:ISAC()&&ME.role==='planner'?['acjobs','acplan','acdash','chat','more']:ISIT()&&ME.role==='planner'?['itjobs','itplan','itdash','chat','more']:ISCE()&&ME.role==='technician'?null:PPBAR[ME.role]);
   const bar=NAV.map((n,i)=>i).filter(i=>!keep||keep.includes(NAV[i][3]));
   $('#bnav').innerHTML=bar.map(i=>`<button id="bn${i}" onclick="navGo(${i})"><span class="ic">${NAV[i][0]}</span>${NAV[i][1]}</button>`).join('');
   $('#bnav').classList.toggle('hidden',OPTECH());
@@ -4946,13 +4985,19 @@ function teamPages(t){const TH=LANG==='TH',el=t==='el';
   const P=[[IC.jobs,L('งาน','Jobs'),renderPlanner,t+'jobs'],
     [IC.prj,L('โปรเจกต์','Project'),renderProject,t+'prj'],
     [IC.plan,L('แผนงาน','Planning'),el?renderElecPlan:renderPlanCal,t+'plan'],
-    [IC.cm,L('แผน CM','CM Plan'),el?renderElecCM:renderCMPlan,el?'elcm':'accm'],
-    [IC.pm,L('แผน PM','PM plan'),el?renderElecPlan:()=>renderPM(false),el?'elec':'acpm'],
+    [IC.cm,L('แผน CM','CM Plan'),el?renderElecCM:renderCMPlan,el?'elcm':t+'cm'],
+    [IC.pm,L('แผน PM','PM plan'),el?renderElecPlan:()=>renderPM(false),el?'elec':t+'pm'],
     [IC.asg,L('งานที่มอบหมาย','Assigned jobs'),renderAsgJobs,t+'asg'],
-    [IC.dash,L('แดชบอร์ด','Dashboard'),el?renderElDash:renderAcDash,t+'dash'],
+    [IC.dash,L('แดชบอร์ด','Dashboard'),el?renderElDash:t==='it'?renderItDash:renderAcDash,t+'dash'],
     [IC.report,L('รายงาน','Reports'),renderReports,t+'rep']];
-  if(!el)P.push([IC.report,L('รายการเครื่องแอร์ (Asset list)','Asset list'),renderAcAssets,'acassets']);
+  if(t==='ac')P.push([IC.report,L('รายการเครื่องแอร์ (Asset list)','Asset list'),renderAcAssets,'acassets']);
   return P;}
+async function renderItDash(){                                // b694
+  await renderDash();
+  const TH=LANG==='TH',a=document.getElementById('app');
+  if(a&&!document.getElementById('itDashBan'))a.insertAdjacentHTML('afterbegin',`<div id="itDashBan" class="card" style="padding:9px 14px;margin-bottom:10px;background:#EEEDFE;border-color:#AFA9EC;color:#3C3489;font-size:13px">
+    💻 <b>${TH?'แดชบอร์ดทีมไอที':'IT team dashboard'}</b> — ${TH?'ตัวเลขในหน้านี้นับเฉพาะงานแผนกไอที':'every figure on this page counts IT department work only'}</div>`);
+}
 async function renderElDash(){
   await renderDash();
   const TH=LANG==='TH',a=document.getElementById('app');
@@ -4964,10 +5009,18 @@ async function renderElDash(){
 function moreTeam(k){const teams=NAVTEAM.filter(([p])=>NAV.some(n=>n[3]===p));if(teams.length<2)return '';
   const g=teams.find(([p,ks])=>p===k||ks.includes(k));
   return g?`<span style="font-size:11px;font-weight:700;color:#64748B">${navHead(g[0])}</span> · `:'';}
-function navViewFlags(k){const was=ACV;ACV=/^ac(plan|pm|cm|jobs|asg|assets|dash|prj|rep)$/.test(k);
-  CEV=/^el(jobs|asg|dash|rep)$/.test(k)&&!!ME&&ME.role==='admin';         // b660 / b670
-  MEV=/^(jobs|asgjobs|plan|cm)$/.test(k)&&!!ME&&ME.role==='admin';      // b663
-  if(was!==ACV){try{PMR.loaded=0;}catch(e){}}}
+function navViewFlags(k){const was=ACV+'|'+ITV;ACV=/^ac(plan|pm|cm|jobs|asg|assets|dash|prj|rep)$/.test(k);
+  ITV=/^it(plan|pm|cm|jobs|asg|dash|prj|rep)$/.test(k);                     // b694
+  const _vo=!!ME&&ME.role==='planner'&&VOKD[k]&&!myDepts().has(VOKD[k]);   // b709: another department's Jobs — view only
+  VOD=_vo?VOKD[k]:'';
+  CEV=/^el(jobs|asg|dash|rep)$/.test(k)&&!!ME&&(ME.role==='admin'||(_vo&&k==='eljobs'));         // b660 / b670
+  MEV=/^(jobs|asgjobs|plan|cm)$/.test(k)&&!!ME&&(ME.role==='admin'||(_vo&&k==='jobs'));      // b663
+  if(was!==ACV+'|'+ITV){try{PMR.loaded=0;}catch(e){}}}
+function voBanner(){document.body.classList.toggle('vo',!!VOD);if(!VOD)return;const a=$('#app');if(!a||document.getElementById('voBan'))return;
+  const TH=LANG==='TH';
+  a.insertAdjacentHTML('afterbegin',`<div id="voBan" class="card" style="padding:9px 14px;margin-bottom:10px;background:#F1F5F9;border-color:#94A3B8;color:#334155;font-size:13px">
+    👁 <b>${TH?'ดูอย่างเดียว':'View only'}</b> — ${TH?`งานของ ${voName(VOD)} เปิดดูรายละเอียดได้ แต่แก้ไข มอบหมาย อนุมัติ หรือยกเลิกไม่ได้ (ผู้วางแผนของแผนกนั้นเป็นผู้ทำ)`
+      :`${voName(VOD)} jobs. You can open a job and read it, but not change, assign, approve or cancel it — their own planner does that.`}</div>`);}
 async function navGo(i){
   if(typeof pmPendLive==='function'&&pmPendLive()){pmPendAsk(()=>navGo(i));return;}   // b636: unsaved checklist changes
   navViewFlags((NAV[i]||[])[3]||'');
@@ -4984,7 +5037,7 @@ async function navGo(i){
   const app=$('#app');if(app){app.style.transition='opacity .12s';app.style.opacity='.4';}
   {const f=NAV[i][2];if(f&&!f._rw&&f.name&&window[f.name]&&window[f.name]._rw)NAV[i][2]=window[f.name];}
   const _pg0=Date.now();
-  try{await NAV[i][2]();}finally{if(app)app.style.opacity='';const ms=Date.now()-_pg0;if(ms>=4000)monReport('slow-page',{ms,detail:'opening '+NAV[i][3]+' took '+(ms/1000).toFixed(1)+' s'});}
+  try{await NAV[i][2]();voBanner();}finally{if(app)app.style.opacity='';const ms=Date.now()-_pg0;if(ms>=4000)monReport('slow-page',{ms,detail:'opening '+NAV[i][3]+' took '+(ms/1000).toFixed(1)+' s'});}
   LIVEV='';                                   // this screen is fresh — re-baseline
 }
 /* ══════ THE DAILY REPORT, FOR ANYONE WHO NEEDS A COPY ══════
@@ -5099,7 +5152,7 @@ function renderMore(){
   const installRow=installRowHtml();
   const TH=LANG==='TH';
   const ppl=(ME.people||[]);
-  const keep=PHONE()&&(ISCE()&&ME.role==='planner'?['eljobs','elplan','chat','more']:ISAC()&&ME.role==='planner'?['acjobs','acplan','acdash','chat','more']:ISCE()&&ME.role==='technician'?null:PPBAR[ME.role]);
+  const keep=PHONE()&&(ISCE()&&ME.role==='planner'?['eljobs','elplan','chat','more']:ISAC()&&ME.role==='planner'?['acjobs','acplan','acdash','chat','more']:ISIT()&&ME.role==='planner'?['itjobs','itplan','itdash','chat','more']:ISCE()&&ME.role==='technician'?null:PPBAR[ME.role]);
   const rest=keep?NAV.map((n,i)=>[n,i]).filter(([n])=>!keep.includes(n[3])):[];
   const pages=rest.length?`<div class="card" style="padding:0;overflow:hidden">
     <div style="padding:9px 13px;font-size:12px;font-weight:600;color:#94A3B8;background:#F8FAFC">${TH?'หน้าอื่น ๆ':'Other pages'}</div>
@@ -9105,6 +9158,9 @@ async function asgSave(){
      the other two were work already under way, which the save deliberately does not
      take off the crew doing it. Silence about a deliberate rule looks like a bug. */
   const held=r.already_started||0;
+  // b704: paused (Hold / Rework) work the planner dragged to another crew is handed over
+  const handTxt=r.handed_over?(TH?` · ${r.handed_over} งานที่พักไว้ (Hold) ย้ายให้ช่างคนใหม่แล้ว — ช่างคนใหม่กดทำต่อได้เลย`
+                                 :` · ${r.handed_over} paused (on-hold) job(s) handed to the new crew — they resume it`):'';
   const heldTxt=held?(TH?` · ${held} งานเริ่มไปแล้ว (คงไว้กับทีมเดิม)`
                         :` · ${held} already started, left with its crew`):'';
   /* …and what the save threw away. A column belonging to a phone account is not a crew,
@@ -9140,7 +9196,7 @@ async function asgSave(){
   const newTxt=(r.new_jobs!=null)?(r.new_jobs?(TH?` · ส่งงานใหม่ไปที่ช่าง ${r.new_jobs} งาน`:` · ${r.new_jobs} new job(s) sent to technicians`)
                                   :(TH?' · ไม่มีงานใหม่ (ไม่ส่งแจ้งเตือนซ้ำ)':' · no new jobs (nothing re-sent)')):'';
   alert((TH?`บันทึกแล้ว · ${r.teams} ทีม · ${r.jobs} งาน`
-           :`Saved · ${r.teams} team(s) · ${r.jobs} job(s) assigned`)+newTxt+keptDay+heldTxt+nocrewTxt+nsv+made+back+ren+aheadTxt+keptTxt+memTxt+planTxt);
+           :`Saved · ${r.teams} team(s) · ${r.jobs} job(s) assigned`)+newTxt+keptDay+handTxt+heldTxt+nocrewTxt+nsv+made+back+ren+aheadTxt+keptTxt+memTxt+planTxt);
   try{const fn=NAV&&NAV[NAVI]&&NAV[NAVI][2];if(fn)fn();else renderPM();}catch(e){}
 }
 
@@ -11271,6 +11327,7 @@ function assignDlg(id){
   ASGT={sel:new Set([j.lead_tech,...String(j.helpers||'').split(',').map(Number)].filter(Boolean)),
         lead:j.lead_tech||0};
   if(!ASGT.sel.has(ASGT.lead))ASGT.lead=0;
+  ASGT.want=teamForTrade(j.trade);                     // b691: who to list first
   $('#dlg').innerHTML=`<h3>${j.jobid} · ${j.mcode||''}</h3>
   <p class="muted" style="margin-bottom:8px">${esc(j.descr)}</p>
   <div class="row">
@@ -11295,11 +11352,12 @@ function asgtDraw(){
   // Accounts only. A roster name with no login on a crew is work that reaches no
   // phone — the picker used to allow it and colour it amber; now it is simply not
   // offered, which is the same warning made impossible to ignore.
-  box.innerHTML=(BOOT.techs||[]).filter(techPickable).map(x=>{
+  const _w=ASGT.want,_in=x=>!!_w&&String(x.teams||'').split(',').includes(_w);
+  box.innerHTML=(BOOT.techs||[]).filter(techPickable).slice().sort((a,b)=>_in(b)-_in(a)).map(x=>{
     const on=ASGT.sel.has(x.id),lead=ASGT.lead===x.id;
     return `<label class="asgtrow${on?' on':''}">
       <input type="checkbox" ${on?'checked':''} onchange="asgtPick(${x.id},this.checked)">
-      <span class="nm">${techOptLabel(x)}</span>
+      <span class="nm">${techOptLabel(x)}${_in(x)?` <span style="font-size:10.5px;font-weight:700;border-radius:5px;padding:0 5px;background:${TTEAM[_w][2]};color:${TTEAM[_w][3]}">✓ ${TTEAM[_w][LANG==='TH'?1:0]}</span>`:''}</span>
       <span class="ld${on?'':' off'}" title="${TH?'หัวหน้างาน':'leader'}">
         <input type="checkbox" ${lead?'checked':''} ${on?'':'disabled'} onchange="asgtLead(${x.id},this.checked)">
         ${TH?'หัวหน้า':'Leader'}</span>
@@ -12555,8 +12613,9 @@ async function twStop(id){await post('/api/segments/stop',{action:'pause',reason
    · CE planner → "Electrical PM": the month, only machines that have electrical points,
      a CE technician given to each.
    · CE technician → "Electrical PM": his list; tap → only the electrical points. */
-const ISCE=()=>!!(ME&&ME.team==='CE');
-const ISAC=()=>!!(ME&&ME.team==='AC');     // b599: Central Air Conditioning
+const ISCE=()=>!!(ME&&(ME.team==='CE'||(ME.role==='technician'&&String(ME.teams||'').split(',').includes('CE'))));   // b691
+const ISAC=()=>!!(ME&&ME.team==='AC');
+const ISIT=()=>!!(ME&&ME.team==='IT');      // b694: the IT team (its planner)     // b599: Central Air Conditioning
 // b417: the crew board in its Central Electrical form — for a CE planner always, and for
 // anyone working from the electrical calendar
 const ceQ=()=>((ISCE()&&ME&&ME.role==='planner')||PMELEC||CMELEC)?('&ce=1'+(CMELEC?'&cm=1':'')):'';
@@ -13352,7 +13411,10 @@ async function doRoutine(){
 function jobMoveDlg(id){
   const TH=LANG==='TH';
   const j=(window._jobNow&&window._jobNow.id===id)?window._jobNow:{};
-  const users=(BOOT.users||[]);
+  // b695: BOOT.users holds this plant's accounts only — technicians filed under ALL plants
+  // (toey, raja, the Central Electrical logins) were missing, so a job could not be moved to them
+  const users=(BOOT.users||[]).concat((BOOT.techs||[]).filter(t=>!(BOOT.users||[]).some(x=>x.id===t.id))
+    .map(t=>Object.assign({role:'technician',username:''},t)));
   const nameOf=i=>{const r=users.find(x=>x.id===i);return r?(r.name||r.username||''):'';};
   window._MV={th:TH,
     people:role=>users.filter(x=>x.role===role&&x.can_login!==0),
@@ -13513,9 +13575,13 @@ async function jdDeptSave(){
   if(r.to_ce)alert((TH?'บันทึกแล้ว — งานนี้ย้ายไปทีมไฟฟ้าส่วนกลาง (Central Electrical)':'Saved — this job now goes to the Central Electrical team')
     +(r.moved?(TH?'\nนำออกจากทีมช่างของโรงงานแล้ว (ยังไม่ได้เริ่มงาน)':'\nTaken off the plant crew (not started yet).'):'')
     +(r.kept?(TH?'\nงานเริ่มแล้ว — ยังอยู่กับทีมช่างโรงงานจนเสร็จ ทีมไฟฟ้ากลางได้รับแจ้งแล้ว':'\nAlready started — it stays with the plant crew to finish; Central Electrical has been told.'):''));
-  if(r.to_ac)alert((TH?'บันทึกแล้ว — งานนี้ย้ายไปทีมแอร์ส่วนกลาง (Central Air Conditioning)':'Saved — this job now goes to the Central Air Conditioning team')
+  if(r.to_plant)alert((TH?`บันทึกแล้ว — งานนี้กลับไปที่ทีมโรงงาน (${r.trade})`:`Saved — this job goes back to the plant team (${r.trade})`)   // b690
+    +(r.moved?(TH?`\nนำออกจากช่าง${r.back_from==='CE'?'ไฟฟ้าส่วนกลาง':'แอร์'}แล้ว (ยังไม่ได้เริ่มงาน) — รอผู้วางแผนโรงงานมอบหมาย`:`\nTaken off the ${r.back_from==='CE'?'Central Electrical':'Air-con'} technician (not started yet) — waiting for the plant planner to assign it.`):'')
+    +(r.kept?(TH?'\nงานเริ่มแล้ว — ช่างส่วนกลางทำต่อจนเสร็จ ผู้วางแผนโรงงานได้รับแจ้งแล้ว':'\nAlready started — the central technician finishes it; the plant planners have been told.'):''));
+  if(r.to_ac)alert((r.svc==='IT'?(TH?'บันทึกแล้ว — งานนี้ย้ายไปทีมไอที (IT)':'Saved — this job now goes to the IT team')   // b694
+      :(TH?'บันทึกแล้ว — งานนี้ย้ายไปทีมแอร์ส่วนกลาง (Central Air Conditioning)':'Saved — this job now goes to the Central Air Conditioning team'))
     +(r.moved?(TH?'\nนำออกจากทีมช่างของโรงงานแล้ว (ยังไม่ได้เริ่มงาน)':'\nTaken off the plant crew (not started yet).'):'')
-    +(r.kept?(TH?'\nงานเริ่มแล้ว — ยังอยู่กับทีมช่างโรงงานจนเสร็จ ทีมแอร์ได้รับแจ้งแล้ว':'\nAlready started — it stays with the plant crew to finish; the air-con team has been told.'):''));   // b664
+    +(r.kept?(TH?'\nงานเริ่มแล้ว — ยังอยู่กับทีมช่างเดิมจนเสร็จ ทีมที่รับงานได้รับแจ้งแล้ว':'\nAlready started — it stays with the crew that has it to finish; the receiving team has been told.'):''));   // b664
 }
 async function renderDetail(id){
   stopPoll();
@@ -14310,6 +14376,63 @@ const ROLEIC={
   planner:svgIcon('<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/>'),
   technician:svgIcon('<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>'),
   operator:svgIcon('<rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>')};
+/* ════ b691: Users › Technician teams — a technician may be in several teams ════
+   M plant crew (mechanical) · CE Central Electrical · AC air-con · IT · AU automation.
+   Ticking saves at once (all the records of that person: the login and the person under it). */
+const TTEAM={M:['Plant crew (Mechanical)','ช่างโรงงาน (เครื่องกล)','#E1F5EE','#085041','#5DCAA5'],
+  CE:['Central Electrical','ไฟฟ้าส่วนกลาง','#FAEEDA','#633806','#EF9F27'],
+  AC:['Air-con','แอร์','#E6F1FB','#0C447C','#85B7EB'],
+  IT:['IT','ไอที','#EEEDFE','#3C3489','#AFA9EC'],
+  AU:['Automation','ออโตเมชั่น','#FBEAF0','#72243E','#ED93B1']};
+function teamForTrade(t){t=String(t||'');return t==='Electrical & Control'||t==='Electrical'?'CE':(t==='Air Conditioning'||t==='Air Condition'||t==='Utility')?'AC':t==='IT'?'IT':t==='Automation'?'AU':t==='Mechanical'?'M':'';}
+let TTM={rows:null,plant:'',q:'',edit:false,msg:''};
+async function renderTechTeams(){
+  const TH=LANG==='TH';
+  if(!TTM.rows){$('#app').innerHTML=`<div class="card muted" style="padding:20px">${TH?'กำลังโหลด…':'Loading…'}</div>`;
+    try{const r=await api('/api/elec/tech-teams');TTM.rows=r.rows||[];TTM.edit=!!r.edit;}
+    catch(e){$('#app').innerHTML=`<div class="card">${esc(e.message||'')}</div>`;return;}}
+  ttDraw();
+}
+function ttDraw(){
+  const TH=LANG==='TH',K=Object.keys(TTEAM),q=TTM.q.trim().toLowerCase();
+  const plants=[...new Set(TTM.rows.map(r=>r.plant||''))].sort((a,b)=>(a||'~').localeCompare(b||'~'));
+  const pl=p=>p?({PC:'BFLPC',FP:'BFLFP'}[p]||p):(TH?'ทุกโรงงาน':'All plants');
+  const L=TTM.rows.filter(r=>(TTM.plant===''||(r.plant||'-')===TTM.plant)&&(!q||r.name.toLowerCase().includes(q)));
+  const n=k=>L.filter(r=>r.teams.includes(k)).length;
+  const chip=(v,lb)=>`<button class="btn sm ${TTM.plant===v?'dark':''}" onclick="TTM.plant='${v}';ttDraw()">${esc(lb)}</button>`;
+  const card=(lb,v,c)=>`<div style="background:${c?c[2]:'#F1F5F9'};border-radius:10px;padding:8px 12px;min-width:110px;flex:1"><div style="font-size:11.5px;color:${c?c[3]:'#64748B'}">${lb}</div><div style="font-size:20px;font-weight:700;color:${c?c[3]:'#0F172A'}">${v}</div></div>`;
+  let body='',g=null,z=0;
+  L.forEach(r=>{if(r.plant!==g){g=r.plant;z=0;body+=`<tr><td colspan="${K.length+2}" style="background:#334155;font-weight:700;font-size:12px;color:#fff;padding:6px 10px">${esc(pl(g))}</td></tr>`;}
+    const zb=(z++%2)?'#E8EEF5':'#FFFFFF';                 // b692: banded rows, like an Excel table
+    const cells=K.map(k=>{const on=r.teams.includes(k),c=TTEAM[k];
+      return `<td style="text-align:center;background:${zb}"><button ${TTM.edit?`onclick="ttTog(${r.key},'${k}')"`:'disabled'} aria-pressed="${on}" title="${esc(c[TH?1:0])}"
+        style="width:30px;height:28px;border-radius:7px;border:1px solid ${on?c[4]:'#CBD5E1'};background:${on?c[2]:'#fff'};color:${c[3]};font-size:16px;font-weight:700;cursor:${TTM.edit?'pointer':'default'}">${on?'✓':''}</button></td>`;}).join('');
+    body+=`<tr style="background:${zb}"><td style="padding:5px 10px;background:${zb}"><b>${esc(r.name)}</b>${(r.phones||[]).length?`<div style="font-size:11px;color:#64748B;line-height:1.3">📱 ${esc(r.phones.join(', '))} · #${r.ids.join(', #')}</div>`:''}</td>${cells}<td style="text-align:center;font-size:12px;background:${zb};color:${r.teams.length?'#64748B':'#DC2626'}">${r.teams.length||(TH?'ไม่มี':'none')}</td></tr>`;});
+  $('#app').innerHTML=`<div class="card" style="padding:12px 14px">
+   <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+    <b style="font-size:16px">${TH?'ทีมของช่าง':'Technician teams'}</b>
+    <span class="muted" style="font-size:12.5px">${TH?'ช่างหนึ่งคนอยู่ได้หลายทีม — ติ๊กแล้วบันทึกทันที':'one technician can be in several teams — a tick saves at once'}</span>
+    <span style="flex:1"></span>
+    <input class="in" placeholder="${TH?'ค้นหาชื่อ':'Search name'}" value="${esc(TTM.q)}" oninput="TTM.q=this.value;ttDraw();const e=this;setTimeout(()=>{const n=document.querySelector('#app input.in');if(n){n.focus();n.setSelectionRange(e.value.length,e.value.length)}},0)" style="width:170px">
+   </div>
+   <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${chip('',TH?'ทั้งหมด':'All')}${plants.map(p=>chip(p||'-',pl(p))).join('')}</div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">${card(TH?'ช่าง':'Technicians',L.length)}${K.map(k=>card(TTEAM[k][TH?1:0],n(k),TTEAM[k])).join('')}</div>
+   <div style="overflow-x:auto"><table class="tbl" style="width:100%;min-width:620px;table-layout:fixed"><colgroup><col style="width:24%">${K.map(()=>'<col>').join('')}<col style="width:70px"></colgroup><thead><tr><th style="text-align:left">${TH?'ช่าง':'Technician'}</th>${K.map(k=>`<th style="text-align:center;font-size:12px">${esc(TTEAM[k][TH?1:0])}</th>`).join('')}<th style="text-align:center;font-size:12px">${TH?'ทีม':'Teams'}</th></tr></thead>
+   <tbody>${body||`<tr><td colspan="${K.length+2}" class="muted" style="padding:14px">${TH?'ไม่พบช่าง':'No technician matches'}</td></tr>`}</tbody></table></div>
+   <div id="ttMsg" class="muted" style="font-size:12.5px;margin-top:8px">${esc(TTM.msg)}</div>
+   <div class="muted" style="font-size:12px;margin-top:6px;line-height:1.6">${TH
+     ?'ช่างโรงงาน = อยู่ในบอร์ดมอบหมายงานของโรงงาน · ไฟฟ้าส่วนกลาง / แอร์ = อยู่ในบอร์ดของทีมนั้น และรับงานของทีมนั้นได้ · ไอที / ออโตเมชั่น = แสดงก่อนและมีเครื่องหมาย ✓ เมื่อมอบหมายงานแผนกนั้น'
+     :'Plant crew = on the plant\'s Assigned jobs board · Central Electrical / Air-con = on that team\'s board and can be given its work · IT / Automation = listed first and marked ✓ when you assign a job of that department'}</div></div>`;
+}
+async function ttTog(key,k){
+  const r=TTM.rows.find(x=>x.key===key);if(!r)return;const TH=LANG==='TH';
+  const was=r.teams.slice(),on=!r.teams.includes(k);
+  r.teams=on?Object.keys(TTEAM).filter(c=>c===k||r.teams.includes(c)):r.teams.filter(c=>c!==k);
+  TTM.msg=`${r.name}: ${on?(TH?'เพิ่มเข้า':'added to'):(TH?'นำออกจาก':'removed from')} ${TTEAM[k][TH?1:0]}…`;ttDraw();
+  try{const x=await post('/api/elec/tech-teams',{ids:r.ids,teams:r.teams});r.teams=x.teams||r.teams;TTM.msg=TTM.msg.replace('…',TH?' — บันทึกแล้ว':' — saved');}
+  catch(e){r.teams=was;TTM.msg=(TH?'บันทึกไม่ได้: ':'Not saved: ')+(e.message||'');}
+  ttDraw();
+}
 async function renderAdmin(){
   PTONLY=false;
   const [machines,users,factories,pt]=await Promise.all([api('/api/admin/machines'),api('/api/admin/users'),
@@ -14952,7 +15075,43 @@ async function lrSave(){
 async function lrPreview(){
   const P=$('#lrP');P.innerHTML=`<span class="muted">${LANG==='TH'?'กำลังโหลด…':'Loading…'}</span>`;
   let r;try{r=await api(`/api/line/report/preview?d=${$('#lrD').value}&fac=${+$('#lrF').value||0}`,{soft:1});}catch(e){P.innerHTML=`<span style="color:#B91C1C">⚠ ${esc(lnErr(e))}</span>`;return;}
-  P.innerHTML=`<div class="muted" style="font-size:12px;margin-bottom:6px">${LANG==='TH'?'ตัวอย่างการ์ดในกลุ่ม LINE (ยังไม่ได้ส่ง)':'How the card looks in the LINE group (not sent)'} · ${LANG==='TH'?'ข้อความแจ้งเตือน':'notification text'}: <i>${esc(r.flex.altText)}</i></div>`+lnFlexHtml(r.flex.contents);
+  P.innerHTML=`<div class="muted" style="font-size:12px;margin-bottom:6px">${LANG==='TH'?'ตัวอย่างการ์ดในกลุ่ม LINE (ยังไม่ได้ส่ง)':'How the card looks in the LINE group (not sent)'} · ${LANG==='TH'?'ข้อความแจ้งเตือน':'notification text'}: <i>${esc(r.flex.altText)}</i></div>`+
+    `<div id="lrPC" style="display:inline-block;padding:12px;background:#fff">${lnFlexHtml(r.flex.contents)}</div>`+
+    `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn" id="lrCp" onclick="lrCopy()">📋 ${LANG==='TH'?'คัดลอกรูป':'Copy image'}</button>`+
+    `<button class="btn" onclick="lrDown()">⬇ ${LANG==='TH'?'ดาวน์โหลดรูป':'Download image'}</button>`+
+    (navigator.canShare&&navigator.canShare({files:[new File([''],'x.png',{type:'image/png'})]})?`<button class="btn" onclick="lrShare()">📤 ${LANG==='TH'?'แชร์':'Share'}</button>`:'')+
+    `<span id="lrIm" class="muted" style="font-size:12.5px;align-self:center"></span></div>`;
+}
+/* b700 — the previewed card as a picture, to send by hand (e.g. while the LINE OA message quota is used up):
+   copy (paste into LINE with Ctrl+V), download a PNG, or share (phone share sheet → LINE). Nothing is sent by the server. */
+async function lrImg(){
+  const el=$('#lrPC');if(!el)throw new Error('no preview');
+  const W=Math.ceil(el.offsetWidth),H=Math.ceil(el.offsetHeight);
+  const body=new XMLSerializer().serializeToString(el);
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><foreignObject x="0" y="0" width="${W}" height="${H}">`+
+    `<div xmlns="http://www.w3.org/1999/xhtml" style="font:14px/1.4 Sarabun,'Leelawadee UI',Tahoma,system-ui,sans-serif;color:#111">${body}</div></foreignObject></svg>`;
+  const img=new Image();img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);await img.decode();
+  const k=2,cv=document.createElement('canvas');cv.width=W*k;cv.height=H*k;const g=cv.getContext('2d');g.scale(k,k);g.fillStyle='#fff';g.fillRect(0,0,W,H);g.drawImage(img,0,0);
+  return await new Promise(r=>cv.toBlob(r,'image/png'));
+}
+const lrName=()=>`packing-report_${$('#lrD').value}.png`;
+const lrMsg=(ok,t)=>{const m=$('#lrIm');if(m)m.innerHTML=`<span style="color:${ok?'#16A34A':'#B91C1C'}">${ok?'✓':'⚠'} ${esc(t)}</span>`;};
+async function lrCopy(){
+  const TH=LANG==='TH';
+  try{
+    if(!window.isSecureContext||!navigator.clipboard||!window.ClipboardItem)throw new Error(TH?'เบราว์เซอร์นี้คัดลอกรูปไม่ได้ (ต้องเปิดผ่านลิงก์ https) — ดาวน์โหลดรูปแทน':'This browser cannot copy images here (needs the https link) — downloading instead');
+    await navigator.clipboard.write([new ClipboardItem({'image/png':lrImg()})]);
+    lrMsg(true,TH?'คัดลอกแล้ว — ไปที่แชท LINE แล้วกด Ctrl+V':'Copied — open the LINE chat and press Ctrl+V');
+  }catch(e){lrMsg(false,e.message||String(e));if(/https|cannot copy|คัดลอกรูปไม่ได้/.test(e.message||''))lrDown();}
+}
+async function lrDown(){
+  try{const b=await lrImg(),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=lrName();document.body.appendChild(a);a.click();
+    setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},2000);if(!$('#lrIm').textContent)lrMsg(true,LANG==='TH'?'ดาวน์โหลดแล้ว':'Downloaded');}
+  catch(e){lrMsg(false,(LANG==='TH'?'สร้างรูปไม่ได้: ':'Could not make the image: ')+(e.message||e));}
+}
+async function lrShare(){
+  try{const f=new File([await lrImg()],lrName(),{type:'image/png'});await navigator.share({files:[f],title:LANG==='TH'?'รายงานแพคกิ้งประจำวัน':'Daily packing report'});}
+  catch(e){if(e&&e.name!=='AbortError')lrMsg(false,e.message||String(e));}
 }
 async function lrSend(){
   if(!confirm(LANG==='TH'?`ส่งรายงานวันผลิต ${$('#lrD').value} เข้ากลุ่ม LINE ตอนนี้?`:`Send the report for ${$('#lrD').value} to the LINE group now?`))return;
@@ -15368,6 +15527,7 @@ function admUsersHtml(users,q){
         <button class="btn primary" onclick="${sel.can_login===0?`techDlg(${sel.id})`:`userDlg(${sel.id})`}">✎ ${t('edit')}</button>
         ${admIsPerson(sel)?`<button class="btn" onclick="admPhotoPick(${sel.id})">📷 ${TH?'รูปถ่าย':'Photo'}</button>`:''}
         ${ME.role==='admin'&&sel.id!==ME.id&&sel.can_login!==0?`<button class="btn" onclick="admSignOut(${sel.id})" title="${TH?'ออกจากระบบทุกเครื่องของบัญชีนี้':'End every sign-in of this account'}">⏏ ${TH?'ออกจากระบบ':'Sign out'}</button>`:''}
+        ${ME.role==='admin'&&sel.id!==ME.id&&sel.active?`<button class="btn" onclick="admReplace(${sel.id})" title="${TH?'คนใหม่มาแทน — ประวัติเดิมยังเป็นชื่อเดิม':'someone new takes this place — the old history keeps the old name'}">⇄ ${TH?'แทนที่ด้วยคนใหม่':'Replace with new person'}</button>`:''}
         ${ME.role==='admin'&&sel.id!==ME.id?`<button class="btn danger" onclick="admDelete(${sel.id})">🗑 ${TH?'ลบ':'Delete'}</button>`:''}
       </div>
       <input type="file" id="admPhotoFile" accept="image/*" style="display:none" onchange="admPhotoUp(this)">
@@ -16105,6 +16265,7 @@ function admDelete(id){
       </optgroup>
     </select>
     <p class="muted" style="font-size:11.5px;margin:6px 0 0" id="del_warn"></p>
+    <div id="del_cnt" style="margin-top:10px"><div class="muted" style="font-size:12px">${TH?'กำลังนับงาน…':'Counting the work…'}</div></div>
     <div class="row" style="margin-top:14px">
       <button class="btn danger" onclick="admDeleteGo(${id})">${TH?'ย้ายงานแล้วลบ':'Move the work and delete'}</button>
       <button class="btn ghost" onclick="dlg.close()">${t('cancel')}</button>
@@ -16119,6 +16280,94 @@ function admDelete(id){
       : '';
   };
   if(sel){sel.onchange=check;check();}
+  admDelCount(id,u);
+}
+/* b705: before anything moves, show how much would — open work, finished history, logs. */
+async function admDelCount(id,u){
+  const TH=LANG==='TH',box=$('#del_cnt');if(!box)return;
+  let p;try{p=await api('/api/admin/users/'+id+'/delete-preview');}catch(e){box.innerHTML='';return;}
+  if(!$('#del_cnt'))return;
+  const rows=[
+    [p.led_open,TH?'งานที่ยังไม่เสร็จ (เป็นผู้รับผิดชอบ)':'Open jobs they lead',p.led_hold?(TH?`รวมที่พักไว้ (Hold) ${p.led_hold}`:`incl. ${p.led_hold} on hold`):'','#B91C1C'],
+    [p.led_done,TH?'งานที่เสร็จแล้ว (ประวัติ)':'Finished jobs they led (history)','',''],
+    [p.helping,TH?'งานที่เป็นผู้ช่วย':'Jobs they helped on','',''],
+    [p.reported,TH?'งานที่แจ้ง':'Jobs they reported','',''],
+    [p.approved,TH?'งานที่ตรวจรับ':'Jobs they approved','',''],
+    [p.timelogs,TH?'บันทึกเวลา':'Time logs','',''],
+    [p.signoffs,TH?'ลายเซ็น':'Signatures','',''],
+    [p.events+p.messages,TH?'ประวัติ/ข้อความ':'History lines & messages','',''],
+    [p.teams,TH?'ตำแหน่งในทีม':'Team places','',''],
+    [p.logins_behind,TH?'ชื่อคนที่ใช้บัญชีนี้ (จะถูกปลด)':'People signing in with this account (unlinked)','','']].filter(r=>r[0]);
+  const hist=(p.led_done||0)+(p.reported||0)+(p.approved||0)+(p.timelogs||0)+(p.signoffs||0);
+  box.innerHTML=`<div style="border:1px solid #E2E8F0;border-radius:8px;overflow:hidden">
+    <div style="background:#F8FAFC;padding:6px 10px;font-size:12px;font-weight:600;color:var(--navy)">${TH?'สิ่งที่จะย้ายไปให้ผู้ที่เลือก':'What moves to the person you pick'}</div>
+    ${rows.length?rows.map(r=>`<div style="display:flex;gap:10px;padding:5px 10px;border-top:1px solid #F1F5F9;font-size:12.5px">
+      <b style="min-width:44px;text-align:right;color:${r[3]||'var(--navy)'}">${r[0].toLocaleString()}</b><span>${r[1]}${r[2]?` <span class="muted">· ${r[2]}</span>`:''}</span></div>`).join('')
+      :`<div style="padding:8px 10px;font-size:12.5px" class="muted">${TH?'ไม่มีงานหรือประวัติที่ต้องย้าย':'No work or history to move'}</div>`}</div>
+    ${hist?`<div style="margin-top:8px;background:#FFFBEB;border:1px solid #FCD34D;border-radius:8px;padding:8px 10px;font-size:12px;color:#92400E">
+      ⚠ ${TH?`ประวัติเดิม (งานที่เสร็จ ลายเซ็น บันทึกเวลา) จะกลายเป็นชื่อของผู้ที่เลือก — รายงานย้อนหลังจะไม่แสดงชื่อ ${esc(u.name||'')} อีก<br>ถ้าพนักงานลาออก แนะนำให้ <b>ปิดใช้งาน</b> แทน: ประวัติยังเป็นชื่อเดิม เข้าระบบไม่ได้ และไม่มีงานใหม่`
+          :`Their past work (finished jobs, signatures, time logs) will show the new name — old reports will no longer say ${esc(u.name||'')}.<br>For someone who left, <b>Switch off</b> is usually better: history keeps their name, they can't sign in and get no new work.`}
+      ${u.active?`<div style="margin-top:6px"><button class="btn sm" style="width:auto" onclick="admSwitchOff(${id})">${TH?'ปิดใช้งานแทน':'Switch off instead'}</button></div>`:''}</div>`:''}
+    ${p.led_open?`<div class="muted" style="font-size:11.5px;margin-top:6px">${TH?'ถ้าปิดใช้งาน ให้ย้ายงานที่ยังไม่เสร็จไปให้ทีมอื่นในหน้า มอบหมายงาน ก่อน':'If you switch off instead, move their open jobs to other crews on the Assign board first.'}</div>`:''}`;
+}
+/* b706: someone new takes this person's place. A NEW user is made (same role, plant,
+   department, team…); the old one is switched off with its history untouched; open work
+   and team places from today move to the new person. A login can be kept as it is. */
+async function admReplace(id){
+  const TH=LANG==='TH',u=admUser(id)||{},acct=u.can_login!==0;
+  $('#dlg').innerHTML=`<h3>⇄ ${TH?'แทนที่':'Replace'} ${esc(u.name||'')} ${TH?'ด้วยคนใหม่':'with a new person'}</h3>
+    <p class="muted" style="font-size:13px;margin-bottom:10px">${TH
+      ?`สร้างผู้ใช้ใหม่ (ตำแหน่ง โรงงาน แผนก ทีม เหมือนเดิม) — <b>${esc(u.name||'')}</b> ถูกปิดใช้งาน ประวัติทั้งหมดยังเป็นชื่อเดิม · งานที่ยังไม่เสร็จและทีมตั้งแต่วันนี้ ย้ายไปให้คนใหม่`
+      :`A new user is made (same role, plant, department, team). <b>${esc(u.name||'')}</b> is switched off and keeps all their history under their own name. Open work and team places from today move to the new person.`}</p>
+    <label>${TH?'ชื่อคนใหม่':'New person\'s name'}</label><input id="rp_name" placeholder="${TH?'เช่น สมชาย':'e.g. Somchai'}">
+    ${acct?`<div style="margin-top:10px;font-size:13px">
+      <label style="display:flex;gap:6px;align-items:flex-start;font-weight:400"><input type="radio" name="rp_lg" value="keep" checked style="width:auto;margin-top:3px" onchange="admRpLg()">
+        <span>${TH?`ใช้บัญชีเข้าระบบเดิม <b>${esc(u.username||'')}</b> ต่อ (มือถือที่เข้าระบบไว้ใช้ต่อได้เลย)`:`Keep the login <b>${esc(u.username||'')}</b> (a phone signed in with it just carries on)`}</span></label>
+      <label style="display:flex;gap:6px;align-items:flex-start;font-weight:400;margin-top:4px"><input type="radio" name="rp_lg" value="new" style="width:auto;margin-top:3px" onchange="admRpLg()">
+        <span>${TH?'สร้างชื่อเข้าระบบใหม่':'Give the new person their own login'}</span></label>
+      <div id="rp_newlg" style="display:none;margin-top:6px"><label>${TH?'ชื่อเข้าระบบ':'Login name'}</label><input id="rp_user" autocomplete="off">
+        <label>${TH?'รหัสผ่าน':'Password'}</label><input id="rp_pw" type="password" autocomplete="new-password"></div>
+      <div id="rp_keeppw" style="margin-top:6px"><label>${TH?'รหัสผ่านใหม่ (ว่าง = ใช้รหัสเดิม)':'New password (blank = keep the current one)'}</label><input id="rp_pw2" type="password" autocomplete="new-password"></div></div>`:''}
+    <div id="rp_cnt" style="margin-top:10px" class="muted">${TH?'กำลังนับงาน…':'Counting the work…'}</div>
+    <div class="row" style="margin-top:14px">
+      <button class="btn primary" onclick="admReplaceGo(${id})">⇄ ${TH?'แทนที่':'Replace'}</button>
+      <button class="btn ghost" onclick="dlg.close()">${t('cancel')}</button></div>`;
+  dlg.showModal();
+  let p;try{p=await api('/api/admin/users/'+id+'/delete-preview');}catch(e){p=null;}
+  const box=$('#rp_cnt');if(!box)return;
+  if(!p){box.innerHTML='';return;}
+  const beh=(p.behind||[]).filter(x=>x.active);
+  box.innerHTML=`<div style="border:1px solid #E2E8F0;border-radius:8px;padding:8px 10px;font-size:12.5px;color:#334155">
+      <div style="font-weight:600;color:var(--navy);margin-bottom:4px">${TH?'ย้ายไปให้คนใหม่':'Moves to the new person'}</div>
+      <div><b style="color:#B91C1C">${p.led_open}</b> ${TH?'งานที่ยังไม่เสร็จ':'open jobs they lead'}${p.led_hold?` <span class="muted">(${TH?'พักไว้':'on hold'} ${p.led_hold})</span>`:''}</div>
+      <div><b>${p.teams_ahead||0}</b> ${TH?'ตำแหน่งในทีม วันนี้และวันถัดไป':'team places today and later'}</div>
+      <div style="font-weight:600;color:var(--navy);margin:6px 0 4px">${TH?`คงไว้กับ ${esc(u.name||'')}`:`Stays with ${esc(u.name||'')}`}</div>
+      <div><b>${(p.led_done||0).toLocaleString()}</b> ${TH?'งานที่เสร็จแล้ว':'finished jobs'} · <b>${(p.timelogs||0).toLocaleString()}</b> ${TH?'บันทึกเวลา':'time logs'} · <b>${p.signoffs||0}</b> ${TH?'ลายเซ็น':'signatures'}</div></div>
+    ${beh.length?`<div style="margin-top:8px;font-size:12.5px"><div style="font-weight:600;color:var(--navy)">${TH?'คนที่ใช้บัญชีนี้ — ปิดใช้งานและย้ายงานให้คนใหม่ด้วย':'People who sign in with this account — also switch off and hand their work over'}</div>
+      ${beh.map(x=>`<label style="display:flex;gap:6px;align-items:center;font-weight:400;margin-top:3px"><input type="checkbox" class="rp_also" value="${x.id}" checked style="width:auto"> ${esc(x.name||'')}</label>`).join('')}</div>`:''}`;
+}
+function admRpLg(){const nw=(document.querySelector('input[name=rp_lg]:checked')||{}).value==='new';
+  const a=$('#rp_newlg'),b=$('#rp_keeppw');if(a)a.style.display=nw?'':'none';if(b)b.style.display=nw?'none':'';}
+async function admReplaceGo(id){
+  const TH=LANG==='TH',name=($('#rp_name')||{}).value||'';
+  if(!name.trim()){alert(TH?'ใส่ชื่อคนใหม่':'Enter the new person\'s name');return;}
+  const nw=(document.querySelector('input[name=rp_lg]:checked')||{}).value==='new';
+  const body={name:name.trim(),keep_login:!nw,
+    username:nw?(($('#rp_user')||{}).value||'').trim():'',
+    password:nw?(($('#rp_pw')||{}).value||''):(($('#rp_pw2')||{}).value||''),
+    also:[...document.querySelectorAll('.rp_also:checked')].map(x=>+x.value)};
+  let r;try{r=await post('/api/admin/users/'+id+'/replace',body);}catch(e){return;}
+  dlg.close();const m=r.moved||{};
+  alert(TH?`แทนที่แล้ว: ${r.old_name} → ${r.name} (เข้าระบบด้วย ${r.username})\nย้ายงานที่ยังไม่เสร็จ ${m.open_jobs||0} งาน · เป็นผู้ช่วย ${m.helping||0} · ทีม ${m.team_days||0} วัน\nปิดใช้งาน ${r.switched_off} รายการ — ประวัติเดิมยังเป็นชื่อ ${r.old_name}`
+          :`Replaced: ${r.old_name} → ${r.name} (signs in as ${r.username})\nMoved ${m.open_jobs||0} open job(s) · ${m.helping||0} helper place(s) · ${m.team_days||0} team day(s)\n${r.switched_off} record(s) switched off — their history keeps the name ${r.old_name}`);
+  ADMSEL=r.new_id;await renderAdmin();
+}
+async function admSwitchOff(id){
+  const TH=LANG==='TH';
+  try{await patch('/api/admin/users/'+id,{active:0});}catch(e){return;}
+  try{await post('/api/admin/users/'+id+'/signout',{});}catch(e){}
+  dlg.close();alert(TH?'ปิดใช้งานแล้ว — ประวัติยังเป็นชื่อเดิม':'Switched off — their history keeps their name');
+  await renderAdmin();
 }
 async function admDeleteGo(id){
   const TH=LANG==='TH';
@@ -16300,7 +16549,8 @@ function userDlg(id){
   <label>${LANG==='TH'?'ทีม (Team)':'Team'}</label>
   <select id="u_tm"><option value="" ${['CE','AC'].includes(u.team)?'':'selected'}>${LANG==='TH'?'ซ่อมบำรุงโรงงาน (Plant maintenance)':'Plant maintenance'}</option>
     <option value="CE" ${u.team==='CE'?'selected':''}>⚡ ${LANG==='TH'?'วิศวกรรมส่วนกลาง – ไฟฟ้า (Central Engineering – Electrical)':'Central Engineering – Electrical'}</option>
-    <option value="AC" ${u.team==='AC'?'selected':''}>❄️ ${LANG==='TH'?'แอร์ส่วนกลาง (Central Air Conditioning)':'Central Air Conditioning'}</option></select>
+    <option value="AC" ${u.team==='AC'?'selected':''}>❄️ ${LANG==='TH'?'แอร์ส่วนกลาง (Central Air Conditioning)':'Central Air Conditioning'}</option>
+    <option value="IT" ${u.team==='IT'?'selected':''}>💻 ${LANG==='TH'?'ทีมไอที (IT)':'IT team'}</option></select>
   <label>${id?t('u_pw_r'):t('u_pw')}</label>
   <div style="display:flex;gap:6px;align-items:center">
     <input id="u_p" type="password" style="flex:1" autocomplete="new-password">
@@ -16528,7 +16778,7 @@ function fdur(m){if(m==null)return '—';if(MTUNIT==='days')return (m/1440).toFi
    ▲ / ▼ = change against the month (or week) before — green when it moves the right way. */
 let WKV=(()=>{try{return localStorage.getItem('bflfp_wkv')||'an'}catch(e){return 'an'}})();
 function wkView(v){WKV=v;try{localStorage.setItem('bflfp_wkv',v)}catch(e){}wkTrendDraw();}
-const AN={style:(()=>{try{return localStorage.getItem('bflfp_anstyle')||'line'}catch(e){return 'line'}})(),at:0,fk:null,monUser:false,crit:(()=>{try{return localStorage.getItem('bflfp_ancrit')||'A'}catch(e){return 'A'}})(),show:'pm',mon:null,v1:'cum',norm:'n',sun:false,d:null,busy:false};
+const AN={style:(()=>{try{return localStorage.getItem('bflfp_anstyle')||'line'}catch(e){return 'line'}})(),at:0,fk:null,monUser:false,crit:(()=>{try{return localStorage.getItem('bflfp_ancrit')||'A'}catch(e){return 'A'}})(),show:'all',mon:null,v1:'cum',norm:'n',sun:false,d:null,busy:false};
 const anNS='http://www.w3.org/2000/svg';
 function anE(t,a,p,txt){const e=document.createElementNS(anNS,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;p&&p.appendChild(e);return e;}
 function anTip(el,html){el.addEventListener('mousemove',e=>{const t=document.getElementById('anTip');if(!t)return;t.innerHTML=html;t.style.display='block';let x=e.clientX+14;if(x>innerWidth-340)x=e.clientX-340;t.style.left=x+'px';t.style.top=(e.clientY+12)+'px';});
@@ -16557,7 +16807,14 @@ async function anLoad(){const box=document.getElementById('anBox');if(!box)retur
 function anMonth(){const ms=(AN.d&&AN.d.months)||[];if(!ms.length)return null;
   const to=((typeof DT!=='undefined'&&DT&&DT.to)||(AN.d&&AN.d.today)||'').slice(0,7);
   return ms.includes(to)?to:(to>ms[ms.length-1]?ms[ms.length-1]:ms[0]);}
-function anSet(k,v){AN[k]=v;if(k==='style'){try{localStorage.setItem('bflfp_anstyle',v)}catch(e){}}if(k==='crit'){try{localStorage.setItem('bflfp_ancrit',v)}catch(e){}anLoad();}else anDraw();}
+// b687: Show filters Ⓐ's lines (All / PM / CM / BD). The month charts (① and ④) show one
+// kind at a time — PM when All is picked.
+const anOn=k=>AN.show==='all'||AN.show===k, anSh=()=>AN.show==='all'?'pm':AN.show;
+// b688: the Machines drop-down also scopes the PM compliance and Corrective closed rings.
+async function ringReload(){let k;try{k=await api('/api/kpi'+dtRange().q+'&rcrit='+AN.crit);}catch(e){return;}
+  KPIK=k;drawStdRings(k);}
+const anCritLbl=c=>{const TH=LANG==='TH';return {A:TH?'เครื่อง A':'A machines',B:TH?'เครื่อง B':'B machines',C:TH?'เครื่อง C':'C machines',AB:TH?'เครื่อง A & B':'A & B machines'}[c]||(TH?'งานทั้งหมด':'all jobs');};
+function anSet(k,v){AN[k]=v;if(k==='style'){try{localStorage.setItem('bflfp_anstyle',v)}catch(e){}}if(k==='crit'){try{localStorage.setItem('bflfp_ancrit',v)}catch(e){}anLoad();ringReload();}else anDraw();}
 function anDraw(){const box=document.getElementById('anBox'),D=AN.d;if(!box||!D)return;const TH=LANG==='TH';
   const sel=(k,opts)=>`<select onchange="anSet('${k}',this.value)" style="width:auto;padding:5px 26px 5px 9px;font-weight:600">${opts.map(([v,l])=>`<option value="${v}"${AN[k]===v?' selected':''}>${l}</option>`).join('')}</select>`;
   const pill=t=>`<span style="font-size:11px;background:#EEF2FF;color:#3730A3;border-radius:20px;padding:2px 8px;font-weight:600">${t}</span>`;
@@ -16568,9 +16825,9 @@ function anDraw(){const box=document.getElementById('anBox'),D=AN.d;if(!box||!D)
   const lg=items=>`<div style="display:flex;gap:12px;font-size:12px;color:#475569;flex-wrap:wrap">${items.map(([s,t])=>`<span><i style="display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px;${s}"></i>${t}</span>`).join('')}</div>`;
   const nm=D.nomach||{};
   box.innerHTML=`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0">
-     <span class="muted" style="font-size:12px">${TH?'เครื่องจักร':'Machines'}</span>${sel('crit',[['A',TH?'A เท่านั้น':'A only'],['B',TH?'B เท่านั้น':'B only'],['AB','A & B'],['ALL',TH?'งานทั้งหมด (รวมงานไม่ระบุเครื่อง)':'All jobs (incl. no machine)']])}
+     <span class="muted" style="font-size:12px">${TH?'เครื่องจักร':'Machines'}</span>${sel('crit',[['A',TH?'A เท่านั้น':'A only'],['B',TH?'B เท่านั้น':'B only'],['C',TH?'C เท่านั้น':'C only'],['AB','A & B'],['ALL',TH?'งานทั้งหมด (รวมงานไม่ระบุเครื่อง)':'All jobs (incl. no machine)']])}
      <span style="font-size:12px;background:#EFF6FF;color:#1D4ED8;border-radius:7px;padding:5px 10px;font-weight:600">${TH?'เดือน':'Month'}: ${AN_MN(AN.mon)} ${AN.mon.slice(0,4)}${anPart(AN.mon)?' · '+anPart(AN.mon):''} <span style="font-weight:400;color:#64748B">${TH?'(ตามช่วงวันที่ด้านบน)':'(from the dates at the top)'}</span></span>
-     <span class="muted" style="font-size:12px">${TH?'แสดง':'Show'}</span>${sel('show',[['pm','PM'],['cm','CM'],['bd','BD']])}
+     <span class="muted" style="font-size:12px">${TH?'แสดง':'Show'}</span>${sel('show',[['all',TH?'ทั้งหมด':'All'],['pm','PM'],['cm','CM'],['bd','BD']])}
      <span style="flex:1"></span><span class="muted" style="font-size:11.5px">${D.nm} ${TH?'เครื่องในกลุ่มนี้':'machines in this selection'} · ${TH?'ข้อมูลถึง':'data to'} ${D.today}</span></div>
    ${AN.crit!=='ALL'&&(nm.cm||nm.bd)?`<div style="background:#FFF7ED;border:1px solid #FDBA74;color:#9A3412;border-radius:8px;padding:6px 10px;font-size:12px;margin-bottom:6px">⚠ ${TH?`CM <b>${nm.cm}</b> งาน และ BD <b>${nm.bd}</b> งาน ไม่ได้ระบุเครื่อง จึงนับใน A / B ไม่ได้ — เลือก “งานทั้งหมด” เพื่อรวม และให้ทีมเลือกเครื่องทุกครั้งที่แจ้งงาน`:`<b>${nm.cm}</b> CM and <b>${nm.bd}</b> BD jobs have <b>no machine</b> attached, so they can't be counted under A / B. Pick “All jobs” to include them — and ask the team to always pick the machine when raising a job.`}</div>`:''}
    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(700px,100%),1fr));gap:10px">
@@ -16578,19 +16835,163 @@ function anDraw(){const box=document.getElementById('anBox'),D=AN.d;if(!box||!D)
       +'<div id="anKA" style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0;font-size:12px;color:#64748B"></div><svg id="anA" viewBox="0 0 1200 310" style="display:block;width:100%;height:auto"></svg>'
       +lg([['background:#2563EB;height:3px',TH?'PM ตรงเวลา % (แกนขวา เป้า 95%)':'PM on time % (right axis, target 95%)'],['background:#F97316','CM'],['background:#DC2626','BD'],['background:repeating-linear-gradient(45deg,#CBD5E1 0 3px,#fff 3px 6px)',TH?'ไม่เต็มเดือน':'part month'],['background:#DCFCE7',TH?'▲▼ เทียบเดือนก่อน — เขียว = ดีขึ้น แดง = แย่ลง':'▲▼ vs month before — green = better, red = worse']])
       +note('',TH?'เดือนที่ไม่เต็มเดือน (เดือนแรกที่เริ่มระบบ และเดือนปัจจุบัน) แสดงลายเส้น และไม่นำมาเทียบ % ผลของ PM ที่ดีขึ้นมักเห็นใน CM หลัง 1–3 เดือน และ BD ช้ากว่านั้น':'Part months (the month the system started and the current month) are hatched and not used for the ▲▼ changes. Better PM usually shows in CM after 1–3 months, and in BD later still.'),1)}
-    ${card(0,hd(TH?'Ⓑ งานตามแผน vs งานซ่อม':'Ⓑ Planned vs reactive work',TH?'สัดส่วนงานตามแผน':'share of work that is planned')+'<svg id="anB" viewBox="0 0 600 300" style="display:block;width:100%;max-width:680px;height:auto;margin:0 auto"></svg>'
-      +lg([['background:#2563EB',TH?'PM ที่ทำ':'PM done'],['background:#F97316','CM'],['background:#DC2626','BD']])+note('',TH?'งานตามแผน % = PM ที่ทำ ÷ (PM ที่ทำ + CM + BD ที่แจ้ง) ในเดือน เป้า ≥ 80%':'Planned % = PM done ÷ (PM done + CM + BD raised) in the month. Target ≥ 80%.'))}
-    ${card(0,hd(TH?'Ⓒ รายเครื่อง — PM ตรงเวลา vs CM ที่แจ้ง':'Ⓒ Machine by machine — PM on time vs CM raised',TH?'เครื่องไหน PM ได้ผล?':'which machines prove it?')+'<svg id="anC" viewBox="0 0 600 300" style="display:block;width:100%;max-width:680px;height:auto;margin:0 auto"></svg>'+note('anNC'))}
+    ${/* b687: Ⓑ Planned vs reactive and Ⓒ Machine by machine removed from the dashboard */''}
     ${card(1,`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px"><b style="font-size:14px" id="anT1"></b><span id="anQ1"></span><span style="flex:1"></span>
        <label id="anSunW" style="display:flex;align-items:center;gap:4px;font-size:12px;color:#475569;cursor:pointer;margin:0"><input type="checkbox" style="width:auto" ${AN.sun?'checked':''} onchange="AN.sun=this.checked;anC1()"> ${TH?'วันอาทิตย์':'Sundays'}</label>
        <span style="display:inline-flex;gap:4px">${tb('v1','cum',TH?'① ยอดสะสม':'① Running total')}${tb('v1','wk',TH?'② รายสัปดาห์ + %':'② Weekly + %')}${tb('v1','day',TH?'รายวัน':'Daily bars')}</span></div>
        <div id="anK1" style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0;font-size:12px;color:#64748B"></div><svg id="an1" viewBox="0 0 1200 300" style="display:block;width:100%;height:auto"></svg><div id="anL1"></div>${note('anN1')}`)}
-    ${card(0,hd(TH?'③ Pareto เครื่องเสีย (BD)':'③ Breakdown Pareto',TH?'แก้ที่ไหนก่อน?':'where do we act?')+'<svg id="an3" viewBox="0 0 600 300" style="display:block;width:100%;max-width:680px;height:auto;margin:0 auto"></svg>'+note('anN3'))}
-    ${card(0,hd((TH?'⑤ CM / BD ที่ยังค้าง ตามอายุงาน — ณ ':'⑤ Open CM / BD by age — as of ')+D.today,TH?'อะไรรอนานเกินไป?':'what has waited too long?')+'<svg id="an5" viewBox="0 0 600 300" style="display:block;width:100%;max-width:680px;height:auto;margin:0 auto"></svg>'
-      +lg([['background:#F97316',TH?'CM ค้าง':'CM open'],['background:#DC2626',TH?'BD ค้าง':'BD open']])+note('anN5'))}
-    ${card(1,hd('<span id="anT4"></span>',TH?'มีรูปแบบซ้ำไหม?':'any patterns?')+'<svg id="an4" viewBox="0 0 1200 380" style="display:block;width:100%;height:auto"></svg>'+note('anN4'))}
+    ${/* b708: ③ grows with ⑤ beside it and stays centred */''}
+    ${card(0,'<div style="display:flex;flex-direction:column;height:100%">'+hd(TH?'③ Pareto เครื่องเสีย (BD)':'③ Breakdown Pareto',TH?'แก้ที่ไหนก่อน?':'where do we act?')+'<div style="flex:1;position:relative;min-height:min(300px,55vw)"><svg id="an3" viewBox="0 0 600 330" preserveAspectRatio="xMidYMid meet" style="position:absolute;inset:0;width:100%;height:100%;max-height:640px;margin:auto"></svg></div>'+note('anN3')+'</div>')}
+    ${/* b703: ⑤ Open CM / BD by age and ④ Calendar removed; ⑤ is now the top machines */''}
+    ${card(0,hd('<span id="anTopT"></span>',TH?'แก้ที่เครื่องไหนก่อน?':'which machines first?',`<span style="display:inline-flex;gap:4px">${[10,15].map(x=>`<button class="btn sm anTopN" data-n="${x}" onclick="AN.topN=${x};anTopDraw()">Top ${x}</button>`).join('')}</span>`)
+      +`<div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin:2px 0 4px"><span class="muted" style="font-size:12px">${TH?'เรียงตาม':'Rank by'}</span>${[['jobs',TH?'จำนวนงาน':'Jobs'],['act',TH?'ชั่วโมงซ่อม':'Repair hours'],['tot',TH?'ชั่วโมงรวม (รวมรอ)':'Total hours']].map(([k,l])=>`<button class="btn sm anTopM" data-m="${k}" onclick="AN.topM='${k}';anTopDraw()">${l}</button>`).join('')}</div>`
+      +'<div id="anTop"></div>')}
+    ${/* b708: ⑥ problem type · ⑦ data checks */''}
+    ${card(0,hd(TH?'⑥ ปัญหาที่เกิด — ประเภทปัญหา':'⑥ What goes wrong — problem type',TH?'เสียเพราะอะไร?':'why does it break?')+`<div class="muted" style="font-size:12px;margin:2px 0 6px">${TH?'งาน CM + BD ตามประเภทปัญหาที่เลือกตอนแจ้งงาน · 8 อันดับแรก':'CM + BD jobs by the problem type picked when the job was raised · top 8'}</div><div id="anCz"></div>`)}
+    ${card(0,hd(TH?'⑦ เชื่อตัวเลขเหล่านี้ได้ไหม?':'⑦ Can we trust these numbers?',TH?'คุณภาพข้อมูล':'data quality')+'<div id="anDq"></div>')}
    </div><div id="anTip" style="position:fixed;display:none;pointer-events:none;background:#1E293B;color:#fff;font-size:12px;border-radius:8px;padding:7px 10px;line-height:1.5;z-index:50;max-width:340px"></div>`;
-  anA();anB();anCc();anC1();anP3();anA5();anC4();}
+  anA();anB();anCc();anC1();anP3();anTop();}
+/* ════ b703 → b708: ⑤ Machines with the most issues (rank by jobs / repair hours / total hours),
+   ⑥ What goes wrong (problem type), ⑦ Can we trust these numbers? (data checks).
+   One call (/api/kpi/cmtop): CM + BD raised over the dates at the top, for the machines in the
+   Machines drop-down — the same jobs as the Corrective closed ring. Every pop-up filters the
+   job list that came with it, so the numbers in a pop-up always match the card. */
+async function anTop(){const box=document.getElementById('anTop');if(!box)return;const TH=LANG==='TH';
+  const {from,to}=dtRange(),key=[AN.crit,from,to,AN.fk].join('|');
+  if(AN.tk===key&&AN.top){anTopDraw();anCause();anDQ();return;}
+  const ld=`<div class="muted" style="padding:20px;text-align:center">${TH?'กำลังโหลด…':'Loading…'}</div>`;
+  box.innerHTML=ld;['anCz','anDq'].forEach(i=>{const e=document.getElementById(i);if(e)e.innerHTML=ld;});
+  try{AN.top=await api(`/api/kpi/cmtop?d_from=${from}&d_to=${to}&crit=${encodeURIComponent(AN.crit==='ALL'?'':AN.crit)}`);AN.tk=key;}
+  catch(e){box.innerHTML=`<div class="muted" style="padding:20px">${esc(e.message||String(e))}</div>`;return;}
+  anTopDraw();anCause();anDQ();}
+function anTopDays(d){return Math.max(1,Math.round((new Date(d.to)-new Date(d.from))/864e5)+1);}
+const anFh=h=>h>=100?Math.round(h).toLocaleString()+' h':(+h).toFixed(1)+' h';
+function anTopDraw(){const box=document.getElementById('anTop'),d=AN.top;if(!box||!d)return;const TH=LANG==='TH';
+  const n=AN.topN||10,mode=AN.topM||'jobs',t1=document.getElementById('anTopT');
+  if(t1)t1.textContent=(TH?'⑤ เครื่องที่มีปัญหาบ่อยที่สุด — Top ':'⑤ Machines with the most issues — top ')+n;
+  document.querySelectorAll('.anTopN').forEach(b=>b.classList.toggle('primary',+b.dataset.n===n));
+  document.querySelectorAll('.anTopM').forEach(b=>b.classList.toggle('primary',b.dataset.m===mode));
+  const val=m=>mode==='jobs'?m.n:mode==='act'?m.act_bd+m.act_cm:m.el_bd+m.el_cm;
+  const part=m=>mode==='jobs'?[m.bd,m.cm]:mode==='act'?[m.act_bd,m.act_cm]:[m.el_bd,m.el_cm];
+  const all=(d.machines||[]).filter(m=>val(m)>0).sort((a,b)=>val(b)-val(a)||b.n-a.n);
+  const T=all.slice(0,n);
+  if(!T.length){box.innerHTML=`<div class="muted" style="padding:20px;text-align:center">${TH?'ไม่มีงาน CM / BD ที่ระบุเครื่องในช่วงนี้':'No CM / BD jobs on a machine in this period'}</div>`;return;}
+  const mx=Math.max(...T.map(val)),days=anTopDays(d),tot=all.reduce((a,m)=>a+val(m),0)||1,share=T.reduce((a,m)=>a+val(m),0);
+  const MD={jobs:TH?'จำนวนงาน':'job count',act:TH?'ชั่วโมงซ่อมจริง (จับเวลา)':'hands-on repair time (timers)',tot:TH?'ชั่วโมงรวม แจ้ง→ปิด รวมเวลารอ (งานค้าง: ถึงตอนนี้)':'report → closed incl. waiting (open jobs: until now)'};
+  const crc={A:'#B91C1C',B:'#B45309',C:'#475569'};
+  const sus=mode==='act'&&(d.suspect||[]).length?`<div style="background:#FFFBEB;border:1px solid #FCD34D;border-radius:8px;padding:6px 10px;font-size:12px;color:#92400E;margin:2px 0 6px">⚠ ${TH
+      ?`<b>${d.suspect.length} งานไม่นับ — เวลาจับดูผิดปกติ</b> (ซ่อมจริงเกิน ${d.suspect_h} ชม. ในงานเดียว ตรวจสอบก่อนนับ):`
+      :`<b>${d.suspect.length} job${d.suspect.length>1?'s':''} left out — timer looks wrong</b> (over ${d.suspect_h} h hands-on on one job is checked before it counts):`}
+      ${d.suspect.slice(0,4).map(s=>`<a href="#" onclick="event.preventDefault();pmOpenJob(${s.id})" style="color:#92400E"><b>${esc(s.jobid)}</b></a> ${esc(s.mcode||s.mname||'')} <b>${anFh(s.act_h)}</b>${s.lead_name?` (${esc(s.lead_name)})`:''}`).join(' · ')}${d.suspect.length>4?' …':''}</div>`:'';
+  const bar=(m,i)=>{const v=val(m),[b,c]=part(m),fq=days/m.n,fqs=fq<1.5?(TH?'แทบทุกวัน':'almost daily'):(TH?`ทุก ${Math.round(fq)} วัน`:`every ${Math.round(fq)} days`);
+    const lab=mode==='jobs'?`<b>${m.n}</b> <span>${m.bd?'BD '+m.bd:''}${m.bd&&m.cm?' · ':''}${m.cm?'CM '+m.cm:''}</span>`:`<b>${anFh(v)}</b> <span>${m.n} ${TH?'งาน':(m.n>1?'jobs':'job')}</span>`;
+    return `<div class="antop-r" onclick="anTopOpen(${m.machine_id})" tabindex="0" onkeydown="if(event.key==='Enter')anTopOpen(${m.machine_id})" title="${esc(m.mcode+' · '+m.mname)}">
+      <div class="antop-n">${i+1}</div>
+      <div class="antop-l"><b>${esc(m.mcode)}</b> <span style="color:${crc[m.crit]||'#64748B'};font-weight:700;font-size:10.5px">${esc(m.crit||'–')}</span><div>${esc(m.mname||'')}</div></div>
+      <div class="antop-b"><div style="display:flex;height:20px;width:${(100*v/mx).toFixed(2)}%;min-width:4px;border-radius:0 5px 5px 0;overflow:hidden">
+        ${b?`<div style="flex:${b};background:#DC2626"></div>`:''}${c?`<div style="flex:${c};background:#F97316"></div>`:''}</div>
+        <span class="antop-v">${lab}</span></div>
+      <div class="antop-f">${mode==='jobs'?fqs:''}${m.open?`${mode==='jobs'?'<br>':''}<b style="color:#B91C1C">${m.open} ${TH?'ยังค้าง':'open'}</b>`:''}</div></div>`;};
+  const hint={jobs:TH?'เสียบ่อยแค่ไหน':'how often it breaks',act:TH?'ช่างใช้เวลาที่ไหน':'where technicians spend their time',
+    tot:TH?'อะไรค้างรอ — แถบยาวแต่ซ่อมจริงน้อย = รออะไหล่ รออนุมัติ หรือรอคิว':'what is stuck waiting — a long bar with little repair time = waiting for parts, approval or a slot'}[mode];
+  box.innerHTML=`<div style="font-size:12px;color:#475569;margin:2px 0 6px">${TH?'เรียงตาม':'Ranked by'} <b>${MD[mode]}</b> · ${TH?`${T.length} เครื่องนี้ = <b>${Math.round(100*share/tot)}%</b> ของทั้งหมด · ${d.from} → ${d.to}`:`these ${T.length} = <b>${Math.round(100*share/tot)}%</b> of the total · ${d.from} → ${d.to}`}</div>
+    ${sus}${T.map(bar).join('')}
+    <div style="display:flex;gap:14px;font-size:11.5px;color:#64748B;margin-top:6px;flex-wrap:wrap">
+      <span><i style="display:inline-block;width:10px;height:10px;background:#DC2626;border-radius:2px"></i> BD</span>
+      <span><i style="display:inline-block;width:10px;height:10px;background:#F97316;border-radius:2px"></i> CM</span>
+      <span>${hint} · ${TH?'คลิกเครื่องเพื่อดูรายละเอียด':'click a machine for its jobs'}</span></div>`;}
+/* ⑥ problem type, as picked when the job was raised */
+function anCause(){const box=document.getElementById('anCz'),d=AN.top;if(!box||!d)return;const TH=LANG==='TH';
+  const J=d.jobs||[];if(!J.length){box.innerHTML=`<div class="muted" style="padding:20px;text-align:center">${TH?'ไม่มีงานในช่วงนี้':'No jobs in this period'}</div>`;return;}
+  const name=j=>j.pother?(j.ptype?(TH?'อื่น ๆ — อธิบายในรายละเอียด':'Other — described below'):(TH?'ไม่ได้ระบุ':'Not given')):(()=>{const p=j.ptype,i=p.lastIndexOf(' / ');return i<0?p:(TH?p.slice(0,i):p.slice(i+3));})();
+  const G={};J.forEach(j=>{const k=name(j);(G[k]=G[k]||{n:k,other:j.pother,jobs:[],bd:0,h:0}).jobs.push(j);if(j.jobtype==='BD')G[k].bd++;if(!j.sus)G[k].h+=j.act_h||0;});
+  let L=Object.values(G).sort((a,b)=>b.jobs.length-a.jobs.length);AN.czG=L;
+  const top=L.slice(0,8),rest=L.slice(8);
+  if(rest.length)top.push({n:TH?`ประเภทอื่นอีก ${rest.length} แบบ`:`${rest.length} other types`,rest:1,jobs:rest.flatMap(g=>g.jobs),bd:rest.reduce((a,g)=>a+g.bd,0),h:rest.reduce((a,g)=>a+g.h,0)});
+  AN.czT=top;const mx=Math.max(...top.map(g=>g.jobs.length)),oth=J.filter(j=>j.pother).length;
+  box.innerHTML=(oth/J.length>=.3?`<div style="background:#FFFBEB;border:1px solid #FCD34D;border-radius:8px;padding:6px 10px;font-size:12px;color:#92400E;margin:2px 0 6px">⚠ ${TH
+      ?`<b>${oth} จาก ${J.length} งาน (${Math.round(100*oth/J.length)}%)</b> เลือก "อื่น ๆ" หรือไม่ระบุ — สาเหตุอยู่แค่ในข้อความ ให้ทีมเลือกประเภทปัญหาจริงตอนแจ้งงาน กราฟนี้จะใช้ได้ดีขึ้น`
+      :`<b>${oth} of ${J.length} jobs (${Math.round(100*oth/J.length)}%)</b> say "Other" or nothing, so the cause is only in free text. Ask the team to pick a real problem type when raising a job — this chart gets useful as they do.`}</div>`:'')
+    +top.map((g,i)=>`<div class="ancz-r" onclick="anCzOpen(${i})" tabindex="0" onkeydown="if(event.key==='Enter')anCzOpen(${i})">
+      <div style="min-width:0">${esc(g.n)}</div>
+      <div style="display:flex;align-items:center;gap:6px;min-width:0"><div style="display:flex;height:18px;width:${(100*g.jobs.length/mx).toFixed(1)}%;min-width:4px;border-radius:0 4px 4px 0;overflow:hidden">${g.bd?`<div style="flex:${g.bd};background:${g.other?'#FCA5A5':'#DC2626'}"></div>`:''}${g.jobs.length-g.bd?`<div style="flex:${g.jobs.length-g.bd};background:${g.other?'#CBD5E1':'#F97316'}"></div>`:''}</div><b>${g.jobs.length}</b></div>
+      <div style="font-size:11.5px;color:#64748B;text-align:right">${anFh(g.h)} ${TH?'ซ่อม':'repair'}</div></div>`).join('')
+    +`<div class="muted" style="font-size:11.5px;margin-top:6px">${TH?'แดง = BD ส้ม = CM (สีจาง = "อื่น ๆ") · คลิกแถวเพื่อดูงาน':'red = BD, orange = CM (pale = "Other") · click a row for its jobs'}</div>`;}
+function anCzOpen(i){const g=(AN.czT||[])[i];if(!g)return;const TH=LANG==='TH';
+  anPop(esc(g.n),`${TH?'ประเภทปัญหา':'Problem type'} · CM + BD · ${AN.top.from} → ${AN.top.to}`,g.jobs,null);}
+/* ⑦ data checks — each box opens the jobs that need fixing */
+function anDQ(){const box=document.getElementById('anDq'),d=AN.top;if(!box||!d)return;const TH=LANG==='TH',q=d.dq||{},J=d.jobs||[];
+  const B=[
+    ['nm',q.no_machine,TH?'งาน CM / BD <b>ไม่ระบุเครื่อง</b> — นับใน A / B / C ไม่ได้':'CM / BD jobs with <b>no machine</b> — not counted under A / B / C','r'],
+    ['ot',q.other_type+q.no_type,TH?`งานที่ประเภทปัญหาเป็น <b>"อื่น ๆ"</b> หรือไม่ระบุ (${q.total?Math.round(100*(q.other_type+q.no_type)/q.total):0}%)`:`jobs with problem type <b>"Other"</b> or none (${q.total?Math.round(100*(q.other_type+q.no_type)/q.total):0}%)`,'a'],
+    ['su',q.suspect,TH?`<b>เวลาจับผิดปกติ</b> — ซ่อมจริงเกิน ${d.suspect_h} ชม. ในงานเดียว`:`<b>suspect timers</b> — over ${d.suspect_h} h hands-on on one job`,'a'],
+    ['o7',q.open7,(TH?'CM / BD <b>ค้างเกิน 7 วัน</b>':'CM / BD <b>still open after 7+ days</b>')+(q.oldest?` — ${TH?'เก่าสุด':'oldest'} ${esc(q.oldest.jobid)} ${esc(q.oldest.mcode||'')} (${esc(sT(q.oldest.status))} ${TH?'ตั้งแต่':'since'} ${q.oldest.since})`:''),'r'],
+    ['np',q.no_problem,TH?'งานที่ <b>ไม่ได้เขียนอาการ</b>':'jobs with <b>no problem written</b>','a'],
+    ['na',q.closed_no_action,TH?`งานที่ปิดแล้ว <b>ไม่ได้เขียนวิธีแก้</b> (จาก ${q.closed})`:`closed jobs with <b>nothing written for what was done</b> (of ${q.closed})`,'a']];
+  const col={r:['#FEF2F2','#FECACA','#B91C1C'],a:['#FFFBEB','#FCD34D','#92400E'],g:['#F0FDF4','#BBF7D0','#166534']};
+  box.innerHTML=`<div style="font-size:12px;color:#475569;margin:2px 0 8px">${TH?'สิ่งที่ทำให้กราฟด้านบนคลาดเคลื่อน — คลิกกล่องเพื่อดูงานที่ต้องแก้':'Things that make the charts above wrong — click a box for the jobs to fix'}</div>
+    <div class="andq">${B.map(([k,v,t,c])=>{const [bg,bd,fg]=col[v?c:'g'];return `<div onclick="${v?`anDqOpen('${k}')`:''}" style="background:${bg};border:1px solid ${bd};${v?'cursor:pointer':''}" ${v?'tabindex="0"':''}>
+      <div style="font-size:22px;font-weight:700;color:${fg}">${v?v.toLocaleString():'✓'}</div><div style="font-size:12px;color:#334155">${t}</div></div>`;}).join('')}</div>
+    <div class="muted" style="font-size:11px;margin-top:8px">${TH?'เป้าหมาย: ทุกกล่องเป็นสีเขียว — แล้วแดชบอร์ดจะใช้ตัดสินใจได้':'Goal: every box green — then the dashboard can be trusted for decisions'}${AN.crit!=='ALL'?` · ${TH?'กล่องแรกนับทุกเครื่อง':'the first box counts all machines'}`:''}</div>`;}
+async function anDqOpen(k){const TH=LANG==='TH',d=AN.top;if(!d)return;let J=d.jobs||[],t='';
+  if(k==='nm'){t=TH?'งานไม่ระบุเครื่อง':'Jobs with no machine';
+    if(AN.crit!=='ALL'){try{const r=await api(`/api/kpi/cmtop?d_from=${d.from}&d_to=${d.to}`);J=r.jobs||[];}catch(e){return;}}
+    J=J.filter(j=>!j.machine_id);}
+  else if(k==='ot'){t=TH?'ประเภทปัญหา "อื่น ๆ" หรือไม่ระบุ':'Problem type "Other" or none';J=J.filter(j=>j.pother);}
+  else if(k==='su'){t=TH?'เวลาจับผิดปกติ':'Suspect timers';J=J.filter(j=>j.sus);}
+  else if(k==='o7'){t=TH?'ค้างเกิน 7 วัน':'Still open after 7+ days';J=J.filter(j=>j.v==='open'&&j.age_d>=7);}
+  else if(k==='np'){t=TH?'ไม่ได้เขียนอาการ':'No problem written';J=J.filter(j=>!(j.descr||'').trim()&&!(j.problem||'').trim());}
+  else if(k==='na'){t=TH?'ปิดแล้วแต่ไม่ได้เขียนวิธีแก้':'Closed with nothing written for what was done';J=J.filter(j=>['Done','ServiceCompleted'].includes(j.status)&&!(j.solution||'').trim());}
+  anPop(t,`${TH?'ตรวจข้อมูล':'Data check'} · CM + BD · ${d.from} → ${d.to}`,J,null);}
+function anTopOpen(mid){const TH=LANG==='TH',d=AN.top,m=d&&(d.machines||[]).find(x=>+x.machine_id===+mid);if(!m)return;
+  const fq=anTopDays(d)/m.n,fqs=fq<1.5?(TH?'แทบทุกวัน':'almost daily'):(TH?`มีปัญหาทุก ${Math.round(fq)} วัน`:`an issue every ${Math.round(fq)} days`);
+  anPop(`${esc(m.mcode)} · ${esc(m.mname||'')} <span style="background:#FEF3C7;color:#92400E;border-radius:5px;padding:0 6px;font-size:11px;font-weight:700">${esc(m.crit||'–')}</span>`,
+        `CM + BD · ${d.from} → ${d.to} · ${fqs}`,(d.jobs||[]).filter(j=>+j.machine_id===+mid),m.mcode);}
+/* the one pop-up: a list of jobs with a summary on top */
+function anPop(title,sub,jobs,mcode){const TH=LANG==='TH';
+  let w=document.getElementById('antopm');if(w)w.remove();
+  w=document.createElement('div');w.id='antopm';
+  w.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;z-index:10000;padding:14px';
+  w.onclick=e=>{if(e.target===w)anTopClose()};document.body.appendChild(w);document.addEventListener('keydown',anTopEsc);
+  w.innerHTML=`<div style="background:#fff;border-radius:12px;width:min(1080px,100%);max-height:92vh;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.35)">
+    <div style="background:#0F2A44;color:#fff;padding:12px 16px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:1">
+      <div style="min-width:0"><b style="font-size:16px">${title}</b><div style="font-size:12px;opacity:.8">${sub}</div></div><span style="flex:1"></span>
+      <button onclick="anTopClose()" style="background:transparent;border:1px solid #64748B;color:#fff;border-radius:7px;padding:4px 10px;font-size:13px;cursor:pointer;width:auto">✕ ${TH?'ปิด':'Close'}</button></div>
+    <div style="padding:12px 16px">${anTopDet(jobs,mcode)}</div></div>`;}
+function anTopEsc(e){if(e.key==='Escape')anTopClose();}
+function anTopClose(){const w=document.getElementById('antopm');if(w)w.remove();document.removeEventListener('keydown',anTopEsc);}
+function anTopDet(jobs,mcode){const TH=LANG==='TH',showM=!mcode;
+  const nk=s=>String(s||'').toLowerCase().replace(/\s+/g,'');
+  const cnt={};jobs.forEach(j=>{const k=(j.mcode||'')+'|'+nk(j.descr||j.problem);if(nk(j.descr||j.problem))cnt[k]=(cnt[k]||0)+1;});
+  const fmt=h=>h==null||h===''?'—':h<1?Math.round(h*60)+(TH?' นาที':' min'):h<48?(+h).toFixed(1)+(TH?' ชม.':' h'):(h/24).toFixed(1)+(TH?' วัน':' d');
+  const done=jobs.filter(j=>j.done_at),hs=done.map(j=>j.el_h),avg=hs.length?hs.reduce((a,b)=>a+b,0)/hs.length:null;
+  const act=jobs.filter(j=>!j.sus).reduce((a,j)=>a+(j.act_h||0),0);
+  const rep=Object.values(cnt).filter(v=>v>1).reduce((a,b)=>a+b,0);
+  const bd=jobs.filter(j=>j.jobtype==='BD').length,cm=jobs.length-bd,op=jobs.filter(j=>j.v==='open').length;
+  const st=j=>j.status==='Done'?['#DCFCE7','#166534']:j.status==='ServiceCompleted'?['#FEF3C7','#92400E']:['#FEE2E2','#B91C1C'];
+  const kp=(v,l,c)=>`<div style="background:#fff;border:1px solid #E2E8F0;border-radius:8px;padding:6px 10px;min-width:92px"><div style="font-size:18px;font-weight:700;color:${c||'var(--navy)'}">${v}</div><div style="font-size:11px;color:#64748B">${l}</div></div>`;
+  const th='text-align:left;color:#64748B;font-weight:600;border-bottom:1px solid #E2E8F0;padding:5px 6px;background:#fff;white-space:nowrap',td='border-bottom:1px solid #EEF2F7;padding:5px 6px;vertical-align:top';
+  return `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:stretch">
+      ${kp(jobs.length,TH?'งานทั้งหมด':'jobs')}${kp(bd,'BD','#DC2626')}${kp(cm,'CM','#EA580C')}
+      ${kp(op,TH?'ยังค้าง':'still open',op?'#B91C1C':'#166534')}
+      ${kp(anFh(act),TH?'ซ่อมจริงรวม (จับเวลา)':'hands-on repair (timers)','#1D4ED8')}
+      ${kp(fmt(avg),TH?'เฉลี่ย แจ้ง→เสร็จ':'avg report → done')}
+      ${rep?kp('↻ '+rep,TH?'อาการซ้ำ':'repeat problems','#7C3AED'):''}
+      <span style="flex:1"></span>
+      ${mcode?`<button class="btn sm" style="width:auto;align-self:center" onclick="anTopClose();ahOpenCode('','${esc(mcode)}')">${TH?'ประวัติเครื่อง →':'Machine history →'}</button>`:''}</div>
+    <div style="overflow:auto"><table style="border-collapse:collapse;width:100%;font-size:12px;min-width:${showM?900:780}px"><thead><tr>
+      <th style="${th}">${TH?'แจ้งเมื่อ':'Raised'}</th>${showM?`<th style="${th}">${TH?'เครื่อง':'Machine'}</th>`:''}<th style="${th}">${TH?'ประเภท':'Type'}</th><th style="${th}">${TH?'อาการ':'Problem'}</th><th style="${th}">${TH?'แก้ไขโดย':'What was done'}</th><th style="${th}">${TH?'ซ่อมจริง':'Hands-on'}</th><th style="${th}">${TH?'แจ้ง→ปิด':'Report → closed'}</th><th style="${th}">${TH?'สถานะ':'Status'}</th><th style="${th}">${TH?'ผู้รับผิดชอบ':'Lead'}</th></tr></thead><tbody>
+    ${jobs.map(j=>{const [bg,fg]=st(j),rp=cnt[(j.mcode||'')+'|'+nk(j.descr||j.problem)]>1;return `<tr class="antop-jr" onclick="anTopClose();pmOpenJob(${j.id})" style="cursor:pointer">
+      <td style="${td};white-space:nowrap">${esc((j.created_at||'').slice(0,16))}<div style="color:#94A3B8;font-size:10.5px">${esc(j.jobid||'')}</div></td>
+      ${showM?`<td style="${td}"><b>${esc(j.mcode||'—')}</b><div style="color:#64748B;font-size:10.5px">${esc(j.mname||'')}</div></td>`:''}
+      <td style="${td}"><b style="color:${j.jobtype==='BD'?'#DC2626':'#EA580C'}">${esc(j.jobtype)}</b></td>
+      <td style="${td}">${esc(j.descr||j.problem||'')||'<span style="color:#CBD5E1">—</span>'}${rp?` <span style="background:#EDE9FE;color:#6D28D9;border-radius:4px;padding:0 5px;font-size:10.5px;font-weight:700;white-space:nowrap">↻ ${TH?'ซ้ำ':'repeat'}</span>`:''}</td>
+      <td style="${td};color:#475569">${esc(j.solution||'')||'<span style="color:#CBD5E1">—</span>'}</td>
+      <td style="${td};white-space:nowrap;${j.sus?'color:#B45309;font-weight:700':''}">${j.act_h?fmt(j.act_h):'—'}${j.sus?' ⚠':''}</td>
+      <td style="${td};white-space:nowrap">${fmt(j.el_h)}${!j.done_at?` <span style="color:#B91C1C;font-size:10.5px">${TH?'ยังค้าง':'open'}</span>`:''}</td>
+      <td style="${td}"><span style="background:${bg};color:${fg};border-radius:5px;padding:1px 6px;font-size:11px;font-weight:600;white-space:nowrap">${esc(sT(j.status))}</span></td>
+      <td style="${td}">${esc(j.lead_name||'—')}</td></tr>`;}).join('')||`<tr><td colspan="9" style="${td};text-align:center;color:#94A3B8">${TH?'ไม่มีงาน':'No jobs'}</td></tr>`}</tbody></table></div>
+    <div style="font-size:11px;color:#94A3B8;margin-top:6px">${TH?'คลิกแถวเพื่อเปิดงาน · ↻ ซ้ำ = อาการเดียวกัน (เขียนเหมือนกัน) ที่เครื่องเดียวกันเกิดมากกว่าหนึ่งครั้งในช่วงนี้ · ⚠ = เวลาจับผิดปกติ':'Click a row to open the job · ↻ repeat = the same problem (same wording) on the same machine more than once in this period · ⚠ = suspect timer'}</div>`;}
 // b680: a full-width chart is drawn at the width it is shown at, so its text stays at its
 // real size (a 1200-unit drawing stretched over a 1900 px screen made every label ~1.6x).
 function anFit(svg,H){const W=Math.max(640,Math.round((svg.getBoundingClientRect().width)||1200));svg.setAttribute('viewBox',`0 0 ${W} ${H}`);return W;}
@@ -16610,7 +17011,7 @@ function anA(){const svg=document.getElementById('anA');if(!svg)return;svg.inner
     anE('text',{x:L+si*bw+bw/2,y:T-10,'text-anchor':'middle','font-size':10.5,fill:'#A16207','font-weight':700},svg,TH?'เดือนที่เลือก':'selected month');}
   const pts=[];let prev=null;
   M.forEach((o,i)=>{const c=L+i*bw+bw/2,w=Math.min(70,bw*.24),part=!!anPart(o.m),pv=prev&&!part?prev:null;
-    if(AN.style==='bar')[['cm_r','#F97316','#C2410C',-1],['bd_r','#DC2626','#B91C1C',1]].forEach(([k,col,tc,sd])=>{const q=f(anV(o,k)),x=sd<0?c-w-3:c+3;
+    if(AN.style==='bar')[['cm_r','#F97316','#C2410C',-1],['bd_r','#DC2626','#B91C1C',1]].filter(x=>anOn(x[0].slice(0,2))).forEach(([k,col,tc,sd])=>{const q=f(anV(o,k)),x=sd<0?c-w-3:c+3;
       const r=anE('rect',{x,y:y(q),width:w,height:B-y(q),fill:col,rx:2,opacity:part?.55:1},svg);if(part)anE('rect',{x,y:y(q),width:w,height:B-y(q),fill:'url(#anHx)'},svg);
       anE('text',{x:x+w/2,y:y(q)-5,'text-anchor':'middle','font-size':12,'font-weight':700,fill:tc},svg,(k==='cm_r'?'CM ':'BD ')+q);   // b677: say which bar is which
       if(pv)anArrSvg(svg,x+w/2,B-6,anV(pv,k),anV(o,k),false);
@@ -16621,7 +17022,7 @@ function anA(){const svg=document.getElementById('anA');if(!svg)return;svg.inner
   // b678: CM and BD as LINES (default) — every series a line, one month per point. A part
   // month (system start / this month) is a hollow point on a dashed segment and is not compared.
   if(AN.style!=='bar'){
-    [['cm_r','#F97316','#C2410C','CM',-1],['bd_r','#DC2626','#B91C1C','BD',1]].forEach(([k,col,tc,nm,sd])=>{
+    [['cm_r','#F97316','#C2410C','CM',-1],['bd_r','#DC2626','#B91C1C','BD',1]].filter(x=>anOn(x[0].slice(0,2))).forEach(([k,col,tc,nm,sd])=>{
       const P=M.map((o,i)=>({o,x:L+i*bw+bw/2,v:f(anV(o,k)),part:!!anPart(o.m)}));
       for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i];anE('line',{x1:a.x,y1:y(a.v),x2:b.x,y2:y(b.v),stroke:col,'stroke-width':3,'stroke-dasharray':(a.part||b.part)?'6 5':'',opacity:(a.part||b.part)?.7:1},svg);}
       let pv=null;P.forEach(p=>{const ci=anE('circle',{cx:p.x,cy:y(p.v),r:6,fill:p.part?'#fff':col,stroke:col,'stroke-width':2.5},svg);
@@ -16629,6 +17030,7 @@ function anA(){const svg=document.getElementById('anA');if(!svg)return;svg.inner
         if(pv&&!p.part)anArrSvg(svg,p.x+(sd<0?-34:34),y(p.v)+(sd<0?8:-6),anV(pv,k),anV(p.o,k),false);
         anTip(ci,`<b>${AN_MN(p.o.m)} ${p.o.m.slice(0,4)}</b>${p.part?' · '+anPart(p.o.m):''}<br>${nm} ${TH?'แจ้ง':'raised'} <b>${anV(p.o,k)}</b> · ${TH?'เสร็จ':'completed'} ${anV(p.o,k.slice(0,2))}${pv&&!p.part?'<br>'+(TH?'เทียบเดือนก่อน ':'vs month before ')+anArr(anV(pv,k),anV(p.o,k),false):''}${k==='bd_r'?'<br>'+(TH?'เวลา BD (แจ้ง→เสร็จ) ':'BD time report→done ')+anV(p.o,'bdh').toFixed(1)+' h':''}`);
         if(!p.part)pv=p.o;});});}
+  if(!anOn('pm'))pts.length=0;       // b687: PM line only when Show is All or PM
   anE('polyline',{points:pts.map(p=>p[0]+','+p[1]).join(' '),fill:'none',stroke:'#2563EB','stroke-width':3},svg);
   let pp=null;pts.forEach(p=>{const ci=anE('circle',{cx:p[0],cy:p[1],r:6,fill:p[2]>=95?'#2563EB':'#fff',stroke:'#2563EB','stroke-width':2.5},svg);
     anE('text',{x:p[0],y:p[1]-11,'text-anchor':'middle','font-size':12,'font-weight':700,fill:'#1D4ED8',stroke:'#fff','stroke-width':3,'paint-order':'stroke'},svg,'PM '+p[2]+'%');
@@ -16677,7 +17079,7 @@ function anCc(){const svg=document.getElementById('anC');if(!svg)return;svg.inne
     :`${P.length} machines with ≥ 2 PMs due (${per}). <b style="color:#15803D">${g}</b> PM working · <b style="color:#B45309">${yl}</b> PM not on time · <b style="color:#B91C1C">${red.length}</b> PM done but CM still ≥ ${hi}`+(red.length?': '+red.slice(0,5).map(p=>`<b>${esc(p.code)}</b> (${p.cm} CM)`).join(', '):'')+'. Hover a dot for the machine.';}
 function anDays(){const D=AN.d.daily,[yy,mm]=AN.mon.split('-').map(Number),n=new Date(yy,mm,0).getDate(),o=[];for(let d=1;d<=n;d++){const k=`${AN.mon}-${String(d).padStart(2,'0')}`;if(k>AN.d.today)break;if(k<AN.d.first)continue;o.push({d,k,dow:new Date(yy,mm-1,d).getDay(),...(D[k]||{})});}return o;}
 const AN_C=()=>{const TH=LANG==='TH';return{pm:['#2563EB','#BFDBFE','PM',TH?'ครบรอบ':'due',TH?'เสร็จตรงเวลา':'done on time',95],cm:['#F97316','#FED7AA','CM',TH?'แจ้ง':'raised',TH?'เสร็จ':'completed',90],bd:['#DC2626','#FECACA','BD',TH?'แจ้ง':'raised',TH?'เสร็จ':'completed',90]};};
-function anC1(){const svg=document.getElementById('an1');if(!svg)return;svg.innerHTML='';const TH=LANG==='TH',sh=AN.show,[col,lt,n,a,b,tg]=AN_C()[sh],Dall=anDays(),mn=AN_MN(AN.mon),W=anFit(svg,300),L=50,R=W-50,T=26,B=262;
+function anC1(){const svg=document.getElementById('an1');if(!svg)return;svg.innerHTML='';const TH=LANG==='TH',sh=anSh(),[col,lt,n,a,b,tg]=AN_C()[sh],Dall=anDays(),mn=AN_MN(AN.mon),W=anFit(svg,300),L=50,R=W-50,T=26,B=262;
   const sw=document.getElementById('anSunW');if(sw)sw.style.visibility=AN.v1==='day'?'visible':'hidden';
   const tr=Dall.reduce((s,o)=>s+anV(o,sh+'_r'),0),td=Dall.reduce((s,o)=>s+anV(o,sh),0);
   // the month before, for the ▲▼ on the totals
@@ -16727,9 +17129,17 @@ function anP3(){const svg=document.getElementById('an3');if(!svg)return;svg.inne
   const all=AN.d.monthly.find(o=>o.m===AN.mon),tot=Math.min(P.reduce((s,x)=>s+x.h,0),anV(all,'bdh')||1e9),L=44,R=560,T=14,B=196,bw=(R-L)/P.length,[mx,st]=anNice(Math.max(1,P[0].h)),y=anAxis(svg,L,R,T,B,mx,st),yp=q=>B-(B-T)*q/100;
   for(let q=0;q<=100;q+=50)anE('text',{x:R+6,y:yp(q)+4,'font-size':10,fill:'#94A3B8'},svg,q+'%');anE('line',{x1:L,x2:R,y1:yp(80),y2:yp(80),stroke:'#94A3B8','stroke-dasharray':'4 4'},svg);
   let c=0,pts=[],k80=0;P.forEach((o,i)=>{const x=L+i*bw;c+=o.h;const p=tot?100*c/tot:0;const first80=!k80;if(!k80&&p>=80)k80=i+1;
-    const r=anE('rect',{x:x+bw*.15,y:y(o.h),width:bw*.7,height:B-y(o.h),fill:first80?'#DC2626':'#FCA5A5',rx:2},svg);anTip(r,`<b>${esc(o.code)}</b> ${esc(o.name||'')}<br>${o.n} ${TH?'ครั้ง':'breakdown(s)'} · ${o.h} h ${TH?'แจ้ง→เสร็จ':'report→done'}`);
+    // b696: the whole column (bar and its label) opens that machine's breakdown history
+    const go=()=>{if(o.id)mcHistory(o.id);};
+    const hit=anE('rect',{x:x+2,y:T,width:bw-4,height:B-T+70,fill:'transparent'},svg);
+    const r=anE('rect',{x:x+bw*.15,y:y(o.h),width:bw*.7,height:B-y(o.h),fill:first80?'#DC2626':'#FCA5A5',rx:2},svg);
+    const _tip=`<b>${esc(o.code)}</b> ${esc(o.name||'')}<br>${o.n} ${TH?'ครั้ง':'breakdown(s)'} · ${o.h} h ${TH?'แจ้ง→เสร็จ':'report→done'}<br><span style="opacity:.75">${TH?'คลิกเพื่อดูประวัติเครื่องเสีย':'click for its breakdown history'}</span>`;
+    [hit,r].forEach(el=>{anTip(el,_tip);el.style.cursor=o.id?'pointer':'default';el.addEventListener('click',go);});
     anE('text',{x:x+bw/2,y:y(o.h)-4,'text-anchor':'middle','font-size':10.5,fill:'#991B1B','font-weight':600},svg,o.h+'h');
-    anE('text',{x:x+bw/2,y:B+10,'font-size':10,fill:'#475569',transform:`rotate(35 ${x+bw/2} ${B+10})`},svg,o.code);pts.push([x+bw/2,yp(p)]);});
+    const _nm=String(o.name||'');                       // b696: machine name under the code
+    const lb=anE('text',{x:x+bw/2-4,y:B+10,'font-size':10,fill:'#475569',transform:`rotate(35 ${x+bw/2-4} ${B+10})`,style:'cursor:pointer'},svg,o.code);
+    const nb=anE('text',{x:x+bw/2-14,y:B+22,'font-size':9.5,fill:'#94A3B8',transform:`rotate(35 ${x+bw/2-14} ${B+22})`,style:'cursor:pointer'},svg,_nm.length>18?_nm.slice(0,17)+'…':_nm);
+    [lb,nb].forEach(el=>{el.addEventListener('click',go);anTip(el,_tip);});pts.push([x+bw/2,yp(p)]);});
   anE('polyline',{points:pts.map(p=>p.join(',')).join(' '),fill:'none',stroke:'#0F172A','stroke-width':2},svg);pts.forEach(p=>anE('circle',{cx:p[0],cy:p[1],r:3,fill:'#0F172A'},svg));
   if(n3)n3.innerHTML=TH?`${AN_MN(AN.mon)}: ${P.length} เครื่อง = ${tot.toFixed(1)} ชม. จาก ${anV(all,'bdh').toFixed(1)} ชม. · <b>${k80||P.length}</b> เครื่องคิดเป็น 80% — เริ่มที่ <b>${esc(P[0].code)}</b> (${esc(P[0].name||'')}) · เวลา = แจ้ง → เสร็จ`
     :`${AN_MN(AN.mon)}: ${P.length} machine(s) = ${tot.toFixed(1)} h of ${anV(all,'bdh').toFixed(1)} h BD time. <b>${k80||P.length}</b> make 80% — start with <b>${esc(P[0].code)}</b> (${esc(P[0].name||'')}). Time = report → job done, clock time.`;}
@@ -16740,7 +17150,7 @@ function anA5(){const svg=document.getElementById('an5');if(!svg)return;svg.inne
     anE('text',{x:x+w/2,y:y(a[0]+a[1])-5,'text-anchor':'middle','font-size':12,'font-weight':700},svg,a[0]+a[1]);anE('text',{x:x+w/2,y:B+16,'text-anchor':'middle','font-size':11,fill:'#475569'},svg,lab[i]);});
   const old=A.slice(3).reduce((s,a)=>s+a[0]+a[1],0),tot=A.reduce((s,a)=>s+a[0]+a[1],0),n5=document.getElementById('anN5');
   if(n5)n5.innerHTML=TH?`CM/BD ค้าง <b>${tot}</b> งาน (รวมพักงาน) · <b style="color:#B91C1C">${old}</b> งานค้างเกิน 2 สัปดาห์`:`<b>${tot}</b> CM/BD jobs still open (including on hold); <b style="color:#B91C1C">${old}</b> open for more than 2 weeks.`;}
-function anC4(){const svg=document.getElementById('an4');if(!svg)return;svg.innerHTML='';const TH=LANG==='TH',D=anDays(),sh=AN.show,bd=sh==='bd',[col,lt,n,a,b]=AN_C()[sh],t4=document.getElementById('anT4');
+function anC4(){const svg=document.getElementById('an4');if(!svg)return;svg.innerHTML='';const TH=LANG==='TH',D=anDays(),sh=anSh(),bd=sh==='bd',[col,lt,n,a,b]=AN_C()[sh],t4=document.getElementById('anT4');
   if(t4)t4.textContent=(TH?'④ ปฏิทิน — ':'④ Calendar — ')+(bd?(TH?'เวลา BD ต่อวัน':'BD time per day'):`${n} ${b} % ${TH?'ต่อวัน':'per day'}`)+', '+AN_MN(AN.mon);
   const W=anFit(svg,380),L=20,T=28,cw=(W-40)/7,ch=56,[yy,mm]=AN.mon.split('-').map(Number),first=(new Date(yy,mm-1,1).getDay()+6)%7;
   (TH?['จ.','อ.','พ.','พฤ.','ศ.','ส.','อา.']:['Mon','Tue','Wed','Thu','Fri','Sat','Sun']).forEach((d,i)=>anE('text',{x:L+i*cw+cw/2,y:T-10,'text-anchor':'middle','font-size':11.5,fill:i===6?'#DC2626':'#64748B','font-weight':600},svg,d));
@@ -16862,7 +17272,7 @@ function wkExport(){
 async function renderDash(){
   stopPoll();
   const [d,k,tr]=await Promise.all([api('/api/dashboard'+facQ('?')),
-    api('/api/kpi'+dtRange().q),api('/api/kpi/trend?days=14')]);
+    api('/api/kpi'+dtRange().q+'&rcrit='+AN.crit),api('/api/kpi/trend?days=14')]);
   const pk=k.plant,tg=k.targets;
   // Kept so the availability drill-down can open the worst machines without a second
   // request — /api/kpi already sent them.
@@ -16902,7 +17312,7 @@ async function renderDash(){
   <div id="mixpanel" style="margin-bottom:6px"></div>
   <div id="wkTrend">${(setTimeout(wkTrendLoad,0),'')}</div>
   <div id="mpDash">${(setTimeout(mpDashLoad,0),'')}</div>
-  <div id="pmcm" style="margin-bottom:6px"></div>
+  <!-- b687: the "PM done vs corrective work (CM + BD)" card is no longer on the dashboard -->
   ${/* 2 — MTTR and MTBF ride directly under the rings, on the same window.
 
         MTTR here is the ENG STANDARD's MTTR: repair hours ÷ breakdowns. It reads low
@@ -17035,7 +17445,7 @@ async function renderDash(){
   loadDowntime();
   loadIssues();
   loadTechs();
-  loadPmCm();          // b511: back, under the completion chart — last vs this week / month side by side
+  // b687: loadPmCm() — card removed from the dashboard (the code stays, unused)
 }
 
 // ── Downtime: engineering vs production ──────────────────────────────────────
@@ -18021,15 +18431,15 @@ function stdRing(o){
         TH?'เปิดรายการงาน':'open the job list'}" style="cursor:pointer"`:'';
   return `<div class="ringcard" ${act}>
     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:1px">
-      <span style="font-size:13px;font-weight:600;color:var(--navy)">${esc(o.title)}</span>${badge}</div>
+      <span style="font-size:13px;font-weight:600;color:var(--navy)">${esc(o.title)}</span>${badge}${o.tag?`<span title="${TH?'ตามตัวเลือก เครื่องจักร ด้านล่าง':'follows the Machines drop-down below'}" style="background:#FEF3C7;color:#92400E;border:1px solid #FCD34D;border-radius:5px;padding:0 5px;font-size:9.5px;font-weight:700;white-space:nowrap">${esc(o.tag)}</span>`:''}</div>
     <div class="muted" style="font-size:11px;min-height:15px">${o.note||''}</div>
     <div style="position:relative;width:${size}px;height:${size}px;margin:6px auto 0">
       <svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" role="img"
-        aria-label="${has?o.pct+'%':(TH?'ไม่มีข้อมูล':'no data')}">${
-        ringArc(has?o.pct/100:null,size,thick,o.color,o.track)}</svg>
+        aria-label="${has?o.pct+(o.unit??'%'):(TH?'ไม่มีข้อมูล':'no data')}">${
+        ringArc(has?Math.min(1,o.pct/(o.arcMax||100)):null,size,thick,o.color,o.track)}</svg>
       <div style="position:absolute;inset:0;display:flex;flex-direction:column;
         align-items:center;justify-content:center;line-height:1.05;pointer-events:none">
-        <div style="font-size:30px;font-weight:700;color:${numcol}">${has?o.pct+'%':'—'}</div>
+        <div style="font-size:30px;font-weight:700;color:${numcol}">${has?o.pct+(o.unit??'%'):'—'}</div>
         <div style="font-size:11px;color:#64748B;margin-top:4px;white-space:nowrap">${o.centre||''}</div>
       </div>
     </div>
@@ -18072,7 +18482,7 @@ function drawStdRings(k){
         pm.not_due?`${(pm.late||pm.open)?'<br>':''}<span style="color:#64748B">${pm.not_due} ${
         TH?'ยังอยู่ในรอบ — ยังไม่นับ':'still inside their period — not counted yet'}</span>`:''}`
       :(TH?'ครบทุกงาน ตรงเวลา':'all on time'),
-    color:RINGC.pm, track:RINGT.pm, drill:'pm'});
+    color:RINGC.pm, track:RINGT.pm, drill:'pm', tag:anCritLbl((p.open_done||{}).ring_crit||'ALL')});
 
   // ── 2 · Corrective closed — NOT a standard KPI ───────────────────────────────
   const r2=stdRing({
@@ -18084,27 +18494,32 @@ function drawStdRings(k){
     under:`<b>${cm.done||0}</b> / ${cm.total||0} ${TH?'ปิดแล้ว':'closed'}`,
     foot:cm.open?`<b style="color:#B45309">${cm.open}</b> ${TH?'ยังค้าง':'still open'}`
                 :(TH?'ปิดครบแล้ว':'all closed'),
-    color:RINGC.cm, track:RINGT.cm, drill:'cm'});
+    color:RINGC.cm, track:RINGT.cm, drill:'cm', tag:anCritLbl((p.open_done||{}).ring_crit||'ALL')});
 
   // ── b419 · Breakdown closed — breakdowns (BD) only, same window, same rule ────
   // The corrective ring mixes planned corrective work with breakdowns; a breakdown is
   // the machine stopped, so the plant asked for it on its own.
   const bd=((p.open_done||{}).by_type||{}).BD||{};
-  // b435: BD loss % = BD hours (report → Stop) ÷ (machines × 24 h × working days) × 100
+  // b435: BD loss = BD hours (report → Stop) ÷ (machines × 24 h × working days)
+  // b697: × 100,000 (BD hours per 100,000 machine-hours) instead of × 100 — the % was too
+  // small to read (0.017 % = 17). Target: below 10.
+  // b707: × 10,000 (BD hours per 10,000 machine-hours). Target below 1 — the same level as
+  // "below 10 per 100,000".
+  const BDK=10000,BDT=1,BDKt=BDK.toLocaleString('en-US');
   const _nM=(p.machines_in_scope||0),_wd=(p.work_days||0),_bdM=(p.bd_wall_min||0);
   const _baseM=_nM*24*60*_wd;
-  const _bdPct=_baseM>0?Math.round(100000*_bdM/_baseM)/1000:null;    // 3 decimals: it is small
+  const _bdPct=_baseM>0?Math.round(100*BDK*_bdM/_baseM)/100:null;  // b707: 2 decimals
   const rBD=stdRing({
-    title:TH?'งานเสียหาย (BD) % สูญเสีย':'Breakdown (BD) loss %', std:false, lowGood:3,
-    note:TH?'ชั่วโมง BD (แจ้ง→กดหยุด) ÷ (เครื่อง × 24 ชม. × วันทำงาน) × 100 (BD h ÷ (machines × 24h × working days))'
-           :'BD hours (report → Stop) ÷ (machines × 24 h × working days) × 100',
+    title:TH?`งานเสียหาย (BD) สูญเสีย (ต่อ ${BDKt} ชม.)`:`Breakdown (BD) loss (per ${BDKt} h)`, std:false, lowGood:BDT, unit:'', arcMax:2*BDT,
+    note:TH?`ชั่วโมง BD (แจ้ง→กดหยุด) ÷ (เครื่อง × 24 ชม. × วันทำงาน) × ${BDKt} (BD h ÷ (machines × 24h × working days))`
+           :`BD hours (report → Stop) ÷ (machines × 24 h × working days) × ${BDKt}`,
     pct:_bdPct, target:null,
     centre:`BD ${dtHrs(_bdM)}`,
     under:`<b>${dtHrs(_bdM)}</b> ÷ (${_nM} × 24h × ${_wd} ${TH?'วัน (days)':'days'} = ${dtHrs(_baseM)}) · ${bd.done||0}/${bd.total||0} ${TH?'ปิดแล้ว (closed)':'closed'}`,
-    foot:(_bdPct==null?'':(_bdPct<3?`<b style="color:#166534">✓ ${TH?'ต่ำกว่าเป้า 3% (below 3% target)':'below 3% target'}</b><br>`
-                                   :`<b style="color:#B91C1C">✗ ${TH?'เกินเป้า 3% (above 3% target)':'above 3% target'}</b><br>`))+(bd.total?(bd.open?`<b style="color:#B91C1C">${bd.open}</b> ${TH?'ยังค้าง':'still open'}`
+    foot:(_bdPct==null?'':(_bdPct<BDT?`<b style="color:#166534">✓ ${TH?`ต่ำกว่าเป้า ${BDT} (below target ${BDT})`:`below target ${BDT}`}</b><br>`
+                                   :`<b style="color:#B91C1C">✗ ${TH?`เกินเป้า ${BDT} (above target ${BDT})`:`above target ${BDT}`}</b><br>`))+(bd.total?(bd.open?`<b style="color:#B91C1C">${bd.open}</b> ${TH?'ยังค้าง':'still open'}`
                 :(TH?'ปิดครบแล้ว':'all closed')):(TH?'ไม่มี BD ในช่วงนี้':'no breakdowns in this period')),
-    color:(_bdPct!=null&&_bdPct<3)?'#16A34A':RINGC.bd, track:(_bdPct!=null&&_bdPct<3)?'#DCFCE7':RINGT.bd, drill:'bd'});   // b437: green under 3%
+    color:(_bdPct!=null&&_bdPct<BDT)?'#16A34A':RINGC.bd, track:(_bdPct!=null&&_bdPct<BDT)?'#DCFCE7':RINGT.bd, drill:'bd'});   // b437: green under target (b697: 10)
 
   // ── 3 · Machine availability ─────────────────────────────────────────────────
   // (required time − downtime) ÷ required time. Two honesty notes ride with it.
@@ -18170,7 +18585,8 @@ function kdCrit(c){const TH=LANG==='TH';
     :`<span class="kdcr kdcrN" title="${TH?'ยังไม่กำหนดความสำคัญ (not set)':'criticality not set'}">–</span>`;}
 async function kpiDrill(kind){
   const TH=LANG==='TH';
-  KDRILL={kind,v:kind==='pm'?'act':'all',c:'',q:'',sort:'',page:1,rows:[],d:null,loading:true};
+  const _rc=(KPIK&&KPIK.plant&&(KPIK.plant.open_done||{}).ring_crit)||'ALL';   // b688: same machines as the ring
+  KDRILL={kind,v:kind==='pm'?'act':'all',c:(kind==='pm'||kind==='cm')&&_rc!=='ALL'?_rc:'',q:'',sort:'',page:1,rows:[],d:null,loading:true};
   let w=$('#kdrill');
   if(!w){
     w=document.createElement('div'); w.id='kdrill';
@@ -18229,7 +18645,7 @@ function kdCritCards(st,okLbl){
   return `<div class="kdcc-row">${['A','B','C'].map(c=>{const x=(st||{})[c]||{ok:0,n:0};
     const pct=x.n?Math.round(x.ok/x.n*1000)/10:null;
     const col=pct==null?'#CBD5E1':pct>=90?'#16A34A':pct>=75?'#D97706':'#DC2626';
-    return `<button class="kdcc${K.c===c?' on':''}" onclick="kdCritPick('${c}')"
+    return `<button class="kdcc${(K.c===c||(K.c==='AB'&&(c==='A'||c==='B')))?' on':''}" onclick="kdCritPick('${c}')"
         title="${TH?'กดเพื่อกรองเฉพาะ':'click to show only'} ${c}">
       <div class="kdcc-t">${kdCrit(c)} ${nm[c]}</div>
       <div class="kdcc-v" style="color:${col}">${pct==null?'—':pct+'%'}</div>

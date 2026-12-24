@@ -39,6 +39,10 @@ DEFAULT_CFG = {
     "plant": "PC",                       # factories.code the bins belong to (BFLPC)
     "token": "",                         # filled with a random key on first start
     "stale_seconds": 30,                 # no push for this long = shown as "no data"
+    "pk_source": "middleware",           # b699: who may update PK01–PK06: "middleware" (middleware-push.ps1)
+                                         #       or "autoroute" (autoroute-push.ps1 on the Auto Route PC)
+    "aging_hours": 36,                   # b698 Executive view: product in a storage bin longer = flagged
+    "pk_empty_minutes": 30,              # b698 Executive view: a PK bin that feeds a line, empty longer = flagged
     # which packing machine(s) each bin feeds — names as in FG › Lists › machine
     "machines": {
         "PK01": ["Pack 1 - Rovema", "Pack 8 - Formfill Mini"],
@@ -53,6 +57,10 @@ BINS = ("PK01", "PK02", "PK03", "PK04", "PK05", "PK06")
 BIN_COLUMNS = ("c_location_end",)       # the packing bin is ALWAYS c_location_end ("BAGGING 0n")
 
 _state = {"at": 0.0, "at_txt": "", "src": "", "bins": {}, "rows": 0, "agent_msg": ""}
+# b698: all 30 packing bins (BG23–BG46 storage, PK01–PK06 buffer) from the middleware's pk_bin_log,
+# sent by tools/middleware-push.ps1 in the same push as "bins"; drives the Executive view.
+_tank = {"at": 0.0, "at_txt": "", "src": "", "bins": [], "yesterday_kg": None, "agent_msg": ""}
+TANK_STATUS = ("FILLED", "EMPTY", "CLEANING", "BLOCKED")
 _lock = threading.Lock()
 
 
@@ -153,7 +161,19 @@ async def push(req: Request):
         b = await req.json()
     except Exception:
         raise HTTPException(400, {"msg": "body must be JSON"})
-    rows = b.get("rows") if isinstance(b, dict) else None
+    if not isinstance(b, dict):
+        raise HTTPException(400, {"msg": "body must be a JSON object"})
+    tank = b.get("bins")
+    if isinstance(tank, list):                       # b698: middleware sends all 30 bins too
+        if len(tank) > 200:
+            raise HTTPException(400, {"msg": "bins: up to 200"})
+        _tank_set(tank, b, req)
+        if "rows" not in b:
+            return {"ok": True, "tank": len(tank)}
+    if str(cfg.get("pk_source") or "middleware").lower() == "middleware" and not isinstance(tank, list):
+        # b699: PK01–PK06 now come from the middleware; a push from the Auto Route PC is accepted but not used
+        return {"ok": True, "ignored": "pk_source is middleware", "bins": []}
+    rows = b.get("rows")
     if not isinstance(rows, list) or len(rows) > 500:
         raise HTTPException(400, {"msg": "rows: a list of up to 500 rows"})
     bins = to_bins(rows, BIN_COLUMNS)
@@ -167,6 +187,39 @@ async def push(req: Request):
         log.info("[autoroute] bins now: %s", ", ".join(f"{k} {v['production_no']} {v['product']}"
                                                        for k, v in sorted(bins.items())) or "all idle")
     return {"ok": True, "bins": sorted(bins)}
+
+
+def _tank_set(items, b, req):
+    """b698: keep the latest middleware snapshot of every packing bin (one dict per bin)."""
+    out = []
+    for x in items:
+        if not isinstance(x, dict):
+            continue
+        code = _txt(x.get("bin_code")).upper()[:10]
+        if not re.match(r"^(BG\d{2}|PK0[1-6])$", code):
+            continue
+        st = _txt(x.get("status")).upper()
+        out.append({
+            "bin": code,
+            "area": "BUFFER" if code.startswith("PK") else "STORAGE",
+            "set_no": int(_num(x.get("set_no")) or 0) or None,
+            "bin_no": int(_num(x.get("bin_no")) or 0) or None,
+            "capacity_kg": _num(x.get("capacity_kg")),
+            "status": st if st in TANK_STATUS else "EMPTY",
+            "product_code": _txt(x.get("product_code")),
+            "product_name": _txt(x.get("product_name")),
+            "lot_no": _txt(x.get("lot_no")),
+            "weight_kg": _num(x.get("weight_kg")),
+            "updated_at": _txt(x.get("updated_at"))[:19],
+            "since": _txt(x.get("since"))[:19],
+            "note": _txt(x.get("note")),
+        })
+    out.sort(key=lambda r: (r["area"] != "STORAGE", r["bin"]))
+    with _lock:
+        _tank.update(at=time.time(), at_txt=time.strftime("%Y-%m-%d %H:%M:%S"),
+                     src=_txt(b.get("host")) or (req.client.host if req.client else ""),
+                     bins=out, yesterday_kg=_num(b.get("yesterday_storage_kg")),
+                     agent_msg=_txt(b.get("error")))
 
 
 def _plant_id(code):
@@ -207,6 +260,37 @@ async def pk_bins(req: Request):
     from .fg import ctx
     u, fac, _ = ctx(req, "view")
     return bins_now(fac) or {"show": False}
+
+
+@router.get("/overview")
+async def overview(req: Request):
+    """b698 Executive view of the Packing dashboard: all 30 bins as the middleware last sent them.
+    Totals and alerts are worked out in the page; this only adds the limits and the bin → machine map."""
+    from .fg import ctx
+    u, fac, _ = ctx(req, "view")
+    cfg = load_cfg()
+    if not cfg.get("enabled") or fac != _plant_id(cfg.get("plant") or "PC"):
+        return {"show": False}
+    with _lock:
+        st = json.loads(json.dumps(_tank))
+    age = time.time() - st["at"] if st["at"] else None
+    stale = int(cfg.get("stale_seconds") or 30)
+    if age is None:
+        ok, msg = False, "no data from the middleware yet (middleware-push.ps1 not running?)"
+    elif age > stale:
+        ok, msg = False, f"no data for {int(age)} s — last at {st['at_txt'][11:]}"
+    elif st["agent_msg"]:
+        ok, msg = False, st["agent_msg"]
+    else:
+        ok, msg = True, ""
+    mc = cfg.get("machines") or {}
+    for x in st["bins"]:
+        x["machines"] = mc.get(x["bin"]) or []
+    return {"show": True, "ok": ok, "msg": msg, "at": st["at_txt"], "src": st["src"],
+            "now": time.strftime("%Y-%m-%d %H:%M:%S"), "bins": st["bins"],
+            "yesterday_kg": st["yesterday_kg"],
+            "aging_hours": float(cfg.get("aging_hours") or 36),
+            "pk_empty_minutes": float(cfg.get("pk_empty_minutes") or 30)}
 
 
 # make data/autoroute.json (with its token) as soon as the server starts, not on the first request

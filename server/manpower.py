@@ -58,14 +58,16 @@ def _techs(c, fac, u=None):
     sign in as themselves with no separate person record.
     b599: the Central Air Conditioning planner counts only AC technicians; everyone else's
     count leaves them out."""
-    from .elec import is_ac_planner, ac_ids
-    acs = ac_ids(c, fac)
-    if u is not None and is_ac_planner(u):
+    from .elec import is_ac_planner, ac_ids, svc_team, plant_crew_ids
+    _svc = u is not None and is_ac_planner(u)
+    acs = ac_ids(c, fac, svc_team(u) if _svc else None)          # b694: Air-con or IT
+    if _svc:
         return sorted([dict(r) for r in c.execute(
             "SELECT id,name,username,department,COALESCE(week_hours,0) wh FROM users WHERE id IN (%s)"
             % (",".join(str(int(i)) for i in acs) or "0"))],
             key=lambda t: (t["name"] or t["username"] or "").lower())
-    return [t for t in _techs_plant(c, fac) if t["id"] not in acs]
+    _pc = plant_crew_ids(c)
+    return [t for t in _techs_plant(c, fac) if t["id"] not in acs or t["id"] in _pc]
 
 
 def _techs_plant(c, fac):
@@ -289,8 +291,8 @@ async def day_range(req: Request, frm: str = "", to: str = ""):
                       AND (COALESCE(m.factory_id, j.factory_id) = ? OR COALESCE(m.factory_id, j.factory_id) IS NULL)""",
                 (t0, fac))]
         # b599: AC work is the AC planner's; nobody else's need counts it
-        from .elec import AcFilter, is_ac_planner
-        _acf, _ac = AcFilter(c), is_ac_planner(_as_ac(req, u))
+        from .elec import svc_filter
+        _acf, _ac = svc_filter(c, _as_ac(req, u))           # b694
         jobs = [j for j in jobs if bool(_acf.ok(dict(j, factory_id=fac))) == _ac]
         overdue = [j for j in overdue if bool(_acf.ok(dict(j, factory_id=fac))) == _ac]
         own = _own(c, [j["id"] for j in jobs + overdue])

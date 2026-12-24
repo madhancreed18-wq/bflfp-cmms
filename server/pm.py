@@ -2321,8 +2321,8 @@ async def planned(req: Request):
         # b599: Central Air Conditioning — the AC planner's calendar holds only AC machines and
         # Air Conditioning corrective work; everyone else's calendar no longer holds them.
         if not elec_only:
-            from .elec import AcFilter, is_ac_planner
-            _acf, _ac = AcFilter(c), is_ac_planner(_as_ac(req, u))
+            from .elec import svc_filter
+            _acf, _ac = svc_filter(c, _as_ac(req, u))       # b694: Air-con or IT
             occ = [o for o in occ if o.get("cm") or _acf.ac_machine(fac, o["machine_id"]) == _ac]
             cm = [j for j in cm if bool(_acf.ok(j)) == _ac]
             if _ac:
@@ -3221,7 +3221,8 @@ async def save_job_checklist(jid: int, req: Request):
         # Planner and admin enter on somebody's behalf and may answer either.
         ce_side = None
         if u["role"] == "technician":
-            ce_side = (u.get("team") or "") == "CE"
+            from .elec import is_ce as _isce
+            ce_side = _isce(u)                     # b691: + ticked Central Electrical
             if ce_side:
                 from .elec import on_crew as _onc
                 if _onc(job, u):
@@ -3309,8 +3310,8 @@ async def pending(req: Request):
     out = []
     with closing(db()) as c:
         _cnt, _m2t = _elc(c, fac), _match_all(c, fac)
-        from .elec import AcFilter, is_ac_planner
-        _acf, _ac = AcFilter(c), is_ac_planner(_as_ac(req, u))
+        from .elec import svc_filter
+        _acf, _ac = svc_filter(c, _as_ac(req, u))           # b694
         nm = user_names(c)
         rows = [dict(r) for r in c.execute(
             """SELECT j.*, m.code mcode, m.name mname, m.line mline, m.floor mfloor,

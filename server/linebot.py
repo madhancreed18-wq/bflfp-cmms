@@ -444,6 +444,24 @@ async def line_report_preview(req: Request, d: str = "", fac: int = 0):
     return {"data": r, "flex": pack_report_flex(r, cfg.get("public_url") or ""), "fac": fac}
 
 
+@router.get("/report/card")
+async def line_report_card(req: Request, d: str = ""):
+    """b701: the daily LINE card for the Packing dashboard's LINE preview — any FG user who can view
+    the dashboard, for the plant they are in; read only, nothing is sent."""
+    import asyncio
+    from .fg import ctx
+    u, fac, _ = ctx(req, "view")
+    cfg = _load()
+    last = _report_day()
+    d = (d or last)[:10]
+    try:
+        datetime.date.fromisoformat(d)
+    except ValueError:
+        raise HTTPException(400, {"msg": "bad date"})
+    r = await asyncio.to_thread(pack_report_data, fac, d)
+    return {"d": d, "last": last, "flex": pack_report_flex(r, cfg.get("public_url") or "")}
+
+
 @router.post("/report/send")
 async def line_report_send(req: Request):
     """{d?, fac?} — push the card now (the admin's "Send now")."""
