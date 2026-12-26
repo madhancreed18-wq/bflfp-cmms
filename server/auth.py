@@ -176,14 +176,15 @@ def _recheck(tok, u):
         return u
     try:
         with closing(db()) as c:
-            r = c.execute("SELECT name,role,active,COALESCE(can_report,0) can_report,COALESCE(team,'') team"
-                          " FROM users WHERE id=?", (u.get("id"),)).fetchone()
+            r = c.execute("SELECT name,role,active,COALESCE(can_report,0) can_report,COALESCE(team,'') team,"
+                          "COALESCE(teams,'') teams FROM users WHERE id=?", (u.get("id"),)).fetchone()
     except Exception:
         return u                              # database busy: keep working, check next time
     if not r or not r["active"]:
         SESSIONS.pop(tok, None)
         raise HTTPException(401, {"msg": "บัญชีนี้ถูกปิดใช้งาน / this account has been disabled"})
     u["name"], u["role"], u["can_report"], u["team"] = r["name"], r["role"], int(r["can_report"] or 0), r["team"] or ""
+    u["teams"] = r["teams"] or ""                                       # b691
     u["_chk"] = now_t
     SESSIONS.save(tok)
     return u
@@ -320,8 +321,8 @@ async def me(req: Request):
     # person, changed their role or switched them off since, so read identity from
     # the table and write it back into the session — no need to sign out and in again.
     with closing(db()) as c:
-        r = c.execute("SELECT name,role,active,COALESCE(can_report,0) can_report,COALESCE(team,'') team FROM users WHERE id=?",
-                      (u["id"],)).fetchone()
+        r = c.execute("SELECT name,role,active,COALESCE(can_report,0) can_report,COALESCE(team,'') team,"
+                      "COALESCE(teams,'') teams FROM users WHERE id=?", (u["id"],)).fetchone()
     if r:
         if not r["active"]:
             SESSIONS.pop(req.cookies.get("bflfp"), None)
@@ -330,6 +331,7 @@ async def me(req: Request):
         sess = SESSIONS.get(req.cookies.get("bflfp")) or u
         sess["name"], sess["role"], sess["can_report"] = r["name"], r["role"], int(r["can_report"] or 0)
         sess["team"] = r["team"] or ""
+        sess["teams"] = r["teams"] or ""                                # b691
         SESSIONS.save(req.cookies.get("bflfp"))
         u = dict(sess)
     # A login is a key, not a person: one account may be shared by a whole crew.
@@ -370,7 +372,18 @@ async def me(req: Request):
             "all_plants": all_plants(u),
             "can_report": bool(u.get("can_report")) and u.get("role") == "technician",
             "team": u.get("team") or "",
+            "teams": u.get("teams") or "",                               # b691
+            "depts": sorted(_depts(u)),                                  # b709
             "wms_role": _wms_role(u), **_fg_flags(u), **_master_flags(u), **_pr_flags(u)}
+
+
+def _depts(u):
+    """b709: the departments this login may change work in (M / E / A / I)."""
+    try:
+        from .elec import depts_of
+        return depts_of(u)
+    except Exception:
+        return set()
 
 
 def _master_flags(u):
@@ -480,7 +493,7 @@ async def bootstrap(req: Request):
         # can_login/login_id travel too, so the planner's pickers can flag a technician
         # no phone can sign in as — work booked to them would be invisible
         techs = [dict(r) for r in c.execute(
-            "SELECT id,name,COALESCE(can_login,1) can_login,login_id FROM users"
+            "SELECT id,name,COALESCE(can_login,1) can_login,login_id,COALESCE(teams,'') teams FROM users"
             " WHERE role='technician' AND active=1 AND (factory_id=? OR COALESCE(factory_id,0)=0) ORDER BY name", (fac,))]
         # role travels too, so the report form can offer just the operators as ผู้แจ้ง,
         # and can_login/login_id let the move-job picker flag an operator no phone can

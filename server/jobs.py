@@ -1076,6 +1076,9 @@ async def cause_suggest(jid: int, req: Request):
 async def update_job(jid: int, req: Request):
     u = user_from(req)
     b = await req.json()
+    from .elec import dept_guard as _dg              # b709: another department's job is view only
+    with closing(db()) as _gc:
+        _dg(_gc, u, jid)
     allowed = ["status", "planned_date", "planned_start", "planned_end", "lead_tech",
                "helpers", "priority", "progress", "pending_reason", "problem",
                "root_cause", "solution", "descr", "report_name", "machine_id",
@@ -1455,6 +1458,9 @@ async def job_kpi_exclude(jid: int, req: Request):
     Admin only. The reason is stored for the admin's own reference.
     """
     u = user_from(req)
+    from .elec import dept_guard as _dg              # b709: another department's job is view only
+    with closing(db()) as _gc:
+        _dg(_gc, u, jid)
     if u["role"] != "admin":
         raise HTTPException(403, "เฉพาะผู้ดูแลระบบ / admin only")
     b = await req.json()
@@ -1519,7 +1525,8 @@ def photo_can_remove(c, u, job, kind):
         # them in and may change them until the planner approves the PM.
         if st in ("Done", "Cancelled", "Rejected") or u.get("role") != "technician":
             return False
-        if (u.get("team") or "") == "CE":
+        from .elec import is_ce as _isce1
+        if _isce1(u):                                       # b691: + ticked CE
             return True
         try:
             r = c.execute("SELECT tech, done_by FROM pm_elec WHERE job_id=?", (job.get("id"),)).fetchone()
@@ -1688,6 +1695,9 @@ async def set_trade(jid: int, req: Request):
     to Central Electrical (its planners are told); anything else keeps it with the plant.
     An empty value goes back to "worked out from the problem type"."""
     u = require_role(req, "planner", "admin")
+    from .elec import dept_guard as _dg              # b709: another department's job is view only
+    with closing(db()) as _gc:
+        _dg(_gc, u, jid)
     b = await req.json()
     from .elec import DEPARTMENTS, canon_trade
     t = (b.get("trade") or "").strip()
@@ -1701,8 +1711,12 @@ async def set_trade(jid: int, req: Request):
         c.commit()
         _log.info("[jobs] department %s -> %r by %s", old["jobid"], t, u.get("username"))
         to_ce = canon_trade(t) == "Electrical" and (old.get("jobtype") or "").upper() != "PM"
-        from .elec import AC_TRADES
-        to_ac = canon_trade(t) in AC_TRADES and (old.get("jobtype") or "").upper() != "PM"     # b664: + Utility
+        from .elec import svc_of_trade
+        # b664: + Utility · b694: a SERVICE team's department (Air-con / Utility → AC, IT → IT)
+        svc = svc_of_trade(canon_trade(t)) if (old.get("jobtype") or "").upper() != "PM" else None
+        to_ac = bool(svc)
+        _SVN = {"AC": ("❄️", "ทีมแอร์", "the air-con team", "งานแอร์ใหม่", "New air-conditioning job"),
+                "IT": ("💻", "ทีมไอที", "the IT team", "งานไอทีใหม่", "New IT job")}.get(svc or "AC")
         # b657: a job made Electrical that a PLANT crew already has leaves that crew if nobody has
         # started it — the same release the crew board does (back to Reported, no lead, no board) —
         # so it lands on Central Electrical's list. Begun work stays with the crew that began it;
@@ -1731,7 +1745,7 @@ async def set_trade(jid: int, req: Request):
         # b664: the same release for a job made Air Conditioning / Utility that a plant crew has
         if to_ac and old.get("lead_tech"):
             from .elec import ac_ids
-            if int(old["lead_tech"]) not in ac_ids(c):
+            if int(old["lead_tech"]) not in ac_ids(c, None, svc):
                 if old.get("status") in ("Reported", "WaitingAssignment", "Assigned") and not old.get("started_at"):
                     crew = [int(old["lead_tech"])] + [int(x) for x in str(old.get("helpers") or "")
                                                        .replace(";", ",").split(",") if x.strip().isdigit()]
@@ -1741,20 +1755,76 @@ async def set_trade(jid: int, req: Request):
                     set_stage(c, jid)
                     c.commit()
                     moved = True
-                    _log.info("[jobs] %s made %s: taken off the plant crew, to the air-con team", old["jobid"], t)
+                    _log.info("[jobs] %s made %s: taken off the crew, to %s", old["jobid"], t, _SVN[2])
                     try:
-                        notify_users(crew, "❄️ งานย้ายไปทีมแอร์ / Job moved to the air-con team",
+                        notify_users(crew, f"{_SVN[0]} งานย้ายไป{_SVN[1]} / Job moved to {_SVN[2]}",
                                      f"{old['jobid']} · {old.get('mcode') or ''}", f"/?job={jid}")
                     except Exception:
                         pass
                 else:
                     kept = old.get("status") not in ("Done", "Rejected", "Cancelled")
+        # b690: the other way — a job a CENTRAL technician (Electrical or Air-con) has, made a plant
+        # department (Mechanical, Automation, IT, Civil), goes back to the plant. Not started: off
+        # that technician, back to Reported for the plant planner. Started: he finishes it and the
+        # plant planners are told. "Other" stays shared, so it moves nobody.
+        to_plant = ((old.get("jobtype") or "").upper() != "PM" and bool(t)
+                    and canon_trade(t) not in ("Electrical", "Other") and not svc_of_trade(canon_trade(t)))
+        back_from = ""
+        if to_plant and old.get("lead_tech"):
+            from .elec import ce_ids, ac_ids
+            _lt = int(old["lead_tech"])
+            back_from = ("CE" if _lt in ce_ids(c) else "AC" if _lt in ac_ids(c, None, "AC")
+                         else "IT" if _lt in ac_ids(c, None, "IT") else "")          # b694: + IT
+            if back_from:                          # b691: also plant crew → he may keep it
+                from .elec import teams_of as _tof
+                _lr = c.execute("SELECT COALESCE(team,'') team, COALESCE(teams,'') teams FROM users WHERE id=?",
+                                (_lt,)).fetchone()
+                if _lr and "M" in _tof(dict(_lr), fallback=False):
+                    back_from = ""
+            if back_from:
+                _team = {"CE": "ทีมไฟฟ้ากลาง / Central Electrical", "AC": "ทีมแอร์ / the Air-con team",
+                         "IT": "ทีมไอที / the IT team"}[back_from]
+                if old.get("status") in ("Reported", "WaitingAssignment", "Assigned") and not old.get("started_at"):
+                    crew = [_lt] + [int(x) for x in str(old.get("helpers") or "")
+                                    .replace(";", ",").split(",") if x.strip().isdigit()]
+                    c.execute("UPDATE jobs SET lead_tech=NULL, helpers='', planned_start=NULL, planned_end=NULL,"
+                              " status='Reported', board='' WHERE id=?", (jid,))
+                    log_status(c, jid, "Reported", u["id"])
+                    set_stage(c, jid)
+                    c.commit()
+                    moved = True
+                    _log.info("[jobs] %s made %s: taken off the %s technician, back to the plant",
+                              old["jobid"], t, back_from)
+                    try:
+                        notify_users(crew, f"🔧 งานย้ายไปแผนก {t} / Job moved to {t}",
+                                     f"{old['jobid']} · {old.get('mcode') or ''} · ไม่ต้องทำต่อ / no longer yours",
+                                     f"/?job={jid}")
+                    except Exception:
+                        pass
+                else:
+                    kept = old.get("status") not in ("Done", "Rejected", "Cancelled")
+                # the plant planners of the job's plant
+                try:
+                    _f = c.execute("SELECT COALESCE(m.factory_id, j.factory_id) f FROM jobs j"
+                                   " LEFT JOIN machines m ON m.id=j.machine_id WHERE j.id=?", (jid,)).fetchone()
+                    _fac = _f["f"] if _f else None
+                    pl = [r["id"] for r in c.execute(
+                        "SELECT id FROM users WHERE active=1 AND role='planner' AND COALESCE(team,'')=''"
+                        " AND (factory_id=? OR ? IS NULL)", (_fac, _fac))]
+                    if pl:
+                        notify_users(pl, f"🔧 งานใหม่จาก{_team.split(' / ')[0]} / New job from {_team.split(' / ')[1]}",
+                                     f"{old['jobid']} · {old.get('mcode') or ''} · {t}"
+                                     + (" · กำลังทำโดยช่างส่วนกลาง / already in progress with the central technician"
+                                        if kept else " · รอมอบหมาย / to assign"),
+                                     f"/?job={jid}")
+                except Exception:
+                    pass
         if to_ac:                                   # b599: Central Air Conditioning
             try:
                 pl = [r["id"] for r in c.execute(
-                    "SELECT id FROM users WHERE active=1 AND role='planner' AND COALESCE(team,'')='AC'")]
+                    "SELECT id FROM users WHERE active=1 AND role='planner' AND COALESCE(team,'')=?", (svc,))]
                 if pl:
-                    notify_users(pl, "❄️ งานแอร์ใหม่ / New air-conditioning job",
+                    notify_users(pl, f"{_SVN[0]} {_SVN[3]} / {_SVN[4]}",
                                  f"{old['jobid']} · {old.get('mcode') or ''} · {u.get('name') or ''}"
                                  + (" · กำลังทำโดยทีมโรงงาน / already in progress with the plant crew" if kept else ""),
                                  f"/?job={jid}")
@@ -1771,7 +1841,8 @@ async def set_trade(jid: int, req: Request):
                                  f"/?job={jid}")
             except Exception:
                 pass
-    return {"ok": True, "trade": t, "to_ce": to_ce, "to_ac": to_ac, "moved": moved, "kept": kept}
+    return {"ok": True, "trade": t, "to_ce": to_ce, "to_ac": to_ac, "svc": svc or "", "moved": moved, "kept": kept,
+            "to_plant": bool(back_from), "back_from": back_from}
 
 
 @router.post("/jobs/{jid}/ack-due")
@@ -1808,6 +1879,12 @@ async def ack_due(jid: int, req: Request):
 @router.post("/jobs/{jid}/reissue")
 async def job_reissue(jid: int, req: Request):
     u = user_from(req)
+    from .elec import dept_guard as _dg              # b709: another department's job is view only
+    with closing(db()) as _gc:
+        _dg(_gc, u, jid)
+    from .elec import dept_guard as _dg              # b709: another department's job is view only
+    with closing(db()) as _gc:
+        _dg(_gc, u, jid)
     with closing(db()) as c:
         old = job_row(c, jid)
         # the same work, reported by the same department — the number is rebuilt from it
@@ -1854,8 +1931,10 @@ async def plan_jobs(req: Request):
             raise HTTPException(409, "ยังไม่มีโทรศัพท์สำหรับ " + ", ".join(orphan) +
                                 " — ใส่เข้าทีมในหน้ามอบหมายงานก่อน / no phone yet for "
                                 + ", ".join(orphan) + " — put them on a team first")
+        from .elec import dept_guard as _dg      # b709
         for jid in ids:
             job = _job_in_factory(c, jid, u)
+            _dg(c, u, jid)
             if job["status"] == "WaitingApproval":
                 raise HTTPException(409, "approve every selected request before planning it")
             if job["status"] not in ("Reported", "Assigned", "Hold", "Rework"):
@@ -2128,7 +2207,8 @@ async def seg_start(req: Request):
             # close the plant crew's half — which is how a job reached "waiting to accept"
             # with its electrical point never answered.
             from .elec import on_crew as _onc
-            if (job.get("jobtype") or "") == "PM" and (u.get("team") or "") == "CE" and not _onc(job, u):
+            from .elec import is_ce as _isce2
+            if (job.get("jobtype") or "") == "PM" and _isce2(u) and not _onc(job, u):     # b691
                 from .pm import job_checklist as _jcl
                 if ((_jcl(c, job) or {}).get("el_total")):
                     raise HTTPException(409, "ช่างไฟฟ้าส่วนกลาง: ใช้ปุ่มเริ่ม/หยุดในหน้างานไฟฟ้า ⚡ /"

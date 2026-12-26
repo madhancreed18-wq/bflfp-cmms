@@ -36,7 +36,88 @@ CE = "CE"
 
 
 def is_ce(u):
-    return (u.get("team") or "") == CE
+    # b691: a technician ticked "Central Electrical" in Users › Technician teams counts too
+    if (u.get("team") or "") == CE:
+        return True
+    return u.get("role") == "technician" and "CE" in teams_of(u, fallback=False)
+
+
+# ── b691: a technician may be in several teams at once ─────────────────────────────────
+# users.teams = comma list of M (plant crew / mechanical), CE (Central Electrical), AC (air-con),
+# IT, AU (automation). users.team stays the PRIMARY team (menus, planner scope) and is kept in
+# step: CE when ticked Electrical without plant crew, AC when only air-con, else ''.
+TEAM_CODES = ("M", "CE", "AC", "IT", "AU")
+_TEAMS_OK = [False]
+
+
+def team_sql(code):
+    """SQL test: this users row is in team `code`."""
+    return "(','||COALESCE(teams,'')||',' LIKE '%%,%s,%%')" % code
+
+
+def teams_of(u, fallback=True):
+    got = {x for x in str(u.get("teams") or "").split(",") if x in TEAM_CODES}
+    if not got and fallback:
+        t = (u.get("team") or "")
+        got = {t} if t in ("CE", "AC", "IT") else {"M"}
+    return got
+
+
+def primary_team(codes):
+    if "M" in codes:
+        return ""
+    if "CE" in codes:
+        return "CE"
+    if "AC" in codes:
+        return "AC"
+    if "IT" in codes:                              # b694: IT is a service team now
+        return "IT"
+    return ""
+
+
+def sync_teams(c, uid):
+    """b691: the user editor's single Team choice (Plant / Central Electrical / Air-con) written
+    into users.teams too, keeping the IT / Automation ticks."""
+    ensure_teams(c)
+    r = c.execute("SELECT role, COALESCE(team,'') team, COALESCE(teams,'') teams FROM users WHERE id=?",
+                  (uid,)).fetchone()
+    if not r or r["role"] != "technician":
+        return
+    got = teams_of(dict(r), fallback=False) - {"M", "CE", "AC", "IT"}
+    got.add({"CE": "CE", "AC": "AC", "IT": "IT"}.get(r["team"], "M"))
+    c.execute("UPDATE users SET teams=? WHERE id=?", (",".join(x for x in TEAM_CODES if x in got), uid))
+
+
+def ensure_teams(c):
+    if _TEAMS_OK[0]:
+        return
+    try:
+        c.execute("SELECT teams FROM users LIMIT 1")
+    except Exception:
+        try:
+            c.execute("ALTER TABLE users ADD COLUMN teams TEXT DEFAULT ''")
+            c.commit()
+        except Exception:
+            pass
+    try:
+        if state_get(c, "teams:seed") != "done":
+            for r in c.execute("SELECT id, COALESCE(team,'') team FROM users"
+                               " WHERE role='technician' AND COALESCE(teams,'')=''").fetchall():
+                c.execute("UPDATE users SET teams=? WHERE id=?",
+                          ({"CE": "CE", "AC": "AC"}.get(r["team"], "M"), r["id"]))
+            from .db import state_set
+            state_set(c, "teams:seed", "done")
+            c.commit()
+        # b709: hor plans for the plant (Mechanical) AND the air-con team on one login
+        if state_get(c, "depts:hor") != "done":
+            c.execute("UPDATE users SET teams='M,AC' WHERE username='hor' AND role='planner'"
+                      " AND COALESCE(teams,'') IN ('','M')")
+            from .db import state_set as _ss
+            _ss(c, "depts:hor", "done")
+            c.commit()
+        _TEAMS_OK[0] = True
+    except Exception:
+        pass
 
 
 def count_from(c):
@@ -68,6 +149,7 @@ def ensure(c):
         ensure_ac(c)                                  # b599: Central Air Conditioning
     except Exception:
         pass
+    ensure_teams(c)                                   # b691
 
 
 def remap_person(c, pid, acc):
@@ -250,8 +332,9 @@ def parts(c, job, cl=None):
 
 
 def _ce_techs(c, fac=None):
+    ensure_teams(c)
     q = ("SELECT id,name,username FROM users WHERE active=1 AND role='technician'"
-         " AND COALESCE(team,'')='CE'")
+         " AND (COALESCE(team,'')='CE' OR " + team_sql("CE") + ")")         # b691
     a = ()
     if fac is not None:
         q += " AND (factory_id=? OR COALESCE(factory_id,0)=0)"
@@ -415,7 +498,7 @@ async def assign(req: Request):
     from .teams import _make_pm_job
     with closing(db()) as c:
         pm._ensure(c)
-        if tech and not c.execute("SELECT 1 FROM users WHERE id=? AND COALESCE(team,'')='CE'", (tech,)).fetchone():
+        if tech and tech not in ce_ids(c):                                  # b691: + ticked CE
             raise HTTPException(400, "เลือกได้เฉพาะช่างทีมไฟฟ้าส่วนกลาง / only a Central Electrical technician")
         m2t = pm._match_all(c, fac)
         tname = {r["id"]: r["machine_type"] for r in c.execute(
@@ -665,11 +748,13 @@ def is_ce_planner(u):
 def ce_ids(c, fac=None):
     """Central technicians — with `fac`, only those filed under that plant or all plants
     (b433: a Central technician filed under BFLPC is not offered on the BFL board)."""
+    ensure_teams(c)
+    _w = "(COALESCE(team,'')='CE' OR %s)" % team_sql("CE")      # b691: + ticked Central Electrical
     if fac is None:
         return {r["id"] for r in c.execute(
-            "SELECT id FROM users WHERE COALESCE(team,'')='CE' AND role='technician'")}
+            "SELECT id FROM users WHERE " + _w + " AND role='technician'")}
     return {r["id"] for r in c.execute(
-        "SELECT id FROM users WHERE COALESCE(team,'')='CE' AND role='technician' AND active=1"
+        "SELECT id FROM users WHERE " + _w + " AND role='technician' AND active=1"
         " AND (factory_id=? OR COALESCE(factory_id,0)=0)", (fac,))}
 
 
@@ -776,34 +861,142 @@ import re as _re
 _AC_NAME = _re.compile(r"AIR\s*CON|แอร์|เครื่องปรับอากาศ", _re.I)   # b602: + เครื่องปรับอากาศ (BFLFP)
 
 
+# b694: SERVICE TEAMS — central teams that own whole departments of work, each with its own
+# planner, board, menu and dashboard. Air-con (b599) was the first; IT follows the same rules.
+#   code: (departments it owns, board key offset, its PM sheets' pm_templates.team)
+SVC = {"AC": ((AC_TRADE, "Utility"), 1000), "IT": (("IT",), 2000)}
+SVC_ALL_TRADES = tuple(t for v in SVC.values() for t in v[0])
+
+
+def svc_team(u):
+    t = (u.get("team") or "")
+    return t if t in SVC else None
+
+
+def svc_of_trade(trade):
+    """The service team that owns this (canonical) department, or None."""
+    for k, v in SVC.items():
+        if trade in v[0]:
+            return k
+    return None
+
+
 def is_ac(u):
-    return (u.get("team") or "") == AC
+    # b694: any service team (Air-con, IT) — "not the plant, not Central Electrical"
+    return svc_team(u) is not None
 
 
 def is_ac_planner(u):
     return is_ac(u) and u.get("role") == "planner"
 
 
+# ── b709: DEPARTMENTS — Mechanical (the plant planner), Electrical (Central Electrical),
+# Air-con, IT. Decided 2026-12-24, one fixed rule for every planner:
+#   * FULL on his own team's department — plus any extra ticked on his account (users.teams,
+#     planners only: hor = Mechanical + Air-con);
+#   * every OTHER department's Jobs list is VIEW ONLY — he can open a job and read it, but
+#     nothing he sends there may change anything (any request other than GET is refused);
+#   * the other departments' Planning / PM / CM / Dashboard / Reports are not in his menu.
+# Admin and Engineering Center keep everything.
+DEPT_TEAM = {"M": "", "E": "CE", "A": "AC", "I": "IT"}
+_CODE2D = {"M": "M", "": "M", "CE": "E", "AC": "A", "IT": "I"}
+_PARAM_D = (("ac", "A"), ("it", "I"), ("ce", "E"), ("mech", "M"))
+DEPT_NAME = {"M": "Mechanical (Mech-Plan)", "E": "Electrical (Elec-Plan)",
+             "A": "Air-con (Air-Con Plan)", "I": "IT (IT-Plan)"}
+
+
+def depts_of(u):
+    """The departments this login may CHANGE work in."""
+    if u.get("role") in ("admin", "engcenter"):
+        return {"M", "E", "A", "I"}
+    s = {_CODE2D.get(u.get("team") or "", "M")}
+    if u.get("role") == "planner":
+        for x in str(u.get("teams") or "").split(","):
+            x = x.strip()
+            if x and x in _CODE2D:
+                s.add(_CODE2D[x])
+    return s
+
+
+def _view_only_msg(d):
+    n = DEPT_NAME.get(d, d)
+    return ("ดูได้อย่างเดียว — งานของแผนก %s แก้ไขจากบัญชีนี้ไม่ได้ / view only — %s work"
+            " can't be changed from this login" % (n, n))
+
+
 def as_ac(req, u):
     """b601: an admin working in the ❄️ Air-con Planning menu (?ac=1) sees the screens the
-    AC planner sees. Only for deciding WHAT to show — never for permissions."""
+    AC planner sees. Only for deciding WHAT to show — never for permissions.
+    b660 / b663 / b694: …likewise ⚡ Electrical (?ce=1), Mechanical (?mech=1), 💻 IT (?it=1).
+    b709: a planner may use the same switches for his OWN extra departments (full), and for
+    any other department to READ its jobs — anything but a GET is refused."""
     try:
-        if u.get("role") == "admin" and req.query_params.get("ac") == "1":
-            return dict(u, team=AC, role="planner")
-        # b660: …and in the ⚡ Electrical Planning menu (?ce=1) the screens the CE planner sees
-        if u.get("role") == "admin" and req.query_params.get("ce") == "1":
-            return dict(u, team="CE", role="planner")
-        # b663: …and in the Mechanical menu (?mech=1) what a plant (mechanical) planner sees —
-        # electrical CM / BD of the Central Electrical plants and air-con work left out
-        if u.get("role") == "admin" and req.query_params.get("mech") == "1":
-            return dict(u, team="", role="planner")
+        want = next((d for p, d in _PARAM_D if req.query_params.get(p) == "1"), None)
     except Exception:
-        pass
-    return u
+        return u
+    if not want:
+        return u
+    role = u.get("role")
+    if role == "admin":
+        return dict(u, team=DEPT_TEAM[want], role="planner")
+    if role != "planner":
+        return u
+    if want not in depts_of(u) and (getattr(req, "method", "GET") or "GET").upper() != "GET":
+        raise HTTPException(403, _view_only_msg(want))
+    return dict(u, team=DEPT_TEAM[want], role="planner", teams="")
 
 
-def ac_ids(c, fac=None):
-    q = "SELECT id FROM users WHERE COALESCE(team,'')='AC' AND role='technician' AND active=1"
+def job_depts(c, j):
+    """The departments a job belongs to. A PM with electrical points is Mechanical AND
+    Electrical, and so is other / unknown corrective work — both lists show it."""
+    j = dict(j)
+    if j.get("factory_id") is None:
+        r = c.execute("SELECT COALESCE(m.factory_id, x.factory_id) f FROM jobs x LEFT JOIN machines m"
+                      " ON m.id=x.machine_id WHERE x.id=?", (j.get("id"),)).fetchone()
+        j["factory_id"] = r["f"] if r else None
+    for t, d in (("AC", "A"), ("IT", "I")):
+        try:
+            if AcFilter(c, t).ok(j):
+                return {d}
+        except Exception:
+            pass
+    f, s = CeFilter(c), set()
+    try:
+        if plant_ok(f, j):
+            s.add("M")
+        if f.ok(j):
+            s.add("E")
+    except Exception:
+        s.add("M")
+    return s or {"M"}
+
+
+def dept_guard(c, u, jid):
+    """b709: refuse a planner's change to another department's job — it is view only."""
+    if u.get("role") != "planner":
+        return
+    own = depts_of(u)
+    if own >= {"M", "E", "A", "I"}:
+        return
+    r = c.execute("SELECT * FROM jobs WHERE id=?", (jid,)).fetchone()
+    if not r:
+        return
+    d = job_depts(c, r)
+    if not (d & own):
+        raise HTTPException(403, _view_only_msg(sorted(d)[0]))
+
+
+def ac_ids(c, fac=None, team="AC"):
+    """Technicians of a service team (b694: team = 'AC' or 'IT'; None = of any)."""
+    ensure_teams(c)
+    if team is None:
+        out = set()
+        for k in SVC:
+            out |= ac_ids(c, fac, k)
+        return out
+    team = team if team in SVC else "AC"
+    q = ("SELECT id FROM users WHERE (COALESCE(team,'')='%s' OR %s)"       # b691: + ticked in the matrix
+         " AND role='technician' AND active=1") % (team, team_sql(team))
     if fac is None:
         return {r["id"] for r in c.execute(q)}
     return {r["id"] for r in c.execute(q + " AND (factory_id=? OR COALESCE(factory_id,0)=0)", (fac,))}
@@ -827,31 +1020,52 @@ def ensure_ac(c):
         c.commit()
 
 
-def ac_templates(c, fac):
+def svc_filter(c, u):
+    """b694: (job filter, is a service planner). A service planner (Air-con / IT, or the admin
+    in that menu) gets HIS team's work; everyone else the filter of ALL service work, to leave out."""
+    p = is_ac_planner(u)
+    return AcFilter(c, svc_team(u) if p else None), p
+
+
+def plant_crew_ids(c):
+    """b694: technicians ticked plant crew (or with no ticks at all)."""
+    ensure_teams(c)
+    return {r["id"] for r in c.execute(
+        "SELECT id FROM users WHERE role='technician' AND (COALESCE(teams,'')='' OR %s)" % team_sql("M"))}
+
+
+def ac_templates(c, fac, team="AC"):
     try:
+        if team is None:                          # b694: any service team's sheets
+            return {r["id"] for r in c.execute(
+                "SELECT id FROM pm_templates WHERE factory_id=? AND COALESCE(team,'') IN (%s)"
+                % ",".join("'%s'" % k for k in SVC), (fac,))}
         return {r["id"] for r in c.execute(
-            "SELECT id FROM pm_templates WHERE factory_id=? AND COALESCE(team,'')='AC'", (fac,))}
+            "SELECT id FROM pm_templates WHERE factory_id=? AND COALESCE(team,'')=?", (fac, team))}
     except Exception:
         return set()
 
 
 class AcFilter:
-    """ok(job) — is this the Central Air Conditioning team's job?"""
+    """ok(job) — is this a service team's job? team='AC' / 'IT' for one team; team=None for
+    ANY service team (what the plant and Central Electrical lists leave out). b694"""
 
-    def __init__(self, c):
+    def __init__(self, c, team="AC"):
         self.c, self.f = c, CeFilter(c)
+        self.team = team if (team is None or team in SVC) else "AC"
+        self.trades = SVC_ALL_TRADES if self.team is None else SVC[self.team][0]
         self._tpl, self._m2t = {}, {}
 
     def ac_machine(self, fac, mid):
         if fac not in self._tpl:
-            self._tpl[fac] = ac_templates(self.c, fac)
+            self._tpl[fac] = ac_templates(self.c, fac, self.team)
             self._m2t[fac] = pm._match_all(self.c, fac) if self._tpl[fac] else {}
         return bool(mid) and self._m2t[fac].get(mid) in self._tpl[fac]
 
     def ok(self, j):
         if (j.get("jobtype") or "").upper() == "PM":
             return self.ac_machine(self.f._fac_of(j), j.get("machine_id"))
-        return self.f.trade(j) in AC_TRADES          # b664: + Utility
+        return self.f.trade(j) in self.trades          # b664: + Utility · b694: + IT
 
 
 def scope_of(c, u):
@@ -860,30 +1074,31 @@ def scope_of(c, u):
     if role == "technician" and not is_ce(u):
         f = CeFilter(c)
         return lambda j: not all_elec(f, j)
-    if is_ac_planner(u):                           # b599
-        return AcFilter(c).ok
+    if is_ac_planner(u):                           # b599 · b694: its own service team
+        return AcFilter(c, svc_team(u)).ok
     if is_ce_planner(u):
-        f, a = CeFilter(c), AcFilter(c)
+        f, a = CeFilter(c), AcFilter(c, None)
         return lambda j: f.ok(j) and not a.ok(j)
     if role in ("planner", "manager") and not is_ce(u) and not is_ac(u):
-        f, a = CeFilter(c), AcFilter(c)
+        f, a = CeFilter(c), AcFilter(c, None)
         return lambda j: plant_ok(f, j) and not a.ok(j)
     return None
 
 
 # ── b604: the ❄️ Air-con dashboard — the plant dashboard read over AC work only ─────────
 import time as _time
-_ACS = {"t": 0.0, "v": None}
+_ACS = {}
 
 
-def ac_scope_ids(c):
-    """(AC job ids, AC machine ids) across all plants — cached a minute."""
-    if _ACS["v"] is not None and _time.time() - _ACS["t"] < 60:
-        return _ACS["v"]
-    f = AcFilter(c)
+def ac_scope_ids(c, team="AC"):
+    """(service-team job ids, machine ids) across all plants — cached a minute per team."""
+    _e = _ACS.get(team)
+    if _e and _time.time() - _e[0] < 60:
+        return _e[1]
+    f = AcFilter(c, team)
     mids = set()
     for fac in [r["id"] for r in c.execute("SELECT id FROM factories")]:
-        tp = ac_templates(c, fac)
+        tp = ac_templates(c, fac, team)
         if tp:
             m2t = pm._match_all(c, fac)
             mids |= {m for m, t in m2t.items() if t in tp}
@@ -897,8 +1112,8 @@ def ac_scope_ids(c):
                 jids.add(d["id"])
         elif f.ok(d):
             jids.add(d["id"])
-    _ACS.update(t=_time.time(), v=(jids, mids))
-    return _ACS["v"]
+    _ACS[team] = (_time.time(), (jids, mids))
+    return _ACS[team][1]
 
 
 _CES = {"t": 0.0, "v": None}
@@ -911,7 +1126,7 @@ def ce_scope_ids(c):
     PM checklist has an electrical point."""
     if _CES["v"] is not None and _time.time() - _CES["t"] < 60:
         return _CES["v"]
-    f, a = CeFilter(c), AcFilter(c)
+    f, a = CeFilter(c), AcFilter(c, None)
     mids = set()
     for fac in [r["id"] for r in c.execute("SELECT id FROM factories")]:
         tids = {r["tid"] for r in c.execute(
@@ -948,9 +1163,14 @@ def install_ac_scope(app):
             u = user_from(request)
         except Exception:
             return await call_next(request)
-        uu = as_ac(request, u)
+        try:
+            uu = as_ac(request, u)
+        except HTTPException as ex:
+            from fastapi.responses import JSONResponse
+            return JSONResponse({"detail": ex.detail}, status_code=ex.status_code)
         if is_ac_planner(uu):
-            _ids = ac_scope_ids
+            _t = svc_team(uu)
+            _ids = lambda c: ac_scope_ids(c, _t)       # b694: Air-con or IT
         elif is_ce_planner(uu):                    # b670: ⚡ Elec-Plan › Dashboard
             _ids = ce_scope_ids
         else:
@@ -1015,3 +1235,78 @@ async def ac_assets(req: Request):
                             "freq": [pm.FREQ_LABEL.get(f, f) for f in sorted((fq.get(m["id"]) or {}).get("freqs", []), key=lambda f: ["weekly", "monthly", "q3m", "m6", "yearly"].index(f) if f in ("weekly", "monthly", "q3m", "m6", "yearly") else 9)],
                             "status": st, "why": why})
     return {"rows": out}
+
+
+# ── b691: Users › Technician teams — who is in which team, ticked in one matrix ─────────
+def _tech_groups(c):
+    """One row per PERSON: a login account and the person records filed under it with the
+    same name are one technician (auum the login + auum the person)."""
+    rows = [dict(r) for r in c.execute(
+        """SELECT u.id, u.name, u.username, COALESCE(u.can_login,1) can_login, u.login_id,
+                  u.factory_id, f.code fcode, COALESCE(u.team,'') team, COALESCE(u.teams,'') teams
+             FROM users u LEFT JOIN factories f ON f.id=u.factory_id
+            WHERE u.role='technician' AND u.active=1""")]
+    by = {r["id"]: r for r in rows}
+    groups, seen = [], set()
+    for r in sorted(rows, key=lambda x: (x["can_login"] == 0, x["id"])):
+        if r["id"] in seen:
+            continue
+        nm = (r["name"] or r["username"] or "").strip().lower()
+        ids = [r["id"]]
+        for o in rows:
+            if o["id"] in seen or o["id"] == r["id"]:
+                continue
+            on = (o["name"] or o["username"] or "").strip().lower()
+            if on == nm and (o.get("login_id") == r["id"] or r.get("login_id") == o["id"]
+                             or o.get("login_id") == r.get("login_id") and o.get("login_id")):
+                ids.append(o["id"])
+        seen |= set(ids)
+        mem = [by[i] for i in ids]
+        # b692: a name with no phone login behind it can be given no work — leave it out
+        if all(m["can_login"] == 0 and not m.get("login_id") for m in mem):
+            continue
+        codes = set()
+        for m in mem:
+            codes |= teams_of(m)
+        fac = next((m["fcode"] for m in mem if m["fcode"]), "")
+        fid = next((m["factory_id"] for m in mem if m["factory_id"]), None)
+        # b693: which records the row stands for — the phone login(s) it reaches
+        _ph = sorted({by[m["login_id"]]["username"] for m in mem if m.get("login_id") in by}
+                     | {m["username"] for m in mem if m["can_login"] != 0})
+        groups.append({"key": min(ids), "ids": sorted(ids), "name": (r["name"] or r["username"] or "").strip(),
+                       "phones": _ph,
+                       "plant": fac, "factory_id": fid, "teams": sorted(codes, key=TEAM_CODES.index)})
+    groups.sort(key=lambda g: (g["plant"] or "~", g["name"].lower()))
+    return groups
+
+
+@router.get("/tech-teams")
+async def tech_teams(req: Request):
+    u = require_role(req, "admin", "planner", "manager", "engcenter")
+    with closing(db()) as c:
+        ensure_teams(c)
+        return {"codes": list(TEAM_CODES), "rows": _tech_groups(c), "edit": u.get("role") == "admin"}
+
+
+@router.post("/tech-teams")
+async def tech_teams_save(req: Request):
+    """{ids:[...], teams:["M","AC",...]} — one technician (all his records)."""
+    u = require_role(req, "admin")
+    b = await req.json()
+    ids = [int(x) for x in (b.get("ids") or []) if str(x).isdigit()]
+    codes = [x for x in (b.get("teams") or []) if x in TEAM_CODES]
+    if not ids:
+        raise HTTPException(400, "no technician")
+    val = ",".join(sorted(set(codes), key=TEAM_CODES.index))
+    with closing(db()) as c:
+        ensure_teams(c)
+        ph = ",".join("?" * len(ids))
+        n = c.execute("SELECT COUNT(*) n FROM users WHERE role='technician' AND id IN (%s)" % ph, ids).fetchone()["n"]
+        if n != len(ids):
+            raise HTTPException(400, "not technicians")
+        c.execute("UPDATE users SET teams=?, team=? WHERE id IN (%s)" % ph,
+                  [val, primary_team(set(codes))] + ids)
+        c.commit()
+    import logging as _lg; _lg.getLogger("cmms").info("[teams] %s -> %r by %s", ids, val, u.get("username"))
+    _CES.update(t=0.0)
+    return {"ok": True, "teams": val.split(",") if val else [], "team": primary_team(set(codes))}

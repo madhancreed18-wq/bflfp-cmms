@@ -1,6 +1,158 @@
 # Changelog — BFLFP CMMS
 All notable changes. Format: version · date · changes. Newest on top.
 
+## CMMS b710 — 2026-12-24 (Department menus named, not "Jobs 👁 view only")
+- A planner's view-only menu items now read as the department: **🔧 Mech-Plan**, **⚡ Elec-Plan**, **❄️ Air-Con Plan**, **💻 IT-Plan** (was "Jobs 👁 view only" three times). Mech-Plan gets its 🔧 icon everywhere, like the other three.
+- Files: static/index.html, static/sw.js.
+
+## CMMS b709 — 2026-12-24 (Departments: full on your own, view only on the others)
+- One fixed rule for every **planner**, across the four departments — Mechanical (Mech-Plan), Electrical (⚡ Elec-Plan), Air-con (❄️ Air-Con Plan), IT (💻 IT-Plan):
+  - **Full** on your own team's department (plant planner = Mechanical, Central Electrical = Electrical, AC = Air-con, IT = IT).
+  - Every **other** department gets one menu item, **"Jobs 👁 view only"**: the list, and a job can be opened and read. A grey "View only" bar says so. Assign, approve, plan, cancel, change department and the assign board are refused — in the page before anything is sent, and on the server.
+  - The other departments' Planning / PM / CM / Dashboard / Reports stay hidden.
+- **hor** (`hor`, BFL) gets **Mechanical + Air-con** in full on one login (set once on start-up: users.teams = 'M,AC'). `hor2` is left as it is.
+- Jobs that belong to two departments today (a PM with electrical points, other / unknown corrective work) stay changeable by both, as before.
+- Admin and Engineering Center keep everything; technicians and managers are unchanged.
+- Server: `/api/me` returns `depts`; the ?mech / ?ce / ?ac / ?it switches work for planners (GET only for a department that is not theirs); job changes (PATCH job, plan, department, reissue, KPI exclude, "seen it") and the assign board check the job's department.
+- Files: server/elec.py, server/jobs.py, server/teams.py, server/auth.py, static/index.html, static/sw.js. **Restart the server.**
+
+## CMMS b708 — 2026-12-23 (Dashboard: rank machines by jobs / repair hours / total hours; ⑥ problem type; ⑦ data checks)
+- **⑤ Machines with the most issues** has **Rank by: Jobs · Repair hours · Total hours**.
+  - *Repair hours* = hands-on time from the job timers (overlapping timers counted once) — where technicians spend their time.
+  - *Total hours* = report → closed, including waiting; open jobs count up to now — what is stuck waiting.
+  - **Suspect timers**: a job with more than 12 h hands-on is left out of the repair-hours ranking and named in a yellow note (click to open it).
+- **New ⑥ What goes wrong — problem type**: CM + BD jobs by the problem type picked when raising the job, top 8 + the rest; warns when "Other" / none is 30 % or more. Click a row for its jobs.
+- **New ⑦ Can we trust these numbers?**: jobs with no machine, problem type "Other", suspect timers, CM / BD open 7+ days (oldest named), no problem written, closed with nothing written for what was done. Red / amber when there is something to fix, green ✓ at zero; click a box for the jobs.
+- All follow the **Machines** drop-down and the dates at the top (same jobs as the Corrective closed ring). One pop-up for all: summary (jobs, BD, CM, still open, hands-on repair, average report → done, repeats), then each job with hands-on time and report → closed; machine column when the list spans machines.
+- **③ Breakdown Pareto** grows with the card beside it and stays centred (Top 15 no longer leaves it small at the top).
+- Server: `GET /api/kpi/cmtop?d_from&d_to&crit` (plain def, runs beside other requests).
+- Files: server/kpi.py, static/index.html, static/sw.js. **Restart the server.**
+
+## CMMS b707 — 2026-12-23 (Breakdown loss: × 10,000, target below 1)
+- The **Breakdown (BD) loss** ring is now BD hours ÷ (machines × 24 h × working days) **× 10,000** (BD hours per 10,000 machine-hours), was × 100,000 (b697). Shown with 2 decimals.
+- Target **below 1** — the same level as the old "below 10 per 100,000". Green under target, red over.
+- Fix: the BD loss number showed a **%** sign (e.g. "2466.3%") although it is a rate per 10,000 h, not a percent.
+- Files: static/index.html, static/sw.js.
+
+## CMMS b706 — 2026-12-23 (Users: Replace with new person)
+- New **⇄ Replace with new person** button on a user. A new user is made with the same role, plant, department, team, week hours and plant permissions; the old user is **switched off and signed out**, and **all their history keeps their name** (finished jobs, time logs, signatures, events — nothing is renamed or moved).
+- From **today** on, the new person takes the old one's place: open (not finished) jobs they lead or help on, team places today and later, open electrical PM, lent work today and later. Each moved job gets a history line "kanya replaced by …".
+- A login account can **keep its username** (and password, or set a new one) so a phone signed in with it carries on — the old row is renamed `<login>.old<id>`; or the new person gets their own login. People signing in through the account can be switched off and handed over in the same step (ticked by default).
+- Server: `POST /api/admin/users/{id}/replace`; the delete preview also returns `behind` and `teams_ahead`.
+- Files: server/admin.py, static/index.html, static/sw.js. **Restart the server.**
+
+## CMMS b705 — 2026-12-23 (Delete user: shows what will move before it moves)
+- The **Delete** dialog now counts, before anything changes: open jobs they lead (and how many on Hold), finished jobs they led, jobs they helped on / reported / approved, time logs, signatures, history lines and messages, team places, and people signing in with the account.
+- When there is past history, a warning says it will show the new name in old reports, with a **Switch off instead** button (deactivates and signs the account out everywhere; history keeps their name).
+- Server: `GET /api/admin/users/{id}/delete-preview`.
+- Files: server/admin.py, static/index.html, static/sw.js. **Restart the server.**
+
+## CMMS b704 — 2026-12-23 (Assign board: paused work can be handed to another crew)
+- **Bug:** when a technician left, the planner dragged their jobs to other crews and saved — but on reopening the day the old technician's column and some of the jobs were back. Those were jobs the technician had **started and put on Hold**: the board allowed the drag, the save silently kept them on the old person ("already started, left with its crew"), and the board rebuilds a column for every technician who still has work.
+- Now a job on **Hold or Rework** that the planner drags onto a crew with a different lead is **handed over**: the new lead takes it, status / started time / history stay as they are, and the new lead resumes it from Hold. They get the "new work in your plan" notice. The save message says how many were handed over.
+- Work actually in progress (timer running) is still never moved.
+- Files: server/teams.py, static/index.html, static/sw.js. **Restart the server.**
+
+## CMMS b703 — 2026-12-23 (Dashboard: top machines by CM + BD, with a pop-up per machine; ⑤ age and ④ calendar removed)
+- Removed from the analysis panel: **⑤ Open CM / BD by age** and **④ Calendar — PM done on time % per day**.
+- New **⑤ Machines with the most issues — top 10 / 15** (beside ③ Breakdown Pareto): one bar per machine, BD red + CM orange, total, how often it had an issue ("every 4 days") and how many are still open; a line saying what share of all CM + BD jobs these machines are. It follows the **Machines** drop-down (A / B / C / A & B / All jobs) and the dates at the top — the same jobs as the Corrective closed ring.
+- Click a machine → **pop-up** with its jobs in the period: jobs / BD / CM / still open / average time to fix (report → done) / repeat problems, then every job with problem, what was done, time to fix, status and lead. "↻ repeat" marks the same problem (same wording) more than once. Click a row to open the job; **Machine history →** opens the asset history page. Close with ✕, Esc or a click outside.
+- Server: `/api/kpi/cmjobs` returns `top` (15 machines with the most CM + BD jobs, same criticality and search filter as the list).
+- Files: server/kpi.py, static/index.html, static/sw.js. **Restart the server.**
+
+## CMMS b702 — 2026-12-23 (LINE button: official LINE icon)
+- The Packing dashboard's LINE button and the LINE message preview title show LINE's official icon file `static/line-icon.png` (unaltered) instead of the drawn chat bubble.
+- Changed: `static/fg.html`, `static/sw.js`; new `static/line-icon.png`. Previous files in `Claude outputs/b702-backup`.
+
+## CMMS b701 — 2026-12-23 (Packing dashboard: LINE message preview with copy as image)
+- Packing dashboard: the "updates every minute" status moved next to the page title.
+- New LINE button (next to PDF / Print) opens the daily LINE packing report card exactly as the LINE OA sends it, for any production day — ‹ › or pick a date (today's unfinished day is marked). 📋 Copy image copies a sharp picture of the card only (paste into LINE with Ctrl+V; needs the https link, else it downloads), ⬇ Download saves the PNG, 📤 Share opens the phone share sheet. Nothing is sent and no LINE message is counted.
+- New read-only `GET /api/line/report/card?d=` for any FG user who can view the dashboard (their current plant); the admin preview in System settings is unchanged.
+- Changed: `server/linebot.py`, `static/fg.html`, `static/sw.js`. Previous files in `Claude outputs/b701-backup`.
+
+## CMMS b700 — 2026-12-23 (LINE daily packing report: copy / download / share the preview as a picture)
+- System settings › LINE › Daily packing report: under Preview, three new buttons — 📋 Copy image (paste into a LINE chat with Ctrl+V; needs the https link), ⬇ Download image (PNG) and 📤 Share (phone share sheet → LINE). For sending the report by hand while the LINE OA monthly message quota is used up; nothing is sent by the server and no LINE message is counted.
+- Changed: `static/index.html`, `static/sw.js`. Previous files in `Claude outputs/b700-backup`.
+
+## CMMS b699 — 2026-12-23 (Packing bins from the middleware only; bin cards in Report mode too)
+- Report mode of the Packing dashboard now shows the same storage tank (BG23–BG46) and buffer tank (PK01–PK06) bin cards as Executive mode, in place of the old "packing bins now" card. Choosing a packing machine in the filter outlines its PK bin.
+- Every bin box has the same size whether it is filled, empty, cleaning or blocked.
+- Time in bin: no more "6 h 60 min"; a state older than 30 days shows its date ("since 22/12/25") instead of hundreds of days.
+- PK01–PK06 now come from the middleware only: new `pk_source` in `data/autoroute.json` (default "middleware"). A push from the Auto Route PC (autoroute-push.ps1) is accepted but no longer used; set `"pk_source": "autoroute"` to go back.
+- Changed: `server/autoroute.py`, `static/fg.html`, `static/sw.js`. Previous files in `Claude outputs/b699-backup`.
+
+## CMMS b698 — 2026-12-23 (Packing dashboard: Report / Executive switch, all 30 packing bins from the middleware)
+- Packing dashboard (BFLPC): a **รายงาน / ผู้บริหาร (Report / Executive)** switch at the top right. Report is the page as before. Executive is a management view of all 30 packing bins, refreshed every 5 s: storage stock (t, against 24 h ago), storage bins in use, packing lines fed, items needing attention; stock by product; storage use by set; packing line status; the attention list (blocked bins, product in a storage bin over 36 h, a PK bin feeding a line empty over 30 min); then every bin — BG23–BG46 by set with product, lot, kg, time in bin and fill bar, and PK01–PK06 with their machines. The choice is remembered per browser; the switch only shows where the data exists.
+- Data: `tools/middleware-push.ps1` on the middleware server now also sends every bin's latest `pk_bin_log` row (status, product, lot, kg, since) and the storage kg 24 h ago, in the same push. Its SQL login needs SELECT on `dbo.pk_bins` too. The PK01–PK06 card keeps working as before.
+- New `GET /api/autoroute/overview`; limits `aging_hours` (36) and `pk_empty_minutes` (30) in `data/autoroute.json`. The fill bar shows when `pk_bins.capacity_kg` is set.
+- Changed: `server/autoroute.py`, `static/fg.html`, `static/sw.js`, `tools/middleware-push.ps1`. Previous files in `Claude outputs/b698-backup`.
+
+## CMMS b697 — 2026-12-23 (Breakdown loss: × 100,000, target below 10)
+- Breakdown (BD) loss ring: BD hours ÷ (machines × 24 h × working days) × 100,000 (BD hours per 100,000 machine-hours, 1 decimal) instead of × 100 %. Target below 10 (green / ✓ under 10). The ring arc is full at 20 so the target sits half way. stdRing takes unit / arcMax.
+
+## CMMS b696 — 2026-12-22 (Breakdown Pareto: machine names, click → breakdown history)
+- ③ Breakdown Pareto: each column is labelled with the machine code and its name (shortened, full name in the hover card).
+- Clicking a column, bar or label opens that machine's breakdown history (the same view as Top 5 breakdown assets). The pareto rows carry the machine id (kpi.py).
+
+## CMMS b695 — 2026-12-22 (Move job: technicians filed under all plants can be chosen)
+- ⇄ Move job listed only accounts filed under the plant being viewed, so a technician filed under ALL plants (toey, raja, the Central Electrical logins) was missing from 'Move it to' (and his name blank under 'Move the job away from'). The technician list now adds the plant's technicians from bootstrap techs (all-plant accounts included).
+
+## CMMS b694 — 2026-12-22 (💻 IT-Plan: the IT team works like Air-con)
+- Service teams generalised (elec.SVC): Air-con (Air Conditioning, Utility) and now IT (department IT). Each has its own planner (users.team = 'IT'), board (crews under -(2000+plant)), menu, dashboard and lists; ?it=1 is the admin's view (as_ac).
+- Department IT on a CM / BD: off a crew that is not ticked IT (not started), IT planners told; started → the crew finishes. Mechanical (and Central Electrical) lists, boards and calendars leave IT work out, like air-con work.
+- Menus: 💻 IT-Plan beside ❄️ Air-Con Plan for admin (Jobs · Project · Planning · CM Plan · PM plan · Assigned jobs · Dashboard · Reports); an IT planner gets only that menu. User editor: Team → 💻 IT team.
+- IT technicians = ticked IT in Users › Technician teams (b691). Tested on a copy: แกรน ticked IT is the BFLPC IT crew; a plant job made IT went back to Reported for the IT team.
+
+## CMMS b693 — 2026-12-22 (Technician teams: each row says which phone and records it is)
+- Under each name: 📱 the phone login(s) the person signs in with, and the record numbers the row stands for (e.g. madhan — 📱 tech5 · #179, #181), so a name seen twice shows why.
+
+## CMMS b692 — 2026-12-22 (Technician teams: only people who can get work; banded rows)
+- A person record with no phone login behind it (no work can reach it — Frong, Jack, Riw today) is left out of the matrix.
+- Rows are banded white / light blue-grey like an Excel table, restarting under each plant; plant headings dark.
+
+## CMMS b691 — 2026-12-22 (a technician in several teams: Users › Technician teams)
+- New users.teams (M plant crew / CE Central Electrical / AC air-con / IT / AU automation), filled once from users.team (CE → CE, AC → AC, everyone else → plant crew). users.team stays the primary team and is kept in step.
+- Users › Technician teams (admin): one row per person (a login and the person records under it with the same name), plant filter, search, counts per team; a tick saves at once (POST /api/elec/tech-teams).
+- Air-con / Central Electrical ticks put the technician on that team's board and let it be given that team's work (ce_ids / ac_ids); a technician ticked Central Electrical answers electrical PM points and uses the electrical PM pages (is_ce, ISCE).
+- Plant crew tick = on the plant's Assigned jobs board (plant board lists plant crew only).
+- IT / Automation ticks: when assigning a job whose Department is IT / Automation (or Air-con, Electrical), the ticked technicians are listed first and marked ✓.
+- b690 refined: a job does not leave a central technician who is ticked plant crew as well.
+- The user editor's single Team choice writes teams too (keeps IT / Automation ticks).
+
+## CMMS b690 — 2026-12-22 (Department back to the plant takes the job off the central technician)
+- A CM / BD that a Central Electrical or Air-con technician has, changed to a plant department (Mechanical, Automation, IT, Civil): not started → taken off that technician (back to Reported, no lead, no board), the technician is told it is no longer his, and the plant planners of that plant are told there is a job to assign. Already started → the central technician finishes it; the plant planners are told it is in progress.
+- "Other" still moves nobody (shared by both teams). Same rule the other way as before (b657 Electrical, b664 Air-con / Utility).
+- Tested on a copy of the 21 Dec backup: Assigned → Mechanical released (HRM-2612-009); → Other unchanged; started (Hold) → IT kept with a notice; a plant technician's job → Mechanical unchanged.
+
+## CMMS b689 — 2026-12-22 (Machines drop-down: C only)
+- The dashboard's **Machines** drop-down has **C only** (A only · B only · C only · A & B · All jobs). It works on the analysis charts and on the PM compliance and Corrective closed rings, and "open the list" opens on C machines.
+- Server: `/api/kpi/analysis?crit=C` and `/api/kpi?rcrit=C`.
+- Files: server/kpi.py, static/index.html, static/sw.js. **Restart the server.**
+
+## CMMS b688 — 2026-12-22 (PM compliance and Corrective closed rings follow the Machines drop-down)
+- The **Machines** drop-down (A only / B only / A & B / All jobs) now also sets the **PM compliance** and **Corrective closed** rings: percent and counts are for jobs on machines of that rank. Each ring shows a yellow tag saying which (e.g. "A & B machines"). "All jobs" = every job, including jobs with no machine — the same figures as before.
+- "Open the list" under those two rings opens on the same machines (A & B is a new list filter).
+- Breakdown (BD) loss % and Machine availability are unchanged (they keep the BD: A machines / All switch). The Report PDF is unchanged (all jobs).
+- Server: `/api/kpi?rcrit=A|B|AB|ALL` (default ALL); `/api/kpi/pmjobs` and `/api/kpi/cmjobs` accept `crit=AB`.
+- Files: server/kpi.py, static/index.html, static/sw.js. **Restart the server.**
+
+## CMMS b687 — 2026-12-22 (Dashboard: two analysis charts and the PM-vs-repair card removed; Show works on Ⓐ)
+- Removed from the dashboard: **Ⓑ Planned vs reactive work**, **Ⓒ Machine by machine**, and the **PM done vs corrective work (CM + BD)** card (last week / this week / 12-week trend / "PM that did not hold"). Their code is left in place, unused.
+- **Show** in the analysis panel now has **All** (default) and filters Ⓐ: All = PM, CM and BD lines; PM / CM / BD = that line only (it changed nothing on Ⓐ before). The month charts (① running total / ② weekly / daily, ④ calendar) show one kind at a time — PM when All is picked.
+- Files: static/index.html, static/sw.js.
+
+## FG Stock b686 — 2026-12-22 (Slip print: choose A6 or A4)
+- The print confirm dialog for pallet slips has a **paper size** choice: **A6** (148 × 105 mm, as before) or **A4** (the slip enlarged on the top half of an A4 portrait sheet with a cut line, the same layout as the split-slip print). Each PC remembers its last choice.
+- Works for every slip print: Packing, Pallet slips, the slip preview, and the old-stock labels from b685.
+- `static/fg.html`, `static/sw.js`.
+
+## FG Stock b685 — 2026-12-22 (FG team can print QR labels for old-stock pallets)
+- Slips made from the old Access stock (ยอดยกมา, src `access`) could not be printed at all (b515). The warehouse needs a label for an old-stock pallet, e.g. when the same lot is packed again (lot 261021118-PC).
+- Now the **FG team** (receiver, issuer, checker, admin) can print them from the slip preview, the Packing register and Pallet slips. The slip shows a **"ยอดยกมา / OLD STOCK"** box in the header. The print is logged like any slip; a second print is a REPRINT that needs a reason.
+- Packing-only users still can't print old-stock slips (they get a message that only the FG team can). Packing slips are unchanged.
+- Scanning the label to issue works as before: an old-stock pallet issues from the lot balance.
+- `server/fg.py` (`FG_OLD_PRINT`, `_print_ctx`), `static/fg.html`, `static/sw.js`.
+
 ## CMMS b684 — 2026-12-19 (Assign-work board: the hover card says which machine and what is wrong)
 - Resting the mouse on a card on the Assign-work board now shows, above the tag explanations:
   🏭 Machine — code · name; 📍 Location — floor · line · department · group.

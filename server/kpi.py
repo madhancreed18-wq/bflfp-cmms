@@ -104,7 +104,7 @@ def _minutes(a, b):
 
 
 @router.get("/kpi")
-async def kpi(req: Request, d_from: str = "", d_to: str = "", crit: str = "A"):
+async def kpi(req: Request, d_from: str = "", d_to: str = "", crit: str = "A", rcrit: str = "ALL"):
     u = user_from(req)
     # b621: breakdown figures (MTTR, MTBF, down per BD, availability, BD downtime and
     # count, BD loss) are counted on Rank A machines only, on all three plants — the
@@ -113,6 +113,13 @@ async def kpi(req: Request, d_from: str = "", d_to: str = "", crit: str = "A"):
     _crit = "all" if str(crit).strip().lower() == "all" else "A"
     _cok = (lambda m: True) if _crit == "all" else \
         (lambda m: str((m or {}).get("criticality") or "").strip().upper() == "A")
+    # b688: rcrit = the dashboard's Machines drop-down (A · B · AB · ALL). It scopes the
+    # PM compliance and Corrective closed rings only. ALL = every job, the old behaviour,
+    # including jobs with no machine attached; A / B / AB need a machine of that rank.
+    _rc = str(rcrit or "ALL").strip().upper()
+    _rc = _rc if _rc in ("A", "B", "C", "AB") else "ALL"
+    RC = "" if _rc == "ALL" else (" AND UPPER(TRIM(COALESCE(m.criticality,''))) IN (%s) "
+                                  % ",".join("'%s'" % x for x in _rc))
     d_to = d_to or today()
     d_from = d_from or (date.fromisoformat(d_to) - timedelta(days=6)).isoformat()
     _nowts = now()                       # an open breakdown is still down, right now
@@ -574,7 +581,7 @@ async def kpi(req: Request, d_from: str = "", d_to: str = "", crit: str = "A"):
               FROM jobs j LEFT JOIN machines m ON m.id=j.machine_id
               WHERE j.jobtype='PM'
               AND j.due_date IS NOT NULL AND j.due_date != ''
-              AND j.status NOT IN """ + VOID_SQL + NOTKPI_J + FJ + """
+              AND j.status NOT IN """ + VOID_SQL + NOTKPI_J + FJ + RC + """
               AND ((j.due_date >= ? AND j.due_date <= ?)
                    OR (j.due_date < ? AND j.status NOT IN ('Done','Rejected','Cancelled')))""",
               (_fac_id, d_from, d_to, d_from)).fetchone()
@@ -611,8 +618,9 @@ async def kpi(req: Request, d_from: str = "", d_to: str = "", crit: str = "A"):
         # twice and finally accepted closes as "done" exactly like one that was right
         # the first time. rework_count is never reset, so the fact survives the job's
         # own history — which is what makes the figure worth reporting a month later.
-        _oc_raw = {}
-        for r in c.execute("SELECT j.jobtype jt, COUNT(*) total, "
+        _oc_raw, _oc_rc = {}, {}
+        for _rcq, _dst in (("", _oc_raw), (RC, _oc_rc)) if RC else (("", _oc_raw),):
+          for r in c.execute("SELECT j.jobtype jt, COUNT(*) total, "
                            "SUM(CASE WHEN j.status IN ('Done','ServiceCompleted') "
                            "THEN 1 ELSE 0 END) done, "
                            "SUM(CASE WHEN j.status IN ('Done','ServiceCompleted') "
@@ -620,18 +628,22 @@ async def kpi(req: Request, d_from: str = "", d_to: str = "", crit: str = "A"):
                            "FROM jobs j LEFT JOIN machines m ON m.id=j.machine_id "
                            "WHERE j.created_at >= ? AND j.created_at <= ? "
                            "AND j.status NOT IN " + VOID_SQL + NOTKPI_J + FJ +
-                           " GROUP BY j.jobtype", (f0, t1, _fac_id)):
-            _oc_raw[r["jt"]] = (r["total"], int(r["done"] or 0), int(r["back"] or 0))
+                           _rcq + " GROUP BY j.jobtype", (f0, t1, _fac_id)):
+            _dst[r["jt"]] = (r["total"], int(r["done"] or 0), int(r["back"] or 0))
+        if not RC:
+            _oc_rc = _oc_raw
 
-        def _oc(*types):
-            g = lambda i: sum(_oc_raw.get(k, (0, 0, 0))[i] for k in types)
+        def _oc(*types, src=None):
+            src = _oc_raw if src is None else src
+            g = lambda i: sum(src.get(k, (0, 0, 0))[i] for k in types)
             tt, dd, bk = g(0), g(1), g(2)
             return {"total": tt, "done": dd, "open": tt - dd, "back": bk,
                     # first time right: of what was CLOSED, how much was never returned
                     "ftr": round((dd - bk) / dd * 100, 1) if dd else None,
                     "pct": round(dd / tt * 100, 1) if tt else None}
 
-        open_done = {"cm": _oc("CM", "BD"), "pm": _oc("PM"),
+        # cm / pm follow the Machines drop-down (b688); by_type (the BD ring) does not
+        open_done = {"cm": _oc("CM", "BD", src=_oc_rc), "pm": _oc("PM", src=_oc_rc), "ring_crit": _rc,
                      "by_type": {k: _oc(k) for k in sorted(_oc_raw)}}
 
         # ── Work that is not on an asset ──────────────────────────────────────────
@@ -1489,7 +1501,7 @@ _CRIT_ORD = "CASE crit WHEN 'A' THEN 0 WHEN 'B' THEN 1 WHEN 'C' THEN 2 ELSE 3 EN
 
 def _crit_arg(crit):
     crit = (crit or "").strip().upper()
-    return crit if crit in ("A", "B", "C", "-") else ""
+    return crit if crit in ("A", "B", "C", "-", "AB") else ""
 
 
 def _list_filters(crit, q, fields):
@@ -1498,6 +1510,8 @@ def _list_filters(crit, q, fields):
     crit = _crit_arg(crit)
     if crit == "-":
         w.append("crit NOT IN ('A','B','C')")
+    elif crit == "AB":                       # b688: the dashboard's "A & B"
+        w.append("crit IN ('A','B')")
     elif crit:
         w.append("crit=?")
         a.append(crit)
@@ -1864,11 +1878,147 @@ async def kpi_cm_jobs(req: Request, d_from: str = "", d_to: str = "",
         crit_stats = _crit_stats(c, base, args, "v='closed'", "1=1")
         no_machine = c.execute("SELECT COUNT(*) n FROM (%s) WHERE machine_id IS NULL" % base,
                                args).fetchone()["n"]
+        # b703: the machines behind the ring — most CM / BD jobs first, same filter
+        # (criticality + search) as the counts, whole period, top 15.
+        top = [dict(r) for r in c.execute(
+            "SELECT machine_id, mcode, mname, crit, COUNT(*) n,"
+            " SUM(CASE WHEN jobtype='CM' THEN 1 ELSE 0 END) cm,"
+            " SUM(CASE WHEN jobtype='BD' THEN 1 ELSE 0 END) bd,"
+            " SUM(CASE WHEN v='open' THEN 1 ELSE 0 END) open, MAX(created_at) last"
+            " FROM (%s)%s%s machine_id IS NOT NULL"
+            " GROUP BY machine_id ORDER BY n DESC, bd DESC, mcode LIMIT 15"
+            % (base, counts_where, " AND" if counts_where else " WHERE"), args + fa[:n_cw])]
     for r in rows:
         r["done"] = r["v"] == "closed"
     return {"from": d_from, "to": d_to, "total": total, "page": page, "per": per,
             "pages": max(1, -(-total // per)), "jobs": rows, "counts": counts,
-            "crit_stats": crit_stats, "no_machine": no_machine}
+            "crit_stats": crit_stats, "no_machine": no_machine, "top": top}
+
+
+@router.get("/kpi/cmtop")
+def kpi_cm_top(req: Request, d_from: str = "", d_to: str = "", crit: str = ""):
+    """b708 — everything the dashboard's ⑤ ⑥ ⑦ cards need, in one call (plain def: the
+    timer arithmetic runs beside other requests, never in front of them).
+
+    The jobs are the corrective ring's jobs: CM + BD raised in the window, same plant,
+    same Machines drop-down. Per job it adds hands-on repair hours (the union of its
+    timer segments — two technicians on the same 30 min count 30 min) and elapsed hours
+    (report → closed; still-open jobs run to now).
+
+      machines  per machine: jobs, BD / CM, open, repair h and elapsed h split BD / CM
+      jobs      the compact job list, so every pop-up (a machine, a problem type, a data
+                check) filters it in the browser — no second trip, no mismatch
+      suspect   jobs with more than SUSPECT_H hands-on hours — almost always a timer left
+                running; left out of the repair-hours ranking until someone checks them
+      dq        data-quality counts for ⑦
+    """
+    SUSPECT_H = 12
+    u = user_from(req)
+    fac = u.get("active_factory") or u.get("factory_id")
+    d_to = d_to or today()
+    d_from = d_from or (date.fromisoformat(d_to) - timedelta(days=29)).isoformat()
+    f0, t1 = d_from + " 00:00:00", d_to + " 23:59:59"
+    base = ("""SELECT j.id, j.jobid, j.jobtype, j.status, j.created_at, j.done_at,
+              COALESCE(j.descr,'') descr, COALESCE(j.problem,'') problem,
+              COALESCE(j.solution,'') solution, COALESCE(j.problem_type,'') ptype, j.machine_id,
+              COALESCE(m.code,'') mcode, COALESCE(m.name, j.asset_text, '') mname,
+              u.name lead_name, COALESCE(m.criticality,'') crit,
+              CASE WHEN j.status='Done' THEN 'closed' ELSE 'open' END v
+              FROM jobs j LEFT JOIN machines m ON m.id=j.machine_id
+                LEFT JOIN users u ON u.id=j.lead_tech
+               WHERE j.jobtype IN ('CM','BD')
+                 AND j.created_at >= ? AND j.created_at <= ?
+                 AND j.status NOT IN """ + VOID_SQL + NOTKPI_J + """
+                 AND COALESCE(m.factory_id,j.factory_id)=?""")
+    args = [f0, t1, fac]
+    w, fa = _list_filters(crit, "", ())
+    where = (" WHERE " + " AND ".join(w)) if w else ""
+    P = lambda s: datetime.fromisoformat(str(s).replace("T", " ")[:19]) if s else None
+    nowdt = P(now())
+    with closing(db()) as c:
+        jobs = [dict(r) for r in c.execute("SELECT * FROM (%s)%s ORDER BY created_at" % (base, where),
+                                           args + fa)]
+        no_machine = c.execute("SELECT COUNT(*) n FROM (%s) WHERE machine_id IS NULL" % base,
+                               args).fetchone()["n"]
+        segs = {}
+        ids = [j["id"] for j in jobs]
+        for i in range(0, len(ids), 500):
+            chunk = ids[i:i + 500]
+            for r in c.execute("SELECT job_id, start, end FROM timelogs WHERE job_id IN (%s)"
+                               " AND start IS NOT NULL AND end IS NOT NULL" % ",".join("?" * len(chunk)),
+                               chunk):
+                try:
+                    a_, b_ = P(r["start"]), P(r["end"])
+                except Exception:
+                    continue
+                if a_ and b_ and b_ > a_:
+                    segs.setdefault(r["job_id"], []).append((a_, b_))
+    def union_h(iv):
+        tot, cs, ce = 0.0, None, None
+        for a_, b_ in sorted(iv):
+            if ce and a_ <= ce:
+                ce = max(ce, b_)
+            else:
+                if ce:
+                    tot += (ce - cs).total_seconds()
+                cs, ce = a_, b_
+        if ce:
+            tot += (ce - cs).total_seconds()
+        return tot / 3600
+    M, suspect = {}, []
+    dq = {"total": len(jobs), "no_machine": no_machine, "other_type": 0, "no_type": 0,
+          "suspect": 0, "open7": 0, "no_problem": 0, "closed_no_action": 0, "closed": 0}
+    for j in jobs:
+        act = round(union_h(segs.get(j["id"], [])), 2)
+        r0, cl = P(j["created_at"]), P(j["done_at"]) if j["v"] == "closed" or j["done_at"] else None
+        el = max(0.0, ((cl or nowdt) - r0).total_seconds() / 3600) if r0 else 0.0
+        j["act_h"], j["el_h"] = act, round(el, 1)
+        j["sus"] = act > SUSPECT_H
+        pt = j["ptype"].strip()
+        j["pother"] = (not pt) or pt.startswith("อื่น") or pt.lower().startswith("other")
+        j["age_d"] = (nowdt - r0).days if r0 else 0
+        if j["sus"]:
+            dq["suspect"] += 1
+            suspect.append({"id": j["id"], "jobid": j["jobid"], "mcode": j["mcode"], "mname": j["mname"],
+                            "act_h": act, "lead_name": j["lead_name"] or ""})
+        if not pt:
+            dq["no_type"] += 1
+        elif j["pother"]:
+            dq["other_type"] += 1
+        if j["v"] == "open" and j["age_d"] >= 7:
+            dq["open7"] += 1
+        if not (j["descr"].strip() or j["problem"].strip()):
+            dq["no_problem"] += 1
+        if j["status"] in ("Done", "ServiceCompleted"):
+            dq["closed"] += 1
+            if not j["solution"].strip():
+                dq["closed_no_action"] += 1
+        if not j["machine_id"]:
+            continue
+        m = M.setdefault(j["machine_id"], {"machine_id": j["machine_id"], "mcode": j["mcode"],
+                                           "mname": j["mname"], "crit": j["crit"], "n": 0, "bd": 0,
+                                           "cm": 0, "open": 0, "act_bd": 0.0, "act_cm": 0.0,
+                                           "el_bd": 0.0, "el_cm": 0.0, "sus": 0})
+        k = "bd" if j["jobtype"] == "BD" else "cm"
+        m["n"] += 1
+        m[k] += 1
+        m["open"] += j["v"] == "open"
+        m["el_" + k] += el
+        if j["sus"]:
+            m["sus"] += 1
+        else:
+            m["act_" + k] += act
+    old = sorted((j for j in jobs if j["v"] == "open" and j["age_d"] >= 7), key=lambda j: j["created_at"])
+    dq["oldest"] = ({"jobid": old[0]["jobid"], "mcode": old[0]["mcode"] or old[0]["mname"],
+                     "status": old[0]["status"], "since": old[0]["created_at"][:10]} if old else None)
+    for m in M.values():
+        for k in ("act_bd", "act_cm", "el_bd", "el_cm"):
+            m[k] = round(m[k], 2)
+    keep = ("id", "jobid", "jobtype", "status", "created_at", "done_at", "descr", "problem",
+            "solution", "ptype", "machine_id", "mcode", "mname", "lead_name", "crit", "v",
+            "act_h", "el_h", "sus", "pother", "age_d")
+    return {"from": d_from, "to": d_to, "suspect_h": SUSPECT_H, "machines": list(M.values()),
+            "jobs": [{k: j[k] for k in keep} for j in jobs], "suspect": suspect, "dq": dq}
 
 
 @router.get("/kpi/techs")
@@ -2450,7 +2600,7 @@ async def kpi_report_extra(req: Request, d_from: str = "", d_to: str = ""):
 #        not done yet is not counted (PM_COUNTS).
 #   CM / BD on the day raised; "completed" = Done or Service completed now.
 #   Void (Cancelled / Rejected) and kpi-excluded jobs are left out.
-# crit: A · B · AB · ALL (ALL also takes jobs with no machine attached).
+# crit: A · B · C · AB · ALL (b689: C added) (ALL also takes jobs with no machine attached).
 # BD time is clock time from the report to the job done — the rings use operating hours,
 # so these hours read higher; the counts are the same.
 @router.get("/kpi/analysis")
@@ -2459,7 +2609,7 @@ async def kpi_analysis(req: Request, crit: str = "A"):
     u = user_from(req)
     fac = u.get("active_factory") or u.get("factory_id")
     crit = (crit or "A").strip().upper()
-    ok = {"A": {"A"}, "B": {"B"}, "AB": {"A", "B"}}.get(crit)        # None = ALL
+    ok = {"A": {"A"}, "B": {"B"}, "C": {"C"}, "AB": {"A", "B"}}.get(crit)        # None = ALL
 
     def run():
         from collections import defaultdict
@@ -2548,7 +2698,7 @@ async def kpi_analysis(req: Request, crit: str = "A"):
             "scatter_from": s3, "scatter_to": e3,
             "scatter": [{"code": mach[i]["code"], "name": mach[i]["name"], "pmd": v["pmd"], "pmo": v["pmo"],
                          "cm": v["cm"], "bd": v["bd"]} for i, v in per.items() if i in mach and v["pmd"] >= 2],
-            "pareto": {m: sorted(({"code": mach[i]["code"], "name": mach[i]["name"], "h": round(h, 1),
+            "pareto": {m: sorted(({"id": i, "code": mach[i]["code"], "name": mach[i]["name"], "h": round(h, 1),   # b696: id → click opens its history
                                    "n": bdn[m][i]} for i, h in bdm[m].items() if i in mach),
                                  key=lambda x: (-x["h"], -x["n"]))[:10] for m in months},
             "ages": ages,

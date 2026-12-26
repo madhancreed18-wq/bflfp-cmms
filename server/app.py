@@ -54,6 +54,13 @@ def create_app():
             _c.commit()
     except Exception as e:
         _log.error("[master] table setup failed: %s", e)
+    try:                                  # b691: users.teams (a technician in several teams)
+        from . import elec as _el
+        with closing(db()) as _c:
+            _el.ensure_teams(_c)
+            _c.commit()
+    except Exception as e:
+        _log.error("[teams] users.teams setup failed: %s", e)
     # b472 audit trail — after the migrations, so every connection sees the final tables
     # (restored b496: it was lost when the FG line of builds replaced app.py)
     from . import audit

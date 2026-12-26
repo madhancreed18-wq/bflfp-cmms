@@ -217,17 +217,23 @@ async def day(req: Request, d: str = ""):
     # b599: the Central Air Conditioning board — its own crews (kept under -(1000 + plant)),
     # AC technicians, and only AC work (AC machines' PM + Air Conditioning corrective work)
     from .elec import as_ac as _asac
-    ac = (not ce) and is_ac_planner(_asac(req, u))
-    tk = -fac if ce else (-(1000 + fac) if ac else fac)
+    _ax = _asac(req, u)
+    ac = (not ce) and is_ac_planner(_ax)
+    from .elec import svc_team as _svt, SVC as _SVC
+    _team = _svt(_ax) if ac else None                 # b694: 'AC' or 'IT'
+    tk = -fac if ce else (-(_SVC[_team][1] + fac) if ac else fac)
     with closing(db()) as c:
         _ensure(c)
         from .elec import ensure_board as _eb0
         _eb0(c)                                  # b433: one-off repairs before the lists are read
+        from .elec import ensure_teams as _ets
+        _ets(c)                                  # b691
         techs = [{"id": r["id"], "name": r["name"], "username": r["username"],
                   "photo": r["photo"] or "", "department": r["department"] or ""}
                  for r in c.execute(
                      "SELECT id,name,username,photo,department FROM users"
                      " WHERE active=1 AND role='technician' AND COALESCE(can_login,1)=0"
+                     " AND (COALESCE(teams,'')='' OR ','||teams||',' LIKE '%,M,%')"   # b691: plant crew only
                      " AND (factory_id=? OR COALESCE(factory_id,0)=0) ORDER BY name", (fac,))]
         # the company phones — technician login accounts this factory's crews sign in with
         logins = [{"id": r["id"], "username": r["username"], "name": r["name"]}
@@ -244,7 +250,7 @@ async def day(req: Request, d: str = ""):
             standalone = ce_ids(c, fac)
         elif ac:
             techs, logins, one_person = [], [], {}
-            standalone = ac_ids(c, fac)
+            standalone = ac_ids(c, fac, _team)
         # An account nobody is attached to IS the technician: the person signs in as
         # themselves and has no separate record (BFLFP: tech2 is Kanya). Without this they
         # could not be picked for a crew, showed as a bare "#4", and their work sat in a
@@ -315,7 +321,7 @@ async def day(req: Request, d: str = ""):
         _pf = CeFilter(c)
         _elst = {r["job_id"]: r["tech"] for r in c.execute(
             "SELECT job_id, tech FROM pm_elec WHERE factory_id=?", (fac,))} if ce else {}
-        _acf = AcFilter(c)                      # b599
+        _acf = AcFilter(c, _team)                # b599 · b694: this team's work, or any service team's
         for j in jobs:
             _isac = _acf.ok(dict(j, factory_id=fac))
             if ac:
@@ -495,9 +501,15 @@ async def save(req: Request):
     from .elec import is_ce_planner, ce_ids          # b417: the Central Electrical board
     from .elec import is_ac_planner, ac_ids          # b599: the Central Air Conditioning board
     ce = bool(b.get("ce")) or is_ce_planner(u)
+    from .elec import depts_of as _dpo, _view_only_msg as _vom      # b709
+    if b.get("ce") and "E" not in _dpo(u):
+        raise HTTPException(403, _vom("E"))
     from .elec import as_ac as _asac
-    ac = (not ce) and is_ac_planner(_asac(req, u))
-    tk = -fac if ce else (-(1000 + fac) if ac else fac)
+    _ax = _asac(req, u)
+    ac = (not ce) and is_ac_planner(_ax)
+    from .elec import svc_team as _svt, SVC as _SVC
+    _team = _svt(_ax) if ac else None                 # b694
+    tk = -fac if ce else (-(_SVC[_team][1] + fac) if ac else fac)
     with closing(db()) as c:
         _ensure(c)
         valid = {r["id"] for r in c.execute(
@@ -509,7 +521,7 @@ async def save(req: Request):
         elif ce:
             valid = {i for i in ce_ids(c, fac)}
         elif ac:
-            valid = {i for i in ac_ids(c, fac)}
+            valid = {i for i in ac_ids(c, fac, _team)}
         _ceset = ce_ids(c)
         from .elec import ensure_board as _eb
         _eb(c)
@@ -870,6 +882,7 @@ async def save(req: Request):
         # as the rule working. Counted here so the message can say what happened.
         n_started = 0
         n_kept_day = 0                  # carried work left on its own day, see below
+        n_handed = 0                    # b704: paused work the planner handed to another crew
         touched = {int(x) for x in (b.get("touched") or []) if str(x).isdigit()}
         c.execute("DELETE FROM plan_lends WHERE factory_id=? AND day=?", (tk, d))
         c.execute("UPDATE plan_days SET lends=1 WHERE factory_id=? AND day=?", (tk, d))
@@ -910,6 +923,30 @@ async def save(req: Request):
                 # the technician whose timer is on it. Once work has begun the crew is
                 # the crew.
                 if job.get("started_at"):
+                    # b704 ── PAUSED WORK CAN BE HANDED OVER ON PURPOSE ──────────────────
+                    # A job on Hold (or sent back for Rework) has been started, but nobody's
+                    # timer is running on it. When the planner deliberately drags it to a
+                    # different crew — a technician left, is off sick, moved plant — it was
+                    # silently kept on the old person, and because the board rebuilds a
+                    # column for every lead that still has work, the departed technician's
+                    # column and those jobs came straight back on the next open.
+                    # Now: dragged (touched) onto a crew with a different lead → the new lead
+                    # takes it over. Status, started_at and its history stay as they are;
+                    # the new lead resumes it from Hold. Work in progress is never moved.
+                    if (job["status"] in ("Hold", "Rework") and jid in touched
+                            and t.get("lead") and job.get("lead_tech") != t["lead"]):
+                        lent = [m for m in extra.get(t["raw"].get(jid, ""), []) if m != t["lead"]]
+                        helpers = ",".join(str(m) for m in dict.fromkeys(base + lent))
+                        c.execute("UPDATE jobs SET lead_tech=?, helpers=?, planned_date=?, planned_at=?,"
+                                  " board=? WHERE id=?",
+                                  (t["lead"], helpers, d, now(), "ce" if ce else "", jid))
+                        set_stage(c, jid)
+                        for m in [t["lead"]] + base + lent:
+                            t.setdefault("new_for", {}).setdefault(m, []).append(jid)
+                        t.setdefault("new", []).append(jid)
+                        n_handed += 1
+                        n_jobs += 1
+                        continue
                     n_started += 1
                     continue
                 # WORK FROM ANOTHER DAY IS ONLY RE-DATED IF THE PLANNER MOVED IT. The board
@@ -1020,7 +1057,7 @@ async def save(req: Request):
             notify_users(who, "📋 งานใหม่ในแผน / New work in your plan",
                          f"{t['name']}{when} · {d} · งานใหม่ {len(jl)} งาน: {names}{more}", "/")
     return {"ok": True, "teams": sum(1 for t in clean if not t.get("auto")), "jobs": n_jobs, "new_jobs": n_new,
-            "kept_own_day": n_kept_day, "unassigned": freed,
+            "kept_own_day": n_kept_day, "unassigned": freed, "handed_over": n_handed,
             "pm_created": made, "already_started": n_started, "no_crew": n_no_tech,
             "no_crew_teams": no_crew_names, "not_saved": not_found[:20], "n_not_saved": len(not_found),
             "renamed": [{"from": a, "to": b_} for a, b_ in renamed],
@@ -1068,9 +1105,14 @@ def _tech_jobs(c, fac, d_from, d_to, open_any, done_day=None, u=None):
         "SELECT id, name, username, COALESCE(can_login,1) cl, photo FROM users"
         " WHERE active=1 AND role='technician' AND (factory_id=? OR COALESCE(factory_id,0)=0) ORDER BY name", (fac,))]
     if u is not None and u.get("role") in ("planner", "manager"):   # b599: AC planner sees AC technicians; plant planners do not
-        from .elec import is_ac_planner, ac_ids
-        _acs, _ac = ac_ids(c, fac), is_ac_planner(u)
-        techs = [t for t in techs if (t["id"] in _acs) == _ac]
+        from .elec import is_ac_planner, ac_ids, svc_team, plant_crew_ids
+        _ac = is_ac_planner(u)
+        if _ac:                                       # b694: Air-con / IT — that team's technicians
+            _acs = ac_ids(c, fac, svc_team(u))
+            techs = [t for t in techs if t["id"] in _acs]
+        else:                                         # plant: not service-only technicians (b691 ticks)
+            _acs, _pc = ac_ids(c, fac, None), plant_crew_ids(c)
+            techs = [t for t in techs if t["id"] not in _acs or t["id"] in _pc]
     where = "j.planned_date BETWEEN ? AND ?"
     args = [d_from, d_to]
     if open_any:
@@ -1274,7 +1316,7 @@ async def tech_now(req: Request):
     with closing(db()) as c:
         techs, by = _tech_jobs(c, fac, t0, t0, 1, done_day=t0, u=_as_ac(req, u))
         from .elec import ac_ids as _aci
-        _acset = _aci(c)                     # b599: AC technicians sign in as themselves — always listed
+        _acset = _aci(c, None, None)         # b599: AC technicians sign in as themselves — always listed (b694: + IT)
         _acself = lambda i: i in _acset      # noqa: E731
         ids = sorted({j["id"] for js in by.values() for j in js})
         segs = {}

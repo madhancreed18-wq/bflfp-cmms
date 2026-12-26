@@ -272,7 +272,9 @@ tr.pkdel td{background:#F1F5F9!important;color:#94A3B8}tr.pkdel td b,tr.pkdel td
 .pkd-f .in{width:auto}.pkd-d{display:flex;gap:6px}.pkd-d .tab{padding:0 12px;font-size:18px}
 .pkd-ch{display:flex;gap:6px;flex-wrap:wrap}.pkd-c{height:40px;border:1px solid #CBD5E1;background:#fff;border-radius:999px;padding:0 14px;font-size:14px;cursor:pointer;white-space:nowrap;font-family:inherit}
 .pkd-c small{color:#64748B}.pkd-c.on{background:#0F172A;border-color:#0F172A;color:#fff;font-weight:700}.pkd-c.on small{color:#CBD5E1}
-.pkd-live{margin-left:auto;height:32px;display:inline-flex;align-items:center;gap:4px;background:#DBEAFE;color:#1E3A8A;border-radius:999px;padding:0 12px;font-size:12.5px;font-weight:600}.pkd-live small{color:#1E3A8A;font-weight:600}
+.pkd h1 .pkd-live{font-size:12.5px;font-weight:600}.pl-ic{width:40px;height:40px;margin:-11px -8px -11px -10px;flex:none;pointer-events:none}.pl-btn{display:inline-flex;align-items:center;gap:6px;border-color:#06C755!important;color:#05A847!important;font-weight:700}.pl-btn:hover{background:#ECFDF3!important}
+.pl-nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0 12px}.pl-nav .tab{padding:0 12px;font-size:18px}.pl-card{display:inline-block;padding:12px;background:#fff}
+.pkd-live{height:32px;display:inline-flex;align-items:center;gap:4px;background:#DBEAFE;color:#1E3A8A;border-radius:999px;padding:0 12px;font-size:12.5px;font-weight:600}.pkd-live small{color:#1E3A8A;font-weight:600}
 .pkd-k{display:grid;grid-template-columns:repeat(7,1fr);gap:12px;margin:12px 0}
 .ldg{border:1px solid #DCE3EC;border-radius:12px;overflow:hidden;margin:0 0 10px;background:#fff}
 .ldg-h{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 12px;background:#E8F1FB;border-bottom:1px solid #DCE3EC}.ldg-h.done{background:#EAF7EE}
@@ -320,6 +322,30 @@ tr.pkdel td{background:#F1F5F9!important;color:#94A3B8}tr.pkdel td b,tr.pkdel td
 .pkb-b .m{font-size:12px;color:#64748B;margin-bottom:6px;min-height:16px}.pkb-b .p{font-weight:700;line-height:1.3;word-break:break-word}
 .pkb-b .d{font-size:12px;color:#475569;margin-top:4px}.pkb-b .idle{color:#94A3B8;font-weight:600}
 @media(max-width:1100px){.pkb-g{grid-template-columns:repeat(3,1fr)}}@media(max-width:640px){.pkb-g{grid-template-columns:repeat(2,1fr)}}
+/* b698 — Packing dashboard: Report / Executive mode */
+.pkd-hd{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}.pkd-hd .ldg-v{flex:none;margin-top:4px}
+.pkd.x .pkd-f,.pkd.x #pkdBins,.pkd.x #pkdB{display:none}.pkd:not(.x) #pkdX{display:none}
+.pkd-x-st,#pkdX .st{font-size:12.5px;font-weight:600;border-radius:999px;padding:2px 10px}#pkdX .st.on{background:#DCFCE7;color:#166534}#pkdX .st.off{background:#FEE2E2;color:#991B1B}#pkdX h2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pkx-bn{margin:12px 0 0;padding:8px 12px;border-radius:8px;background:#FEE2E2;color:#991B1B;font-size:13px}
+.pkx-k{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:12px 0}
+.pkx-r{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:12px;margin-bottom:12px}.pkx-r .card{margin:0;min-width:0}
+.pkx-row{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) 92px;gap:10px;align-items:center;font-size:13px;margin:7px 0}
+.pkx-row .n{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.pkx-row .v{text-align:right;font-variant-numeric:tabular-nums}
+.pkx-tr{height:10px;background:#F1F5F9;border-radius:5px;overflow:hidden}.pkx-tr i{display:block;height:10px;border-radius:5px}
+.pkx-ln{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:10px;font-size:13px;padding:8px 0;border-bottom:1px solid #EEF1F4}.pkx-ln:last-child{border-bottom:0}
+.pkx-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:0}
+.pkx-al{font-size:13px;padding:8px 0;border-bottom:1px solid #EEF1F4}.pkx-al:last-child{border-bottom:0}
+.pkx-st{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}.pkx-set{display:flex;flex-direction:column;gap:6px;min-width:0}
+.pkx-set>.h{font-size:12px;color:#64748B;text-align:center}
+.pkx-b{border:1px solid var(--line);border-top:4px solid #CBD5E1;border-radius:8px;padding:7px 9px;background:#fff;min-width:0;height:104px;overflow:hidden;box-sizing:border-box}.pkx-bf .pkx-b{height:122px}.pkx-b.sel{outline:2px solid #1B75BC}
+.pkx-rep .card{margin:12px 0}
+.pkx-b.FILLED{border-top-color:#16A34A}.pkx-b.CLEANING{border-top-color:#F59E0B}.pkx-b.BLOCKED{border-top-color:#DC2626;background:#FEF2F2}
+.pkx-b .c{font-weight:700;font-size:13px;display:flex;justify-content:space-between;gap:4px}.pkx-b .c small{font-weight:600;color:#64748B;font-size:11px}
+.pkx-b .p{font-size:12px;line-height:1.3;margin-top:2px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
+.pkx-b .d{font-size:11.5px;color:#64748B}.pkx-fb{height:4px;background:#F1F5F9;border-radius:2px;margin-top:5px;overflow:hidden}.pkx-fb i{display:block;height:4px;border-radius:2px;background:#16A34A}
+.pkx-bf{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.pkx-lg{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:#64748B;margin-top:10px}.pkx-lg i{display:inline-block;width:12px;height:4px;margin-right:5px;vertical-align:2px}
+@media(max-width:1100px){.pkx-k{grid-template-columns:repeat(2,1fr)}.pkx-r{grid-template-columns:1fr}.pkx-st{grid-template-columns:repeat(3,minmax(0,1fr))}.pkx-bf{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:1100px){.pkd-k{grid-template-columns:repeat(4,1fr)}.pkd-r{grid-template-columns:1fr}}
 @media(max-width:640px){.pkd-k{grid-template-columns:repeat(2,1fr)}.pkd-sc{grid-template-columns:1fr}.pkd-live{margin-left:0}}
 /* b568 — Lot dashboard */
@@ -958,29 +984,115 @@ function pkdAdd(d,k){const x=new Date(d+'T12:00:00');x.setDate(x.getDate()+k);re
 async function pgPkDash(){
   if(!PKD.d){PKD.d=shDay();PKD.sh=shNow();}
   clearInterval(PKD.timer);PKD.timer=setInterval(()=>{if(PAGE!=='pkdash'){clearInterval(PKD.timer);return;}if(PKD.d===shDay())pkdLoad(true);},60000);
-  $('#app').innerHTML=`<div class="pkd">
-   <h1>${PKB('แดชบอร์ดการบรรจุ','Packing dashboard')}</h1>
-   <p class="sub">${PKB('ใบพาเลทที่ Checker แพคกิ้งสแกนยืนยันแล้ว แยกตามกะ / ล็อต / สินค้า','pallet slips confirmed by the packing checker — by shift, lot and product')}</p>
+  $('#app').innerHTML=`<div class="pkd${PKD.xshow&&PKD.mode==='x'?' x':''}" id="pkdRoot">
+   <div class="pkd-hd"><div>
+   <h1 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">${PKB('แดชบอร์ดการบรรจุ','Packing dashboard')} <span class="pkd-live" id="pkdLive"></span></h1>
+   <p class="sub">${PKB('ใบพาเลทที่ Checker แพคกิ้งสแกนยืนยันแล้ว แยกตามกะ / ล็อต / สินค้า','pallet slips confirmed by the packing checker — by shift, lot and product')}</p></div>
+   <div class="ldg-v noprint" id="pkdMode" role="group" aria-label="View mode" style="${PKD.xshow?'':'display:none'}">
+    <button type="button" data-m="r" onclick="pkdMode('r')">${L('รายงาน','Report')}</button>
+    <button type="button" data-m="x" onclick="pkdMode('x')">${L('ผู้บริหาร','Executive')}</button></div></div>
    <div class="card pkd-f">
     <div><label>${PKB('วันที่ผลิต','production date')}</label><div class="pkd-d"><button class="tab" aria-label="Previous day" onclick="pkdDay(-1)">‹</button><input class="in" type="date" id="pkdD" value="${PKD.d}" max="${shDay()}" onchange="if(this.value){PKD.d=this.value;pkdLoad()}"><button class="tab" aria-label="Next day" onclick="pkdDay(1)">›</button></div></div>
     <div><label>${PKB('กะ','shift')}</label><div class="pkd-ch" id="pkdSh"></div></div>
-    <div><label>${PKB('เครื่องแพค','packing machine')}</label><select class="in" id="pkdM" onchange="PKD.mc=this.value;pkdLoad();pkbDraw()"><option value="">ทั้งหมด (all)</option></select></div>
-    <span class="pkd-live" id="pkdLive"></span>
-    <span class="noprint" style="display:flex;gap:8px"><button class="btn" onclick="pkdPrint()" title="${L('พิมพ์ หรือบันทึกเป็น PDF','Print or save as PDF')}">🖨 ${L('PDF / พิมพ์','PDF / Print')}</button>
+    <div><label>${PKB('เครื่องแพค','packing machine')}</label><select class="in" id="pkdM" onchange="PKD.mc=this.value;pkdLoad();if(PKD.xshow)pkxDraw();else pkbDraw()"><option value="">ทั้งหมด (all)</option></select></div>
+    <span class="noprint" style="display:flex;gap:8px;margin-left:auto"><button class="btn pl-btn" onclick="plOpen()" title="${L('ดูข้อความรายงานประจำวันที่ส่งเข้า LINE และคัดลอกเป็นรูป','See the daily LINE report message and copy it as a picture')}">${PL_ICON} LINE</button><button class="btn" onclick="pkdPrint()" title="${L('พิมพ์ หรือบันทึกเป็น PDF','Print or save as PDF')}">🖨 ${L('PDF / พิมพ์','PDF / Print')}</button>
      <button class="btn" id="pkdImgB" onclick="pkdImage()" title="${L('บันทึกเป็นรูปภาพ PNG','Save as a PNG image')}">🖼 ${L('รูปภาพ','Image')}</button></span>
    </div>
    <div id="pkdBins"></div>
-   <div id="pkdB">${LOADH}</div></div>`;
-  pkdLoad();pkbStart();
+   <div id="pkdB">${LOADH}</div>
+   <div id="pkdX"></div></div>`;
+  pkdModeBtns();pkdLoad();pkbStart();
+}
+/* b698 — Report / Executive switch (top right). Report = the page as before; Executive = a management
+   overview of all 30 packing bins (BG23–BG46 storage, PK01–PK06 buffer) from the middleware's pk_bin_log,
+   GET /api/autoroute/overview every 5 s. The switch only appears where that data exists (BFLPC);
+   the choice is remembered in this browser. */
+PKD.mode=(()=>{try{return localStorage.getItem('pkd_mode')==='x'?'x':'r'}catch(e){return 'r'}})();
+PKD.xshow=false;PKD.x=null;
+function pkdMode(m){PKD.mode=m;try{localStorage.setItem('pkd_mode',m)}catch(e){}
+  const root=$('#pkdRoot');if(root)root.classList.toggle('x',m==='x'&&PKD.xshow);pkdModeBtns();pkxDraw();}
+function pkdModeBtns(){document.querySelectorAll('#pkdMode button').forEach(b=>{const on=b.dataset.m===PKD.mode;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');});}
+async function pkxLoad(){
+  let r;try{r=await api('/api/autoroute/overview');}catch(e){return;}
+  if(PAGE!=='pkdash')return;
+  const was=PKD.xshow;PKD.xshow=!!(r&&r.show);
+  const sw=$('#pkdMode');if(sw)sw.style.display=PKD.xshow?'':'none';
+  const root=$('#pkdRoot');if(root)root.classList.toggle('x',PKD.xshow&&PKD.mode==='x');
+  if(!PKD.xshow){PKD.x=null;const el=$('#pkdX');if(el)el.innerHTML='';if(was)pkbLoad();return;}
+  PKD.x=r;if(!was)pkdModeBtns();
+  pkxDraw();
+}
+function pkxDraw(){
+  const r=PKD.x,rep=PKD.mode!=='x',el=$(rep?'#pkdBins':'#pkdX');if(!r||!el)return;
+  const tm=t=>t?new Date(t.replace(' ','T')).getTime():NaN, now=tm(r.now)||Date.now();
+  const hrs=t=>{const v=tm(t);return isNaN(v)?null:(now-v)/3600000;};
+  const dur=h=>{if(h==null)return '';if(h>24*30)return '';const m=Math.max(0,Math.round(h*60)),d=Math.floor(m/1440),hh=Math.floor(m%1440/60),mm=m%60;
+    return d?`${d} ${L('วัน','d')} ${hh} ${L('ชม.','h')}`:hh?`${hh} ${L('ชม.','h')} ${mm} ${L('นาที','min')}`:`${mm} ${L('นาที','min')}`;};
+  const ago=t=>{const h=hrs(t);return h==null?'':h>24*30?`${L('ตั้งแต่','since')} ${t.slice(8,10)}/${t.slice(5,7)}/${t.slice(2,4)}`:dur(h);};
+  const hm=t=>(t||'').slice(11,16),dm=t=>t?t.slice(8,10)+'/'+t.slice(5,7)+' '+t.slice(11,16):'';
+  const t1=kg=>(kg/1000).toLocaleString(undefined,{minimumFractionDigits:1,maximumFractionDigits:1});
+  const fmtKg=kg=>Math.round(kg).toLocaleString();
+  const B=r.bins||[],S=B.filter(b=>b.area==='STORAGE'),F=B.filter(b=>b.area==='BUFFER');
+  const SF=S.filter(b=>b.status==='FILLED'),stockKg=SF.reduce((a,b)=>a+(b.weight_kg||0),0);
+  const lines=F.filter(b=>b.machines&&b.machines.length),fed=lines.filter(b=>b.status==='FILLED');
+  const att=[];
+  B.filter(b=>b.status==='BLOCKED').forEach(b=>att.push([3,'#DC2626',`<b>${esc(b.bin)}</b> ${PKB('ห้ามใช้','blocked')}${b.since?` · ${L('ตั้งแต่','since')} ${esc(dm(b.since))}`:''}${b.note?' · '+esc(b.note):''}`]));
+  SF.forEach(b=>{const h=hrs(b.since);if(h!=null&&h>r.aging_hours)att.push([2,'#F59E0B',`<b>${esc(b.bin)}</b> ${esc(b.product_name||b.product_code||'')} · ${PKB('ค้างในถัง','in bin')} ${dur(h)} <small class="muted">(${L('เกิน','over')} ${r.aging_hours} ${L('ชม.','h')})</small>`]);});
+  lines.filter(b=>b.status!=='FILLED').forEach(b=>{const h=hrs(b.since);if(h!=null&&h*60>r.pk_empty_minutes)att.push([1,'#94A3B8',`<b>${esc(b.machines.join(' + '))}</b>: ${esc(b.bin)} ${PKB(b.status==='CLEANING'?'กำลังล้าง':'ว่าง',b.status==='CLEANING'?'cleaning':'empty')} ${dur(h)}`]);});
+  att.sort((a,b)=>b[0]-a[0]);
+  const prod={};SF.forEach(b=>{const k=b.product_name||b.product_code||L('ไม่ระบุ','unnamed');prod[k]=(prod[k]||0)+(b.weight_kg||0);});
+  let P=Object.entries(prod).sort((a,b)=>b[1]-a[1]);if(P.length>6){const o=P.slice(5).reduce((a,x)=>a+x[1],0);P=P.slice(0,5).concat([[L('อื่นๆ','others'),o]]);}
+  const pmx=Math.max(1,...P.map(x=>x[1]));
+  const sets={};S.forEach(b=>{const k=b.set_no||0;(sets[k]=sets[k]||{kg:0,n:0,f:0,cap:0,capOk:true});const z=sets[k];z.n++;if(b.status==='FILLED'){z.f++;z.kg+=b.weight_kg||0;}if(b.capacity_kg>0)z.cap+=b.capacity_kg;else z.capOk=false;});
+  const SK=Object.keys(sets).map(Number).sort((a,b)=>a-b),smx=Math.max(1,...SK.map(k=>sets[k].kg));
+  const y=r.yesterday_kg,dy=y==null?L('ยังไม่มีข้อมูลเมื่อวาน','no history for yesterday yet'):`${L('24 ชม. ก่อน','24 h ago')} ${t1(y)} t (${stockKg>=y?'+':''}${t1(stockKg-y)} t)`;
+  const tile=(c,k,v,sub)=>`<div class="pkd-t" style="border-left-color:${c}"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${sub}</div></div>`;
+  const box=b=>{const f=b.status==='FILLED',pct=f&&b.capacity_kg>0&&b.weight_kg!=null?Math.min(100,Math.round(b.weight_kg/b.capacity_kg*100)):null;
+    const st={EMPTY:L('ว่าง','empty'),CLEANING:L('กำลังล้าง','cleaning'),BLOCKED:L('ห้ามใช้','blocked')}[b.status]||'';
+    const sel=PKD.mc&&b.machines&&b.machines.includes(PKD.mc);
+    return `<div class="pkx-b ${esc(b.status)}${sel?' sel':''}" title="${esc([b.bin,b.product_name,b.lot_no?L('ล็อต','lot')+' '+b.lot_no:'',b.updated_at?L('อัปเดต','updated')+' '+b.updated_at:''].filter(Boolean).join(' · '))}">
+      <div class="c">${esc(b.bin)}${f&&b.weight_kg!=null?`<small>${fmtKg(b.weight_kg)} kg</small>`:''}</div>
+      ${f?`<div class="p">${esc(b.product_name||b.product_code||'-')}</div><div class="d">${b.lot_no?esc(b.lot_no)+' · ':''}${b.since?ago(b.since):''}</div>${pct!=null?`<div class="pkx-fb"><i style="width:${pct}%"></i></div>`:''}`
+       :`<div class="d" style="margin-top:2px">${st}${b.since&&ago(b.since)?' · '+ago(b.since):''}</div>`}</div>`;};
+  const ok=r.ok?`<span class="st on">● ${PKB('ข้อมูลล่าสุด','updated')} ${esc(hm(r.at))}</span>`:`<span class="st off">● ${PKB('ไม่มีข้อมูล','no data')}</span>`;
+  const binsH=`   <div class="card"><h2>${PKB('ถังพักก่อนบรรจุ BG23–BG46','storage tank')} <small class="muted" style="font-weight:400">${L('รวม','total')} ${fmtKg(stockKg)} kg · ${SF.length}/${S.length}</small></h2>
+    <div class="pkx-st">${SK.map(k=>`<div class="pkx-set"><div class="h">${L('ชุด','Set')} ${k||'-'}</div>${S.filter(b=>(b.set_no||0)===k).sort((a,b)=>(a.bin_no||0)-(b.bin_no||0)).map(box).join('')}</div>`).join('')}</div></div>
+   <div class="card"><h2>${PKB('ถังบรรจุ PK01–PK06','buffer tank')}</h2>
+    <div class="pkx-bf">${F.map(b=>box(b).replace('<div class="c">',`<div class="c" style="font-size:14px">`).replace(/(<\/div>)/,`$1<div class="d">${b.machines&&b.machines.length?esc(b.machines.join(' + ')):L('ไม่มีเครื่องแพค','no packing machine')}</div>`)).join('')}</div>
+    <div class="pkx-lg"><span><i style="background:#16A34A"></i>FILLED ${L('มีของ','filled')}</span><span><i style="background:#CBD5E1"></i>EMPTY ${L('ว่าง','empty')}</span><span><i style="background:#F59E0B"></i>CLEANING ${L('ล้าง','cleaning')}</span><span><i style="background:#DC2626"></i>BLOCKED ${L('ห้ามใช้','blocked')}</span></div></div>`;
+  const bn=r.ok?'':`<div class="pkx-bn">${PKB('ไม่ได้รับข้อมูลจาก Middleware','no data from the middleware')}: ${esc(r.msg||'')}${B.length?' — '+L('แสดงข้อมูลล่าสุดที่ได้รับ','showing the last data received'):''}</div>`;
+  if(rep){el.innerHTML=`${bn}<div class="pkx-rep">${binsH}</div>`;return;}
+  el.innerHTML=`${r.ok?'':`<div class="pkx-bn">${PKB('ไม่ได้รับข้อมูลจาก Middleware','no data from the middleware')}: ${esc(r.msg||'')}${B.length?' — '+L('แสดงข้อมูลล่าสุดที่ได้รับ','showing the last data received'):''}</div>`}
+   <div class="pkx-k">
+    ${tile('#1B75BC',PKB('สต็อกในถังพัก','storage stock'),`${t1(stockKg)} t`,dy)}
+    ${tile('#16A34A',PKB('ใช้ถังพัก','storage bins in use'),`${S.length?Math.round(SF.length/S.length*100):0}%`,`${SF.length} / ${S.length} ${L('ถัง','bins')}`)}
+    ${tile('#F97316',PKB('ไลน์แพคที่มีของเข้า','packing lines fed'),`${fed.length} / ${lines.length}`,L('ถัง PK ที่มีของ (ไม่นับ PK05)','PK bins with product (PK05 has no machine)'))}
+    ${tile(att.length?'#DC2626':'#94A3B8',PKB('ต้องดูแล','need attention'),`<span style="color:${att.length?'#DC2626':'inherit'}">${att.length}</span>`,L(`ห้ามใช้ · ค้างเกิน ${r.aging_hours} ชม. · ไลน์ว่างเกิน ${r.pk_empty_minutes} นาที`,`blocked · over ${r.aging_hours} h in bin · line empty over ${r.pk_empty_minutes} min`))}
+   </div>
+   <div class="pkx-r">
+    <div class="card"><h2>${PKB('สต็อกตามสินค้า (ถังพัก)','stock by product, storage tank')}</h2>
+     ${P.length?P.map(x=>`<div class="pkx-row"><span class="n" title="${esc(x[0])}">${esc(x[0])}</span><div class="pkx-tr"><i style="width:${Math.round(x[1]/pmx*100)}%;background:#1B75BC"></i></div><span class="v">${t1(x[1])} t</span></div>`).join(''):`<div class="muted">${L('ไม่มีสินค้าในถังพัก','storage tank is empty')}</div>`}</div>
+    <div class="card"><h2>${PKB('การใช้ถังพักต่อชุด','storage use by set')}</h2>
+     ${SK.map(k=>{const z=sets[k],w=z.capOk&&z.cap>0?z.kg/z.cap:z.kg/smx;return `<div class="pkx-row" style="grid-template-columns:64px minmax(0,1fr) 110px"><span>${L('ชุด','Set')} ${k||'-'}</span><div class="pkx-tr"><i style="width:${Math.min(100,Math.round(w*100))}%;background:#16A34A"></i></div><span class="v">${t1(z.kg)} t · ${z.f}/${z.n}</span></div>`;}).join('')}</div>
+   </div>
+   <div class="pkx-r">
+    <div class="card"><h2>${PKB('สถานะไลน์แพค','packing lines')} ${ok}</h2>
+     ${lines.map(b=>{const f=b.status==='FILLED';return `<div class="pkx-ln"><span><span class="pkx-dot" style="background:${f?'#16A34A':b.status==='BLOCKED'?'#DC2626':b.status==='CLEANING'?'#F59E0B':'#CBD5E1'}"></span>${esc(b.machines.join(' + '))}</span>
+       <span>${f?`<b>${esc(b.product_name||b.product_code||'-')}</b> <span class="muted">· ${esc(b.bin)}${b.lot_no?' · '+esc(b.lot_no):''}${b.since?' · '+L('ตั้งแต่','since')+' '+esc(dm(b.since)):''}</span>`
+        :`<span class="muted">${b.status==='CLEANING'?PKB('กำลังล้าง','cleaning'):b.status==='BLOCKED'?PKB('ห้ามใช้','blocked'):PKB('ไม่มีของเข้า','no feed')} · ${esc(b.bin)}${b.since&&ago(b.since)?' · '+ago(b.since):''}</span>`}</span></div>`;}).join('')}</div>
+    <div class="card"><h2>${PKB('ต้องดูแล','attention')}</h2>
+     ${att.length?att.map(a=>`<div class="pkx-al"><span class="pkx-dot" style="background:${a[1]}"></span>${a[2]}</div>`).join(''):`<div class="muted" style="font-size:13px">✓ ${L('ไม่มีรายการที่ต้องดูแล','nothing needs attention')}</div>`}</div>
+   </div>
+   ${binsH}`;
 }
 /* b642 — Auto Route bins PK01–PK06: what the batching system is sending into each packing bin now.
    Pushed by tools/autoroute-push.ps1 on the Auto Route PC; GET /api/autoroute/pk-bins · every 5 s while open.
    Shown only in the plant Auto Route belongs to (BFLPC); elsewhere the answer is {show:false} and nothing is drawn. */
 let PKB2={timer:0,data:null};
-function pkbStart(){clearInterval(PKB2.timer);pkbLoad();PKB2.timer=setInterval(()=>{if(PAGE!=='pkdash'){clearInterval(PKB2.timer);return;}pkbLoad();},5000);}
+function pkbStart(){clearInterval(PKB2.timer);pkxLoad().then(()=>{if(!PKD.xshow)pkbLoad();});PKB2.timer=setInterval(()=>{if(PAGE!=='pkdash'){clearInterval(PKB2.timer);return;}pkxLoad().then(()=>{if(!PKD.xshow)pkbLoad();});},5000);}
 async function pkbLoad(){
   let r;try{r=await api('/api/autoroute/pk-bins');}catch(e){return;}
-  const el=$('#pkdBins');if(PAGE!=='pkdash'||!el)return;
+  const el=$('#pkdBins');if(PAGE!=='pkdash'||!el||PKD.xshow)return;   // b699: with middleware data the bin cards replace this card
   if(!r||!r.show){el.innerHTML='';return;}PKB2.data=r;pkbDraw();
 }
 function pkbDraw(){
@@ -995,6 +1107,71 @@ function pkbDraw(){
        <div class="d">${PKB('จากถัง','from')} ${esc(b.source_bin||'-')} · ${PKB('เริ่ม','start')} ${esc(dm(b.start))} ${esc(hm(b.start))}</div>`
       :`<div class="idle">${PKB('ว่าง','idle')}</div>`;
      return `<div class="pkb-b ${b.running&&r.ok?'run':''} ${sel?'sel':''}"><div class="b">${esc(b.bin)}${b.running&&r.ok?`<small>● ${PKB('กำลังลง','running')}</small>`:''}</div><div class="m">${mc}</div>${body}</div>`;}).join('')}</div></div>`;
+}
+/* b701 — LINE message preview on the Packing dashboard: the daily packing report card exactly as the LINE OA sends it,
+   for any production day (‹ › / date), with copy / download / share as a clean picture of the card only — for sending by
+   hand (e.g. while the LINE OA monthly quota is used up). GET /api/line/report/card?d= (read only, nothing is sent). */
+const PL_ICON='<img src="/line-icon.png" alt="" aria-hidden="true" class="pl-ic">';   // b702: LINE's official icon file (static/line-icon.png), shown unaltered
+let PL={d:'',last:'',flex:null};
+function plOpen(){
+  PL.d=PL.d||pkdAdd(shDay(),-1);
+  dlg(`<h2 style="display:flex;align-items:center;gap:8px;margin:0 0 6px">${PL_ICON} ${PKB('ตัวอย่างข้อความ LINE','LINE message preview')}</h2>
+   <div class="muted" style="font-size:12.5px">${L('รายงานแพคกิ้งประจำวัน (08:00 → 08:00) แบบเดียวกับที่ส่งเข้ากลุ่ม LINE — ยังไม่ได้ส่ง','The daily packing report (08:00 → 08:00) as it goes to the LINE group — not sent')}</div>
+   <div class="pl-nav"><button class="tab" aria-label="Previous day" onclick="plDay(-1)">‹</button><input class="in" type="date" id="plD" style="width:auto" max="${shDay()}" onchange="if(this.value){PL.d=this.value;plLoad()}"><button class="tab" aria-label="Next day" onclick="plDay(1)">›</button>
+    <span class="muted" id="plAlt" style="font-size:12px"></span></div>
+   <div id="plB" style="min-height:120px">${LOADH}</div>
+   <div class="btns" style="justify-content:space-between;margin-top:12px;flex-wrap:wrap;gap:8px"><span id="plM" class="muted" style="font-size:12.5px;align-self:center"></span>
+    <span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" onclick="plCopy()">📋 ${L('คัดลอกรูป','Copy image')}</button><button class="btn" onclick="plDown()">⬇ ${L('ดาวน์โหลดรูป','Download')}</button>
+    ${navigator.canShare&&navigator.canShare({files:[new File([''],'x.png',{type:'image/png'})]})?`<button class="btn" onclick="plShare()">📤 ${L('แชร์','Share')}</button>`:''}<button class="btn" onclick="closeDlg()">${L('ปิด','Close')}</button></span></div>`);
+  plLoad();
+}
+function plDay(k){const t=pkdAdd(PL.d,k);if(t>shDay())return;PL.d=t;plLoad();}
+async function plLoad(){
+  const B=$('#plB');if(!B)return;$('#plD').value=PL.d;$('#plM').textContent='';B.innerHTML=LOADH;
+  let r;try{r=await api(`/api/line/report/card?d=${PL.d}`);}catch(e){B.innerHTML=err(L('โหลดตัวอย่างไม่ได้','Could not load the preview'));return;}
+  if(!$('#plB')||r.d!==PL.d)return;
+  PL.flex=r.flex;PL.last=r.last;
+  $('#plAlt').innerHTML=r.d>r.last?`<b style="color:#B45309">${L('วันผลิตนี้ยังไม่จบ — ตัวเลขยังเปลี่ยนได้','this production day is not over yet — numbers can still change')}</b>`:'';
+  B.innerHTML=`<div id="plC" class="pl-card">${plFlexHtml(r.flex.contents)}</div>`;
+}
+function plFlexHtml(b){
+  const SZ={xxs:10,xs:11,sm:13,md:14,lg:16,xl:18,xxl:24,'3xl':30};
+  const el=x=>{
+    if(x.type==='separator')return '<div style="border-top:1px solid #E2E8F0;margin:8px 0"></div>';
+    if(x.type==='text')return `<div style="font-size:${SZ[x.size]||14}px;color:${x.color||'#111'};${x.weight==='bold'?'font-weight:700;':''}text-align:${x.align||'left'};${x.flex!=null?'flex:'+x.flex+';min-width:0;':''}${x.margin?'margin-top:8px;':''}">${esc(x.text)}</div>`;
+    if(x.type==='button')return `<div style="background:${x.color||'#1B75BC'};color:#fff;border-radius:8px;text-align:center;padding:9px;font-size:13px;font-weight:600">${esc(x.action.label)}</div>`;
+    if(x.type==='box')return `<div style="display:flex;flex-direction:${x.layout==='horizontal'?'row':'column'};gap:${x.layout==='horizontal'?'6px':'3px'};${x.flex!=null?'flex:'+x.flex+';min-width:0;':''}${x.backgroundColor?'background:'+x.backgroundColor+';':''}${x.paddingAll?'padding:'+x.paddingAll+';':''}">${x.contents.map(el).join('')}</div>`;
+    return '';};
+  return `<div style="max-width:360px;border-radius:14px;overflow:hidden;border:1px solid #E2E8F0;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.08)">
+    ${b.header?el(b.header):''}<div style="padding:14px">${el(b.body)}</div>${b.footer?`<div style="padding:0 14px 14px">${el(b.footer)}</div>`:''}</div>`;
+}
+async function plImg(){
+  const el=$('#plC');if(!el)throw new Error('no preview');
+  const W=Math.ceil(el.offsetWidth),H=Math.ceil(el.offsetHeight);
+  const body=new XMLSerializer().serializeToString(el);
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><foreignObject x="0" y="0" width="${W}" height="${H}">`+
+    `<div xmlns="http://www.w3.org/1999/xhtml" style="font:14px/1.4 Sarabun,'Leelawadee UI',Tahoma,system-ui,sans-serif;color:#111">${body}</div></foreignObject></svg>`;
+  const img=new Image();img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);await img.decode();
+  const k=3,cv=document.createElement('canvas');cv.width=W*k;cv.height=H*k;const g=cv.getContext('2d');g.scale(k,k);g.fillStyle='#fff';g.fillRect(0,0,W,H);g.drawImage(img,0,0);
+  return await new Promise(r=>cv.toBlob(r,'image/png'));
+}
+const plName=()=>`packing-report_${PL.d}.png`;
+const plMsg=(ok,t)=>{const m=$('#plM');if(m)m.innerHTML=`<span style="color:${ok?'#16A34A':'#B91C1C'}">${ok?'✓':'⚠'} ${esc(t)}</span>`;};
+async function plCopy(){
+  try{
+    if(!window.isSecureContext||!navigator.clipboard||!window.ClipboardItem){plMsg(false,L('คัดลอกรูปได้เมื่อเปิดผ่านลิงก์ https — ดาวน์โหลดรูปให้แทน','Copying needs the https link — downloading instead'));return plDown(true);}
+    await navigator.clipboard.write([new ClipboardItem({'image/png':plImg()})]);
+    plMsg(true,L('คัดลอกแล้ว — เปิดแชท LINE แล้วกด Ctrl+V','Copied — open the LINE chat and press Ctrl+V'));
+  }catch(e){plMsg(false,e.message||String(e));}
+}
+async function plDown(keep){
+  try{const b=await plImg(),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=plName();document.body.appendChild(a);a.click();
+    setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},2000);if(!keep)plMsg(true,L('ดาวน์โหลดแล้ว','Downloaded'));}
+  catch(e){plMsg(false,L('สร้างรูปไม่ได้: ','Could not make the image: ')+(e.message||e));}
+}
+async function plShare(){
+  try{const f=new File([await plImg()],plName(),{type:'image/png'});await navigator.share({files:[f],title:L('รายงานแพคกิ้งประจำวัน','Daily packing report')});}
+  catch(e){if(e&&e.name!=='AbortError')plMsg(false,e.message||String(e));}
 }
 /* b578 — Packing dashboard as a report: the whole page without the side menu.
    PDF / Print: the browser's print window (choose "Save as PDF"), A4 landscape.
@@ -2966,7 +3143,7 @@ function pkClear(){['sfPc','sfPn','pkPn','sfLot','sfBg','sfBw','sfTw','sfMfg','s
 const PKKV=(k,v)=>`<div class="kv"><span>${k}</span><b>${v}</b></div>`;
 /* b515: slips made from an old Access receive line are NOT real pallets (one Access line is often a whole lot,
    e.g. 2,530 bags). Kept for history, labelled, left out of the totals, and they cannot be printed. */
-const ACC=s=>!!(s&&s.src==='access');
+const ACC=s=>!!(s&&s.src==='access'),FGOLD=()=>can('receive')||can('issue')||can('check')||can('admin');   // b685: FG team prints old-stock labels
 const accTag=()=>`<span class="pill" style="background:#E5E7EB;color:#374151" title="${L('สร้างจากข้อมูลรับเข้าเก่าใน Access — 1 รายการอาจเป็นทั้งล็อต ไม่ใช่ 1 พาเลท','Made from an old Access receive line — one line can be a whole lot, not one pallet')}">${L('จาก Access — ไม่ใช่พาเลทจริง','From Access — not a real pallet')}</span>`;
 function pkPvDraw(){
   const prev=$('#pkPrev'),next=$('#pkNext');if(!prev)return;
@@ -2977,7 +3154,7 @@ function pkPvDraw(){
   $('#pkPid').textContent=`${s.lot_no} · #${s.pallet_no}`;
   $('#pkPtag').innerHTML=(s.status==='packed'?pcPill(s.pc_status):stPill(s.status))+` <span class="muted">${PKPV+1} / ${PKVIEW.length}</span>`+(ACC(s)?'<div style="margin-top:6px">'+accTag()+'</div>':'');
   pkA6Show(s,PKPV);
-  $('#pkQt').innerHTML=`<div style="display:flex;gap:6px;margin-top:4px"><button class="btn sm" style="flex:1" onclick="slipPreview(${s.id})">${L('ขยาย','Enlarge')}</button>${ACC(s)?'':`<button class="btn sm" style="flex:1" onclick="printSlips([PKVIEW[${PKPV}]])">${L('พิมพ์','Print')}</button>`}</div>`;
+  $('#pkQt').innerHTML=`<div style="display:flex;gap:6px;margin-top:4px"><button class="btn sm" style="flex:1" onclick="slipPreview(${s.id})">${L('ขยาย','Enlarge')}</button>${ACC(s)&&!FGOLD()?'':`<button class="btn sm" style="flex:1" onclick="printSlips([PKVIEW[${PKPV}]])">${L('พิมพ์','Print')}</button>`}</div>`;
 }
 /* b519 — the preview IS the A6 slip as it will print, scaled to the column; ‹ › walk the saved slips */
 let PKA6SEQ=0;
@@ -3522,7 +3699,7 @@ async function slipHtml(s,copy){
   const q=await qrSvgStr(s.qr);
   const dt=s.packed_at||'',row=(th,en,v,cls)=>`<tr><td class="l">${th}<br>${en}</td><td class="v ${cls||''}">${v}</td></tr>`;
   const lg=facLogo(ME.factory_code,s.packed_at);
-  return `<div class="a6"><div class="hd"><div class="lg"><img src="${location.origin+lg}" alt="Bluefalo" style="${lg.includes('fac_pc')?'height:17mm;margin:0 0 0 -2.4mm':ME.factory_code==='FP'?'margin-left:-1mm':''}"></div><div class="tt"><b>ใบพาเลท · PALLET SLIP</b><span>${copy>1?`<b style="border:1.5px solid #000;padding:0 4px;margin-right:4px">REPRINT · COPY ${copy}</b>`:''}${s.src==='split'?`<strong style="display:inline-block;font-size:9pt;border:1.5px solid #000;padding:0 4px;margin-right:4px">แบ่งจาก / SPLIT FROM #${esc(s.parent_no||'')}</strong>`:''}FG ${esc(ME.factory_code)} · ${esc(s.pack_type||'')} · ${fmtD(dt.slice(0,10))} ${esc(dt.slice(11,16))}</span></div>
+  return `<div class="a6"><div class="hd"><div class="lg"><img src="${location.origin+lg}" alt="Bluefalo" style="${lg.includes('fac_pc')?'height:17mm;margin:0 0 0 -2.4mm':ME.factory_code==='FP'?'margin-left:-1mm':''}"></div><div class="tt"><b>ใบพาเลท · PALLET SLIP</b><span>${copy>1?`<b style="border:1.5px solid #000;padding:0 4px;margin-right:4px">REPRINT · COPY ${copy}</b>`:''}${s.src==='split'?`<strong style="display:inline-block;font-size:9pt;border:1.5px solid #000;padding:0 4px;margin-right:4px">แบ่งจาก / SPLIT FROM #${esc(s.parent_no||'')}</strong>`:''}${s.src==='access'?`<strong style="display:inline-block;font-size:9pt;border:1.5px solid #000;padding:0 4px;margin-right:4px">ยอดยกมา / OLD STOCK</strong>`:''}FG ${esc(ME.factory_code)} · ${esc(s.pack_type||'')} · ${fmtD(dt.slice(0,10))} ${esc(dt.slice(11,16))}</span></div>
     <div class="no"><small>Pallet / Slip No.</small><b>${esc(s.pallet_no)}</b>${(s.lot_run||1)>1?`<small style="font-weight:700">รอบ RUN ${s.lot_run}</small>`:''}</div></div>
    <div class="bd"><div style="flex:1;min-width:0"><table>
     ${row('เบอร์อาหาร','Formula code',esc(s.product_code))}
@@ -3544,11 +3721,11 @@ const PRWHY=()=>[['jam',L('กระดาษติด / พิมพ์ไม�
   ['lost',L('ใบพาเลทหาย','Slip lost')],['fixed',L('แก้ไขข้อมูลแล้ว','Data was corrected')],['other',L('อื่นๆ','Other')]];
 async function printSlips(list){
   list=(list||[]).filter(Boolean);
-  const acc=list.filter(s=>s.src==='access');   // b515
-  if(acc.length){list=list.filter(s=>s.src!=='access');alert(L(`${acc.length} ใบมาจากข้อมูล Access (ไม่ใช่พาเลทจริง) — ไม่พิมพ์`,`${acc.length} slip(s) come from the old Access data (not real pallets) — not printed`));}
+  const acc=list.filter(s=>s.src==='access');   // b515 · b685: the FG team may print old-stock (Access) labels
+  if(acc.length&&!FGOLD()){list=list.filter(s=>s.src!=='access');alert(L(`${acc.length} ใบมาจากข้อมูล Access (ยอดยกมา) — พิมพ์ได้เฉพาะทีม FG`,`${acc.length} slip(s) come from the old Access data (old stock) — only the FG team can print them`));}
   if(!list.length)return;
   let pr=[];
-  if(can('pack')){try{pr=(await post('/api/fg/slips-print-check',{ids:list.map(s=>s.id)})).printed||[];}catch(e){}}
+  if(can('pack')||FGOLD()){try{pr=(await post('/api/fg/slips-print-check',{ids:list.map(s=>s.id)})).printed||[];}catch(e){}}
   const PM={};pr.forEach(p=>PM[p.id]=p);PRQ={list,PM};
   const re=pr.length;
   dlg(`<h2>${re?'⚠️ '+L('ใบพาเลทนี้เคยพิมพ์แล้ว','Already printed — this is a REPRINT'):L('ยืนยันการพิมพ์ใบพาเลท','Confirm pallet slip print')}</h2>
@@ -3560,24 +3737,36 @@ async function printSlips(list){
     <label class="f" style="margin-top:8px">${L('รายละเอียด','Details')}<input class="in" id="prTx" oninput="prChk()" placeholder="${L('จำเป็นถ้าเลือก อื่นๆ','required for Other')}"></label>
     <label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-size:13.5px"><input type="checkbox" id="prAck" onchange="prChk()" style="margin-top:3px">
      <span>${L('ฉันจะเก็บ / ทำลายใบเก่า ให้มีใบพาเลทเพียงใบเดียวบนพาเลท','I will remove / destroy the old slip so only ONE slip is on the pallet')}</span></label>`:''}
+   <div class="card" style="margin-top:12px;padding:10px 12px"><b>${L('ขนาดกระดาษ','Paper size')}</b>
+    <div style="display:flex;gap:8px;margin-top:6px">${[['A6',L('A6 (148 × 105 มม.)','A6 (148 × 105 mm)')],['A4',L('A4 (ครึ่งบนของแผ่น + เส้นตัด)','A4 (top half + cut line)')]].map(([k,t])=>
+     `<label class="card" style="flex:1;display:flex;gap:8px;align-items:center;margin:0;padding:8px 10px;cursor:pointer"><input type="radio" name="prPaper" value="${k}" ${prPaper()===k?'checked':''} onchange="try{localStorage.setItem('fg_paper',this.value)}catch(e){}" style="width:18px;height:18px"><span><b>${k}</b><br><small class="muted">${t}</small></span></label>`).join('')}</div>
+    <small class="muted">${L('เลือกให้ตรงกับกระดาษในเครื่องพิมพ์ — เครื่องนี้จะจำไว้','Pick the paper that is in the printer — this PC remembers it')}</small></div>
    <div class="btns" style="justify-content:flex-end;margin-top:14px"><button class="btn" onclick="closeDlg()">${L('ยกเลิก','Cancel')}</button>
     <button class="btn ${re?'bad':'pri'}" id="prGo" ${re?'disabled':''} onclick="prGo()">${re?L('พิมพ์ซ้ำ','Reprint'):L('พิมพ์','Print')} ${list.length} ${L('ใบ','slip(s)')}</button></div>`);
 }
+/* b686: paper size for slip printing — A6 (the slip as it is) or A4 landscape (the same slip ×2, one per page) */
+function prPaper(){let v='A6';try{v=localStorage.getItem('fg_paper')||'A6'}catch(e){}return v==='A4'?'A4':'A6';}
+/* A4 = the same layout as the split-slip print: the slip on the top half of an A4 portrait sheet, cut line under it */
+const A4CSS=`@page{size:A4 portrait;margin:0}.a4{width:210mm;height:296mm;page-break-after:always;position:relative;overflow:hidden}.a4:last-child{page-break-after:auto}
+ .a4 .top{width:210mm;height:148mm;display:flex;align-items:center;justify-content:center}.a4 .a6{transform:scale(1.36);transform-origin:center;page-break-after:auto}
+ .a4 .cut{font-size:8pt;color:#666;text-align:center;letter-spacing:1px}`;
+const a4Wrap=h=>`<div class="a4"><div class="top">${h}</div><div class="cut">✂ - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -</div></div>`;
 function prReason(){const w=$('#prWhy');if(!w)return '';const t=($('#prTx').value||'').trim(),o=PRWHY().find(x=>x[0]===w.value);return o?(o[1]+(t?' — '+t:'')):'';}
 function prChk(){const b=$('#prGo');if(!b)return;const w=$('#prWhy').value,t=($('#prTx').value||'').trim();
   b.disabled=!(w&&(w!=='other'||t)&&$('#prAck').checked);}
 async function prGo(){
   if(!PRQ)return;const {list,PM}=PRQ;const reason=prReason();
+  const pc=document.querySelector('input[name=prPaper]:checked'),paper=pc?pc.value:prPaper();try{localStorage.setItem('fg_paper',paper)}catch(e){}
   if(Object.keys(PM).length&&!reason)return;
   const w=window.open('','_blank');   // opened inside the click so the browser does not block it
   if(!w){alert(L('เบราว์เซอร์บล็อกหน้าต่างพิมพ์ — อนุญาต pop-up','The browser blocked the print window — allow pop-ups'));return;}
   closeDlg();
   w.document.write('<p style="font-family:sans-serif">Preparing…</p>');
-  let pages='';for(const s of list)pages+=await slipHtml(s,PM[s.id]?PM[s.id].print_count+1:1);
+  let pages='';for(const s of list){const h=await slipHtml(s,PM[s.id]?PM[s.id].print_count+1:1);pages+=paper==='A4'?a4Wrap(h):h;}
   w.document.open();
-  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Pallet slip</title><style>${A6CSS}</style></head><body>${pages}<script>window.onload=function(){setTimeout(function(){window.print()},200)}<\/script></body></html>`);
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Pallet slip</title><style>${A6CSS}${paper==='A4'?A4CSS:''}</style></head><body>${pages}<script>window.onload=function(){setTimeout(function(){window.print()},200)}<\/script></body></html>`);
   w.document.close();
-  if(can('pack'))post('/api/fg/slips-printed',{ids:list.map(s=>s.id),reason}).catch(()=>{});
+  if(can('pack')||FGOLD())post('/api/fg/slips-printed',{ids:list.map(s=>s.id),reason}).catch(()=>{});
   PRQ=null;
 }
 async function slipPreview(id){

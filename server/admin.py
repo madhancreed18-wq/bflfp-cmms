@@ -412,8 +412,13 @@ async def add_user(req: Request):
                  b.get("login_id") or None))
             if b.get("can_report") and b.get("role") == "technician":
                 c.execute("UPDATE users SET can_report=1 WHERE id=?", (uid,))
-            if b.get("team") in ("CE", "AC"):         # b599: + Central Air Conditioning
+            if b.get("team") in ("CE", "AC", "IT"):   # b599: + Central Air Conditioning · b694: + IT
                 c.execute("UPDATE users SET team=? WHERE id=?", (b.get("team"), uid))
+            try:
+                from .elec import sync_teams
+                sync_teams(c, uid)                    # b691
+            except Exception:
+                pass
             c.commit()
         except Exception:
             raise HTTPException(400, "username already exists")
@@ -447,6 +452,181 @@ async def signout_all(req: Request):
     require_role(req, "admin")
     from .auth import SESSIONS
     return {"ok": True, "ended": SESSIONS.drop_all(keep=req.cookies.get("bflfp"))}
+
+
+@router.get("/users/{uid}/delete-preview")
+async def delete_preview(uid: int, req: Request):
+    """b705 — what a delete would hand over, counted before anything moves, so the admin
+    sees "12 open jobs, 340 finished jobs, 410 time logs…" instead of finding out after."""
+    require_role(req, "admin")
+    FIN = "('Done','ServiceCompleted','Closed','Cancelled','Rejected')"
+    with closing(db()) as c:
+        if not c.execute("SELECT 1 FROM users WHERE id=?", (uid,)).fetchone():
+            raise HTTPException(404, "ไม่พบผู้ใช้นี้ / no such user")
+        def n(sql, args=(uid,)):
+            try:
+                return c.execute(sql, args).fetchone()[0] or 0
+            except Exception:
+                return 0
+        helping = 0
+        try:
+            for r in c.execute("SELECT helpers FROM jobs WHERE COALESCE(helpers,'')<>''"):
+                if str(uid) in [x.strip() for x in str(r["helpers"]).split(",")]:
+                    helping += 1
+        except Exception:
+            pass
+        teams = 0
+        try:
+            for r in c.execute("SELECT members,lead FROM plan_teams"):
+                if r["lead"] == uid or str(uid) in [x.strip() for x in str(r["members"] or "").split(",")]:
+                    teams += 1
+        except Exception:
+            pass
+        return {
+            "led_open": n(f"SELECT COUNT(*) FROM jobs WHERE lead_tech=? AND status NOT IN {FIN}"),
+            "led_hold": n("SELECT COUNT(*) FROM jobs WHERE lead_tech=? AND status='Hold'"),
+            "led_done": n(f"SELECT COUNT(*) FROM jobs WHERE lead_tech=? AND status IN {FIN}"),
+            "reported": n("SELECT COUNT(*) FROM jobs WHERE created_by=? OR requester_id=?", (uid, uid)),
+            "approved": n("SELECT COUNT(*) FROM jobs WHERE approver_id=?"),
+            "helping": helping,
+            "timelogs": n("SELECT COUNT(*) FROM timelogs WHERE tech=?"),
+            "signoffs": n("SELECT COUNT(*) FROM signoffs WHERE user_id=?"),
+            "events": n("SELECT COUNT(*) FROM job_events WHERE user_id=?"),
+            "messages": n("SELECT COUNT(*) FROM messages WHERE user_id=?"),
+            "teams": teams,
+            "logins_behind": n("SELECT COUNT(*) FROM users WHERE login_id=?"),
+            # b706: for Replace — people behind this account, and team places from today
+            "behind": [dict(r) for r in c.execute(
+                "SELECT id,name,active FROM users WHERE login_id=? ORDER BY name", (uid,))],
+            "teams_ahead": n("SELECT COUNT(*) FROM plan_teams WHERE day>=date('now','localtime')"
+                             " AND (lead=? OR ','||members||',' LIKE '%,'||?||',%')", (uid, str(uid))),
+        }
+
+
+@router.post("/users/{uid}/replace")
+async def replace_user(uid: int, req: Request):
+    """b706 — REPLACE A PERSON WITH A NEW ONE, keeping the old record exactly as it was.
+
+    Somebody leaves and somebody new takes their place. Renaming the old row would put
+    the new name on every job, time log and signature the old person ever made (each is
+    stored by user id), and deleting it would hand all of that to somebody else. So:
+
+      • a NEW user row is made, copying role, plant, department, team, week hours and
+        the plant permissions — the new person starts with no history of their own;
+      • the OLD row is switched off and signed out; its history keeps its name;
+      • from TODAY on the new person takes the old one's place: open (not finished)
+        jobs they lead or help on, team places on today and later days, open electrical
+        PM, and work lent to them on today and later;
+      • a login account can keep its username and password ("keep login"), so a phone
+        signed in as tech2 just carries on — the old row is renamed tech2.old…;
+      • `also` = person records linked to this account who are switched off and handed
+        over the same way (e.g. the kanya person behind the tech2 account).
+    """
+    u = require_role(req, "admin")
+    b = await req.json()
+    name = (b.get("name") or "").strip()
+    if not name:
+        raise HTTPException(400, "ใส่ชื่อคนใหม่ / enter the new person's name")
+    keep_login = bool(b.get("keep_login", True))
+    new_user = (b.get("username") or "").strip()
+    new_pw = b.get("password") or ""
+    also = [int(x) for x in (b.get("also") or []) if str(x).isdigit() and int(x) != uid]
+    from .db import now, today
+    import secrets
+    FIN = ("Done", "ServiceCompleted", "Closed", "Cancelled", "Rejected")
+    d0 = today()
+    with closing(db()) as c:
+        old = c.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
+        if not old:
+            raise HTTPException(404, "ไม่พบผู้ใช้นี้ / no such user")
+        if uid == u["id"]:
+            raise HTTPException(400, "แทนที่บัญชีที่กำลังใช้อยู่ไม่ได้ / you cannot replace the account you are signed in with")
+        old = dict(old)
+        is_acct = bool(old.get("can_login", 1))
+        cols = [r[1] for r in c.execute("PRAGMA table_info(users)")]
+        nw = {k: old[k] for k in cols if k != "id"}
+        nw.update({"name": name, "active": 1, "photo": "", "sig_path": "", "sig_at": "",
+                   "pr_full_name": ""})
+        nw = {k: v for k, v in nw.items() if k in cols}
+        if is_acct and keep_login:
+            parked = f"{old['username']}.old{uid}"
+            c.execute("UPDATE users SET username=? WHERE id=?", (parked, uid))
+            nw["username"] = old["username"]
+            nw["password"] = hash_pw(new_pw) if new_pw else old["password"]
+        elif is_acct:
+            if not new_user:
+                raise HTTPException(400, "ใส่ชื่อเข้าระบบของคนใหม่ / enter a login name for the new person")
+            if c.execute("SELECT 1 FROM users WHERE username=?", (new_user,)).fetchone():
+                raise HTTPException(400, "ชื่อเข้าระบบนี้มีแล้ว / that login name is already taken")
+            if not new_pw:
+                raise HTTPException(400, "ใส่รหัสผ่าน / enter a password")
+            nw["username"], nw["password"] = new_user, hash_pw(new_pw)
+        else:                                   # a person record: no login of its own
+            nw["username"] = "t" + secrets.token_hex(4)
+            nw["password"] = hash_pw(secrets.token_hex(16))
+        ks = list(nw)
+        cur = c.execute(f"INSERT INTO users({','.join(ks)}) VALUES({','.join('?' * len(ks))})",
+                        [nw[k] for k in ks])
+        nid = cur.lastrowid
+
+        def swap(val, a_, b_):
+            ids = [x.strip() for x in str(val or "").split(",") if x.strip()]
+            out = [str(b_) if x == str(a_) else x for x in ids]
+            return ",".join(dict.fromkeys(out))
+        moved = {"open_jobs": 0, "helping": 0, "team_days": 0, "elec_pm": 0, "lends": 0}
+        handed = set()
+        for src in [uid] + also:
+            for r in c.execute("SELECT id FROM jobs WHERE lead_tech=? AND status NOT IN (%s)"
+                               % ",".join("?" * len(FIN)), (src, *FIN)).fetchall():
+                c.execute("UPDATE jobs SET lead_tech=? WHERE id=?", (nid, r["id"]))
+                handed.add(r["id"]); moved["open_jobs"] += 1
+            for r in c.execute("SELECT id,helpers FROM jobs WHERE COALESCE(helpers,'')<>'' AND status NOT IN (%s)"
+                               % ",".join("?" * len(FIN)), FIN).fetchall():
+                h2 = swap(r["helpers"], src, nid)
+                if h2 != (r["helpers"] or ""):
+                    c.execute("UPDATE jobs SET helpers=? WHERE id=?", (h2, r["id"]))
+                    handed.add(r["id"]); moved["helping"] += 1
+            for r in c.execute("SELECT id,members,lead,login_id FROM plan_teams WHERE day>=?", (d0,)).fetchall():
+                m2 = swap(r["members"], src, nid)
+                ld = nid if r["lead"] == src else r["lead"]
+                lg = nid if r["login_id"] == src else r["login_id"]
+                if m2 != (r["members"] or "") or ld != r["lead"] or lg != r["login_id"]:
+                    c.execute("UPDATE plan_teams SET members=?, lead=?, login_id=? WHERE id=?", (m2, ld, lg, r["id"]))
+                    moved["team_days"] += 1
+            try:
+                moved["elec_pm"] += c.execute("UPDATE pm_elec SET tech=? WHERE tech=? AND COALESCE(done_at,'')=''",
+                                              (nid, src)).rowcount
+            except Exception:
+                pass
+            try:
+                moved["lends"] += c.execute("UPDATE plan_lends SET tech=? WHERE tech=? AND day>=?",
+                                            (nid, src, d0)).rowcount
+            except Exception:
+                pass
+            c.execute("UPDATE users SET active=0 WHERE id=?", (src,))
+        if is_acct and keep_login:
+            # the phone signed in as this account keeps getting the account's notices
+            try:
+                c.execute("UPDATE push_subs SET user_id=? WHERE user_id=?", (nid, uid))
+            except Exception:
+                pass
+            # people still behind the old account (not switched off here) follow the login
+            c.execute("UPDATE users SET login_id=? WHERE login_id=? AND active=1", (nid, uid))
+        if handed:
+            from .chat import log_job_event
+            for jid in sorted(handed):
+                log_job_event(c, jid, u["id"],
+                              f"⇄ {old['name']} → {name} (แทนที่ผู้ใช้ โดย {u['name']}) / "
+                              f"{old['name']} replaced by {name} — by {u['name']}")
+        c.commit()
+    try:
+        from .auth import SESSIONS
+        for src in [uid] + also:
+            SESSIONS.drop_user(src)
+    except Exception:
+        pass
+    return {"ok": True, "new_id": nid, "name": name, "username": nw["username"],
+            "old_name": old["name"], "switched_off": 1 + len(also), "moved": moved}
 
 
 @router.delete("/users/{uid}")
@@ -559,7 +739,7 @@ async def edit_user(uid: int, req: Request):
         if "shared_login" in sets:         # b406: department (shared) login tick
             sets["shared_login"] = 1 if sets["shared_login"] else 0
         if "team" in sets:                 # b392: only two answers exist
-            sets["team"] = sets["team"] if sets["team"] in ("CE", "AC") else ""      # b599: + AC
+            sets["team"] = sets["team"] if sets["team"] in ("CE", "AC", "IT") else ""      # b599: + AC · b694: + IT
         if "can_report" in sets:
             sets["can_report"] = 1 if sets["can_report"] else 0
             try:                          # a signed-in phone picks it up without logging out
@@ -582,6 +762,12 @@ async def edit_user(uid: int, req: Request):
         if sets:
             c.execute(f"UPDATE users SET {','.join(k+'=?' for k in sets)} WHERE id=?",
                       (*sets.values(), uid))
+            if "team" in sets or "role" in sets:
+                try:
+                    from .elec import sync_teams
+                    sync_teams(c, uid)                # b691
+                except Exception:
+                    pass
         c.commit()
     # b546: switched off, or moved to another plant -> signed out on every device at once
     if ("active" in sets and not sets["active"]) or "factory_id" in sets:
@@ -769,6 +955,11 @@ async def to_central(uid: int, req: Request):
         if (p["can_login"] if p["can_login"] is not None else 1) != 0:
             # already a login account: just set the team
             c.execute("UPDATE users SET team='CE' WHERE id=?", (uid,))
+            try:
+                from .elec import sync_teams
+                sync_teams(c, uid)                    # b691
+            except Exception:
+                pass
             c.commit()
             return {"ok": True, "account": p["username"]}
         if not p["login_id"]:
@@ -787,5 +978,10 @@ async def to_central(uid: int, req: Request):
         # b429/b430: his open work and the crews ahead move with him to his login
         from .elec import remap_person
         moved = remap_person(c, uid, acc["id"])
+        try:
+            from .elec import sync_teams
+            sync_teams(c, acc["id"])                  # b691
+        except Exception:
+            pass
         c.commit()
         return {"ok": True, "account": acc["username"], "moved_jobs": moved}
