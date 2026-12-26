@@ -306,8 +306,35 @@ def import_form_checks(adm, u):
     check("import form: lot columns filled", got[13:] == ["1.5000", None, "1", "PKG220804003", "1.0000", "x"], got[13:])
     check("import form: special characters kept", b"a &amp; &lt;b&gt;" in zipfile.ZipFile(io.BytesIO(raw))
           .read("xl/sharedStrings.xml") and got[9:10] == [odd], got[9:10])
+    st, raw = adm.req("POST", url + "/export", {**form, "items": [{**line, "product": "ลูกลอย  AUTO 3M"}]}, raw=True)
+    check("import form: a product name instead of a code", st == 200
+          and cells(io.BytesIO(raw))[1][11][0] == "ลูกลอย AUTO 3M", st)
+    # a quotation read into the form: a PDF with a text layer
+    rows = ["QUOTATION", "Date : 11/03/2026", "No Description Qty Unit Price Amount", "1 Bearing SKF 6204 3 EA 100.00 300.00",
+            "2 Timing Belt 2 SET 250.00 500.00", "3 Grease tube 1 blob 40.00 40.00", "Total 840.00"]
+    draw = ("BT /F1 12 Tf 40 780 Td 20 TL " + " ".join(f"({r}) Tj T*" for r in rows) + " ET").encode()
+    pdf = (b"%%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n"
+           b"3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n"
+           b"4 0 obj<</Length %d>>stream\n%s\nendstream endobj\n"
+           b"5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R>>\n%%%%EOF\n" % (len(draw), draw))
+    body = {"name": "q.pdf", "data": "data:application/pdf;base64," + base64.b64encode(pdf).decode()}
+    st, r = adm.req("POST", url + "/scan", body)
+    check("import form scan: date, names, quantities", st == 200
+          and r["request_date"] == "2026-03-11" and [(x["description"], x["quantity"]) for x in r["items"]]
+          == [("Bearing SKF 6204", "3.00"), ("Timing Belt", "2.00"), ("Grease tube", "1.00")], r)
+    from concurrent.futures import ThreadPoolExecutor
+    from server.pr_scanner import extract_text
+    with ThreadPoolExecutor(8) as ex:            # without the lock PDFium ends the process
+        same = set(ex.map(lambda _: extract_text(pdf, ".pdf")[1], range(80)))
+    check("PDFs read at the same time do not crash", same == {"text_layer"}, same)
+    check("import form scan: super admin only", u.req("POST", url + "/scan", body)[0] == 403)
+    st, r = u.req("POST", "/api/pr/scan", body)
+    check("the PR form's scan still reads it", st == 200 and len(r["items"]) == 3 and r["grand_total"] == "840.00", r)
+    st, r2 = adm.req("POST", url + "/export", {**form, "items": [{**line, "price": "98765.43"}]}, raw=True)
+    check("import form: prices never reach the file", st == 200 and b"98765" not in
+          zipfile.ZipFile(io.BytesIO(r2)).read("xl/sharedStrings.xml"), st)
     for name, bad in (("no department", {"department": ""}),
-                      ("a department code the CMMS does not have", {"department": "D203"}), ("unknown product", {"items": [{**line, "product": "NOPE"}]}),
+                      ("a department code the CMMS does not have", {"department": "D203"}), ("no product", {"items": [{**line, "product": " "}]}),
                       ("zero quantity", {"items": [{**line, "qty": "0"}]}), ("no lines", {"items": []}),
                       ("lot quantity without a lot", {"items": [{**line, "lot_qty": "5"}]}),
                       ("bad time", {"pr_time": "25:00:00"}), ("no PR number", {"pr_no": "PR2610-"}),

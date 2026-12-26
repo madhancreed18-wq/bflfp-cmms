@@ -200,7 +200,8 @@ input.in,select.in,textarea.in{width:100%}
 .ixg{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px 14px}.ixg .in{width:100%}
 .rq{color:#DC2626}.in.bad{border-color:#DC2626;background:#FEF2F2}
 th.xh{background:#FFFFCC}th.xp{background:#FFC9C9}th.xl{background:#D8C4FF}
-.ixt{min-width:1180px}.ixt .in{width:100%;min-width:90px}.ixt td:nth-child(2) .in{min-width:210px}.ixt td:nth-child(6) .in{min-width:210px}
+.ixs{margin:12px 0 0 auto;max-width:340px}.ixs>div{display:flex;justify-content:space-between;padding:5px 0}.ixs>.ck{margin-bottom:6px}.ixs .net{border-top:1px solid var(--line);font-size:16px;font-weight:700}.ixs p{font-size:12px;margin:4px 0 0}.ixt .ixm{white-space:nowrap;min-width:96px}
+.ixt{min-width:980px}.ixt .in{width:100%;min-width:90px}.ixt td:nth-child(2){width:28%}.ixt td:nth-child(2) .in{min-width:300px}.ixt td:nth-child(5) .in{min-width:110px}
 .ixv td{white-space:nowrap;height:36px}
 #ixp{position:fixed;z-index:30;background:#fff;border:1px solid #CBD5E1;border-radius:8px;box-shadow:0 8px 24px rgba(15,23,42,.18);max-height:240px;overflow:auto;font-size:14px}
 #ixp div{padding:8px 12px;cursor:pointer;white-space:pre}#ixp div:hover,#ixp div.on{background:#EFF6FF;color:var(--blue)}#ixp i{display:block;padding:8px 12px;color:#64748B}
@@ -526,23 +527,12 @@ async function pgForm(id){
   FORM=formFrom(d,id);
   const F=FORM;
   const PRN='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/></svg>';
-  const SCN='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/></svg>';
   const supOpts=()=>`<option value="">${L('เลือก Supplier (ถ้ามี)','Choose a supplier (optional)')}</option>`+SUPS.map(s=>`<option value="${s.id}" ${String(F.supplier_id)===String(s.id)?'selected':''}>${esc(s.company_name)}</option>`).join('');
   A.innerHTML=`<div class="pf-head noprint"><div><div class="pf-eye">PURCHASE REQUEST FORM</div>
     <h1>${d?L('แก้ไขเอกสาร','Edit request')+' '+esc(d.doc_code):L('เพิ่มข้อมูลด้วยใบเสนอราคา','Add from a quotation')}</h1>
     <p class="sub" style="margin:0">${d?L('รหัสเอกสารและผู้ขอซื้อไม่เปลี่ยน','The document code and requester stay the same'):L(`กรอกข้อมูลตามใบขออนุมัติซื้อ ระบุรายการได้สูงสุด ${MAXL} รายการ ระบบจะคำนวณยอดเงินและสร้างรหัสเอกสารให้อัตโนมัติ`,`Fill in the purchase request form, up to ${MAXL} lines. Totals and the document code are made for you.`)}</p></div>
    <div class="btns"><button class="btn" onclick="printPaper($('#app .paper'))">${PRN} ${L('พิมพ์ / PDF','Print / PDF')}</button><button class="btn" onclick="go('list')">← ${L('กลับรายการ','Back to list')}</button></div></div>
-  ${!d?`<div class="pf-card noprint"><div class="pf-sec"><div class="ib">${SCN}</div><div><b>${L('สแกนใบเสนอราคา','Scan the quotation')}</b><span>${L('เลือกไฟล์แล้วระบบจะอ่านรายการ จำนวน ราคา วันที่ VAT และ Supplier แล้วกรอกให้ทันที','Choose the file and the items, quantities, prices, date, VAT and supplier are filled in at once')}</span></div></div>
-   <div class="pf-lbl">${L('ไฟล์ใบเสนอราคา','Quotation file')}</div>
-   <div class="pf-file"><label class="pf-drop" id="drop"><span class="cf">Choose File</span><span id="qname" class="qn">${L('ยังไม่ได้เลือกไฟล์','No file chosen')}</span>
-     <input type="file" id="qfile" accept=".pdf,.jpg,.jpeg,.png" class="hidden" onchange="if(this.files[0])pickQuote(this.files[0]);this.value=''"></label>
-    <button class="btn blue" id="scanBtn" onclick="scanQuote()">${SCN} <span id="scanLbl">${L('อ่านข้อมูลอัตโนมัติ','Read automatically')}</span></button></div>
-   <div class="pf-cam"><label class="btn">📷 ${L('ถ่ายรูป / เพิ่มหน้า','Take a photo / add a page')}<input type="file" accept="image/*" capture="environment" class="hidden" onchange="addPhotos(this.files);this.value=''"></label>
-    <label class="btn">🖼️ ${L('เลือกหลายรูป','Choose several photos')}<input type="file" accept="image/*" multiple class="hidden" onchange="addPhotos(this.files);this.value=''"></label></div>
-   <div class="pstrip" id="photos"></div>
-   <div class="pf-hint">${L(`ใบเสนอราคาหลายหน้า: ถ่ายทีละหน้าตามลำดับ (สูงสุด ${ME.max_scan_pages} หน้า) แล้วกด "อ่านข้อมูลทั้งหมด" ระบบอ่านทุกหน้ารวมเป็นใบเดียว และรวมรูปเป็น PDF ไฟล์เดียวแนบกับ PR`,`A quotation of several pages: take one photo per page in order (up to ${ME.max_scan_pages}), then press "Read all pages". The pages are read as one quotation and attached to the PR as one PDF.`)}</div>
-   <div class="pf-hint">${L(`ลากไฟล์มาวางในกรอบนี้หรือกดเลือกไฟล์ ระบบจะอ่านและกรอกข้อมูลให้ทันที · รองรับ PDF, JPG, JPEG และ PNG ขนาดไม่เกิน ${ME.max_file_mb} MB · ไฟล์จะแนบกับเอกสาร PR เมื่อกดบันทึก`,`Drop the file here or choose one and the form is filled in at once · PDF, JPG, JPEG or PNG up to ${ME.max_file_mb} MB · the file is attached to the PR when you save`)}</div>
-   <div id="scanMsg"></div></div>`:''}
+  ${!d?scanCard():''}
   ${paperHTML(F)}
   <div class="pf-card noprint"><div class="pf-sec"><div class="ib">＋</div><div><b>${L('ข้อมูลใบเสนอราคา','Quotation details')}</b><span>${L('Supplier ผู้ออกใบเสนอราคา','The supplier who issued the quotation')}</span></div></div>
    <div class="pf-lbl">Supplier</div><div class="pf-file"><select class="in" id="f_sup" style="max-width:430px">${supOpts()}</select>
@@ -552,8 +542,7 @@ async function pgForm(id){
    <button class="btn" onclick="printPaper($('#app .paper'))">${PRN} ${L('พิมพ์ / PDF','Print / PDF')}</button>
    <button class="btn blue" id="saveBtn" onclick="saveForm()">✓ ${L('บันทึกเอกสาร PR','Save PR')}</button></div>`;
   drawItems();
-  if(!d){const dr=$('#drop');['dragover','dragenter'].forEach(e=>dr.addEventListener(e,ev=>{ev.preventDefault();dr.classList.add('on');}));
-    ['dragleave','drop'].forEach(e=>dr.addEventListener(e,ev=>{ev.preventDefault();dr.classList.remove('on');}));dr.addEventListener('drop',ev=>{const f=ev.dataTransfer.files[0];if(f)pickQuote(f);});}
+  if(!d)scanDrop();
 }
 const MAXL=50,PER_SHEET=9;   // a paper sheet holds 9 lines; more lines go on the next sheet
 /* the sheet number (เลขที่) of sheet k (0 = the first): the trailing number goes up by k */
@@ -701,6 +690,22 @@ function calc(){
   const vat=FORM.vat_included?r2(sub*0.07):0;
   $('#t_sub').textContent=money(sub);$('#t_vat').textContent=money(vat);$('#t_net').textContent=money(sub+vat);
 }
+const SCN='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/></svg>';
+/* the scan card: on the new PR form, and on the import form (imp) */
+const scanCard=imp=>`<div class="pf-card noprint"><div class="pf-sec"><div class="ib">${SCN}</div><div><b>${L('สแกนใบเสนอราคา','Scan the quotation')}</b><span>${imp?L('เลือกไฟล์แล้วระบบจะกรอกวันที่ เวลา ชื่อรายการ จำนวน และราคาให้ทันที ส่วนหน่วยนับเลือกเอง','Choose the file and the date, time, products, quantities and prices are filled in at once; choose the Uom. yourself'):L('เลือกไฟล์แล้วระบบจะอ่านรายการ จำนวน ราคา วันที่ VAT และ Supplier แล้วกรอกให้ทันที','Choose the file and the items, quantities, prices, date, VAT and supplier are filled in at once')}</span></div></div>
+   <div class="pf-lbl">${L('ไฟล์ใบเสนอราคา','Quotation file')}</div>
+   <div class="pf-file"><label class="pf-drop" id="drop"><span class="cf">Choose File</span><span id="qname" class="qn">${L('ยังไม่ได้เลือกไฟล์','No file chosen')}</span>
+     <input type="file" id="qfile" accept=".pdf,.jpg,.jpeg,.png" class="hidden" onchange="if(this.files[0])pickQuote(this.files[0]);this.value=''"></label>
+    <button class="btn blue" id="scanBtn" onclick="scanQuote()">${SCN} <span id="scanLbl">${L('อ่านข้อมูลอัตโนมัติ','Read automatically')}</span></button></div>
+   <div class="pf-cam"><label class="btn">📷 ${L('ถ่ายรูป / เพิ่มหน้า','Take a photo / add a page')}<input type="file" accept="image/*" capture="environment" class="hidden" onchange="addPhotos(this.files);this.value=''"></label>
+    <label class="btn">🖼️ ${L('เลือกหลายรูป','Choose several photos')}<input type="file" accept="image/*" multiple class="hidden" onchange="addPhotos(this.files);this.value=''"></label></div>
+   <div class="pstrip" id="photos"></div>
+   ${imp?`<div class="pf-hint">${L(`รองรับ PDF, JPG, JPEG และ PNG ไม่เกิน ${ME.max_file_mb} MB หรือถ่ายรูปสูงสุด ${ME.max_scan_pages} หน้า · สแกนแล้วรายการสินค้าที่กรอกไว้จะถูกแทนที่ · ไฟล์ไม่ถูกเก็บไว้ในระบบ`,`PDF, JPG, JPEG or PNG up to ${ME.max_file_mb} MB, or up to ${ME.max_scan_pages} photos · a scan replaces the product lines · the file is not kept`)}</div>`
+   :`<div class="pf-hint">${L(`ใบเสนอราคาหลายหน้า: ถ่ายทีละหน้าตามลำดับ (สูงสุด ${ME.max_scan_pages} หน้า) แล้วกด "อ่านข้อมูลทั้งหมด" ระบบอ่านทุกหน้ารวมเป็นใบเดียว และรวมรูปเป็น PDF ไฟล์เดียวแนบกับ PR`,`A quotation of several pages: take one photo per page in order (up to ${ME.max_scan_pages}), then press "Read all pages". The pages are read as one quotation and attached to the PR as one PDF.`)}</div>
+   <div class="pf-hint">${L(`ลากไฟล์มาวางในกรอบนี้หรือกดเลือกไฟล์ ระบบจะอ่านและกรอกข้อมูลให้ทันที · รองรับ PDF, JPG, JPEG และ PNG ขนาดไม่เกิน ${ME.max_file_mb} MB · ไฟล์จะแนบกับเอกสาร PR เมื่อกดบันทึก`,`Drop the file here or choose one and the form is filled in at once · PDF, JPG, JPEG or PNG up to ${ME.max_file_mb} MB · the file is attached to the PR when you save`)}</div>`}
+   <div id="scanMsg"></div></div>`;
+function scanDrop(){const dr=$('#drop');['dragover','dragenter'].forEach(e=>dr.addEventListener(e,ev=>{ev.preventDefault();dr.classList.add('on');}));
+    ['dragleave','drop'].forEach(e=>dr.addEventListener(e,ev=>{ev.preventDefault();dr.classList.remove('on');}));dr.addEventListener('drop',ev=>{const f=ev.dataTransfer.files[0];if(f)pickQuote(f);});}
 function pickQuote(f){
   const e=checkFile(f);if(e){$('#scanMsg').innerHTML=err(e);return;}
   FORM.file=f;FORM.photos=[];FORM.upload=null;drawPhotos();
@@ -739,25 +744,30 @@ function drawPhotos(){
   const sl=$('#scanLbl');if(sl)sl.textContent=P.length>1?L('อ่านข้อมูลทั้งหมด','Read all pages'):L('อ่านข้อมูลอัตโนมัติ','Read automatically');
 }
 const photoName=i=>`quotation-p${i+1}.jpg`;
+const scanDone=(r,w,sup)=>`<div class="msg ${w?'m-warn':'m-ok'}">✓ ${L('อ่านแล้ว','Read')} (${r.method==='ocr'?'OCR':r.method==='ocr_openthai'?'OCR · OpenThai':L('ข้อความใน PDF','PDF text')})${r.pages>1?` · ${L(`${r.pages} หน้า`,`${r.pages} pages`)}`:''} — ${r.items.length} ${L('รายการ','lines')}${r.grand_total?` · ${L('ยอดรวมในใบเสนอราคา','quotation total')} ${money(r.grand_total)}`:''}${sup||''}${w}</div>`;
 async function scanQuote(){
-  const f=FORM.file,P=FORM.photos;
+  const F=FORM,f=FORM.file,P=FORM.photos;
   if(!f&&!P.length){$('#scanMsg').innerHTML=err(L('กรุณาเลือกไฟล์หรือถ่ายรูปใบเสนอราคาก่อน','Choose the quotation file or take a photo first'));return;}
   const btn=$('#scanBtn');if(btn.disabled)return;btn.disabled=true;
   const many=P.length>1;
   $('#scanMsg').innerHTML=`<div class="msg m-info">⏳ ${many?L(`กำลังอ่าน ${P.length} หน้า… อาจใช้เวลาประมาณ ${P.length*5}–${P.length*8} วินาที`,`Reading ${P.length} pages… this can take about ${P.length*5}–${P.length*8} seconds`):L('กำลังอ่านใบเสนอราคา…','Reading the quotation…')}</div>`;
   try{
     const body=P.length?{files:P.map((p,i)=>({name:photoName(i),data:p.data}))}:await readFile(f);
-    const r=await post('/api/pr/scan',body);
+    const r=await post(F.imp?'/api/pr/import-form/scan':'/api/pr/scan',body);
+    if(FORM!==F||!$('#scanMsg'))return;   // left the form meanwhile
     // what gets attached on save: the photos joined into one PDF, or the one photo
     if(P.length)FORM.upload=r.file||(P.length===1?{name:photoName(0),data:P[0].data}:null);
+    if(F.imp){impFill(r);$('#scanMsg').innerHTML=scanDone(r,impWarn(r));}
+    else{
     if(r.request_date)$('#f_date').value=r.request_date;
     if(r.vat_included!==''&&r.vat_included!=null){const v=$(`input[name=vat][value="${r.vat_included==='1'?'1':'0'}"]`);if(v)setVat(v);}
     if(r.supplier_id){$('#f_sup').value=r.supplier_id;}
     if(r.items&&r.items.length){FORM.items=r.items.map(i=>({description:i.description,quantity:i.quantity,unit_price:i.unit_price,note:i.note||''}));drawItems();}
     const w=(r.warnings||[]).map(x=>`<div>• ${esc(x)}</div>`).join('')+(FORM.items.length>MAXL?`<div>• ${L(`มี ${FORM.items.length} รายการ เกินแบบฟอร์ม ${MAXL} รายการ`,`${FORM.items.length} lines — more than the ${MAXL} on the form`)}</div>`:'');
     const sup=!r.supplier_id&&r.supplier_name?`<div>• Supplier: <b>${esc(r.supplier_name)}</b> — ${L('ยังไม่มีในระบบ','not in the list yet')} <a href="#" onclick="supDlg({company_name:${esc(JSON.stringify(r.supplier_name))}},true);return false">${L('เพิ่ม','add it')}</a></div>`:'';
-    $('#scanMsg').innerHTML=`<div class="msg ${w?'m-warn':'m-ok'}">✓ ${L('อ่านแล้ว','Read')} (${r.method==='ocr'?'OCR':r.method==='ocr_openthai'?'OCR · OpenThai':L('ข้อความใน PDF','PDF text')})${r.pages>1?` · ${L(`${r.pages} หน้า`,`${r.pages} pages`)}`:''} — ${r.items.length} ${L('รายการ','lines')}${r.grand_total?` · ${L('ยอดรวมในใบเสนอราคา','quotation total')} ${money(r.grand_total)}`:''}${sup}${w}</div>`;
-  }catch(e){$('#scanMsg').innerHTML=`<div class="msg m-warn">${esc(e.message)} — ${L('กรอกเองได้ ไฟล์ยังแนบให้เมื่อบันทึก','fill the form by hand; the file is still attached when you save')}</div>`;}
+    $('#scanMsg').innerHTML=scanDone(r,w,sup);}
+  }catch(e){if(FORM!==F||!$('#scanMsg'))return;
+    $('#scanMsg').innerHTML=`<div class="msg m-warn">${esc(e.message)} — ${F.imp?L('กรอกเองได้','fill the form by hand'):L('กรอกเองได้ ไฟล์ยังแนบให้เมื่อบันทึก','fill the form by hand; the file is still attached when you save')}</div>`;}
   btn.disabled=false;const sl=$('#scanLbl');if(sl)sl.textContent=L('อ่านอีกครั้ง','Read again');
 }
 async function saveForm(){
@@ -977,10 +987,12 @@ function userFilter(){
    The form of "PR-Template to import.xlsx". Nothing is saved: IMP lives in this tab only, and
    Export posts it and downloads the same workbook with these rows in it. */
 let IMP=null,IMPL=null;
-const impLine=()=>({product:'',uom:'',qty:'',remark:'',lot:'',lot_qty:'',lot_remark:''});
+const impLine=()=>({product:'',uom:'',qty:'',price:'',lot:'',lot_qty:''});   // price: on the page only, never in the file; lot: not shown on the page, its columns stay in the file
 function impNew(){const d=new Date();return {pr_no:`PR${yymm()}-`,pr_date:today(),pr_time:d.toTimeString().slice(0,8),confirm:'N|สร้างใหม่',person:'',req_date:'',
-  pr_type:'',ref_no:'',receive:'',department:'',remark:'',items:[impLine()]};}
-function impSample(){IMP=Object.assign(impNew(),{pr_no:'PR2610-0001',pr_date:'2026-10-01',pr_time:'14:01:59',person:'62063',req_date:'2026-10-01',pr_type:'วัตถุดิบ',receive:'RMS',department:'RMS',
+  pr_type:'',ref_no:'',receive:'',department:'',remark:'',vat:true,
+  book_no:'',sheet_no:'',company:'',payment_method:'',purpose:'',purpose_other:'',   // as on the new PR form; the template has no columns for them
+  items:[impLine()]};}
+function impSample(){IMP=Object.assign(impNew(),{pr_no:'PR2610-0001',pr_date:'2026-10-01',pr_time:'14:01:59',person:'62063',req_date:'2026-10-01',pr_type:'วัตถุดิบ',department:'RMS',
   remark:'วัตถุดิบซิ้อจากเพ็ทแคร์ ใช้ระหว่างวันที่ 19/10/69-31/12/69 (ปรับราคา3รายการ)',
   items:['01FI001-1000000','01FI009-1000000','01PT004-2000000'].map(p=>Object.assign(impLine(),{product:p,uom:'Kgs',qty:'200000'}))});pgImport();}
 function impClear(){if(confirm(L('ล้างข้อมูลที่กรอกทั้งหมด?','Clear everything typed here?'))){IMP=impNew();pgImport();}}
@@ -989,30 +1001,43 @@ async function pgImport(){
     try{IMPL=await api('/api/pr/import-form');}catch(e){if(PAGE==='import')$('#app').innerHTML=err(e);return;}
     if(PAGE!=='import')return;}
   if(!IMP)IMP=impNew();
+  FORM={imp:true,file:null,photos:[],upload:null,items:[]};   // the scan card's file and photos
   const n=k=>IMPL.counts[k].toLocaleString();
   const f=(k,en,th,o)=>{o=o||{};return `<label class="f" ${o.wide?'style="grid-column:1/-1"':''}><span>${en}${o.need?' <b class="rq">*</b>':''} · ${th}</span>${
     o.html||`<input class="in" data-f="${k}" value="${esc(IMP[k])}" ${o.kind?`data-kind="${o.kind}" placeholder="${L('พิมพ์ค้นหา หรือเลือก','Type to search')}" autocomplete="off"`:''} ${o.attr||''}>`}</label>`;};
+  const g=(label,html)=>`<label class="f"><span>${label}</span>${html}</label>`,t=(k,max)=>`<input class="in" data-f="${k}" maxlength="${max}" value="${esc(IMP[k])}">`;
+  const sel=(k,o,on)=>`<select class="in" data-f="${k}" ${on?`onchange="${on}"`:''}><option value="">${L('— เลือก —','— choose —')}</option>${o.map(([v,x])=>`<option value="${esc(v)}" ${IMP[k]===v?'selected':''}>${esc(x)}</option>`).join('')}</select>`;
   $('#app').innerHTML=`<div class="pf-head"><div><h1>${L('ทดสอบแบบฟอร์ม Import PR','Import form test')}</h1>
       <p class="sub" style="margin:0">${L('กรอกแล้ว Export เป็นไฟล์ Excel ตามแบบฟอร์ม หน้านี้ไม่บันทึกข้อมูลลงระบบ รีเฟรชแล้วข้อมูลจะหาย','Fill in and export the Excel template. Nothing is saved: a refresh clears the form.')}</p></div>
     <div class="btns"><button class="btn" onclick="impSample()">${L('เติมข้อมูลตัวอย่าง','Fill the example')}</button><button class="btn" onclick="impClear()">${L('ล้างฟอร์ม','Clear')}</button></div></div>
+  ${scanCard(true)}
   <div id="ixf">
   <div class="card" style="margin-bottom:16px"><h2>${L('ข้อมูลใบขอซื้อ','Request')}</h2><div class="ixg">
     ${f('pr_no','P/R No.',L('เลขที่เอกสาร','document number'),{need:1,html:`<div class="pfx"><b>PR</b><input data-f="pr_no" value="${esc(IMP.pr_no.replace(/^PR/,''))}" placeholder="YYMM-XXXX" maxlength="9" inputmode="numeric" autocomplete="off" onblur="prFix(this)"></div>`})}
     ${f('pr_date','P/R Date',L('วันที่เปิดเอกสาร','document date'),{need:1,attr:'type="date"'})}
     ${f('pr_time',L('เวลา','Time'),'HH:MM:SS',{attr:'maxlength="8" placeholder="HH:MM:SS"'})}
-    ${f('confirm','Confirm',L('ยืนยัน','status'),{html:`<select class="in" data-f="confirm">${IMPL.lists.confirm.map(v=>`<option ${v===IMP.confirm?'selected':''}>${esc(v)}</option>`).join('')}</select>`})}
+    ${f('confirm','Confirm',L('ยืนยัน','status'),{html:`<select class="in" data-f="confirm">${IMPL.lists.confirm.map(v=>`<option value="${esc(v)}" ${v===IMP.confirm?'selected':''}>${esc(v.replace(/^[^|]*\|/,''))}</option>`).join('')}</select>`})}
     ${f('department','Department',L('แผนก','department'),{need:1,kind:'department'})}
-    ${f('receive','Def.Receive Dep.',L('แผนกรับ','receiving department'),{kind:'receive'})}
     ${f('person','P/R Person',L('พนักงานขอซื้อ','requester'),{kind:'person'})}
     ${f('req_date','Req.Date',L('วันที่ต้องการ','date needed'),{attr:'type="date"'})}
     ${f('pr_type','P/R Type',L('ประเภทใบขอซื้อ','request type'),{attr:'list="ixtype" maxlength="100"'})}<datalist id="ixtype"><option>วัตถุดิบ</option></datalist>
-    ${f('ref_no','Oth.Ref.No.',L('เลขที่อ้างอิงอื่น','other reference'),{attr:'maxlength="100"'})}
-    ${f('remark','Remark',L('หมายเหตุ','note'),{wide:1,attr:'maxlength="500"'})}</div></div>
+    ${g(L('เล่มที่','Book no.'),t('book_no',20))}${g(L('เลขที่','Sheet no.'),t('sheet_no',20))}
+    ${g(L('บริษัท','Company'),sel('company',ME.companies.map(c=>[c.code,TH()?(c.name_th||c.name):c.name])))}
+    ${g(L('การตั้งเบิก','Payment'),sel('payment_method',Object.entries(ME.payment_methods||{}).map(([k,v])=>[k,T(v)])))}
+    ${g(L('วัตถุประสงค์','Purpose'),sel('purpose',Object.entries(ME.purposes).map(([k,v])=>[k,T(v)]),'impPur()'))}
+    <label class="f hidden" id="ixpo"><span></span>${t('purpose_other',200)}</label>
+    <p class="muted" style="grid-column:1/-1;margin:0;font-size:12px">${L('เล่มที่ เลขที่ บริษัท การตั้งเบิก และวัตถุประสงค์ ไม่มีคอลัมน์ในไฟล์ต้นแบบ จึงไม่อยู่ในไฟล์ Excel','Book no., sheet no., company, payment and purpose have no column in the template, so they are not in the Excel file')}</p>
+    </div></div>
   <div class="card" style="margin-bottom:16px"><h2>${L('รายการสินค้า','Products')}</h2>
-    <p class="muted" style="margin:-4px 0 10px">${L(`เลือกได้จาก ${n('product')} รหัสสินค้า และ ${n('lot')} Lot · ไม่ใช้ Lot ให้เว้นว่าง`,`${n('product')} product codes and ${n('lot')} lots to choose from · leave Lot empty if not used`)}</p>
-    <div class="tw" style="max-height:none"><table class="items ixt"><thead><tr><th>No.</th><th class="xp">Product <b class="rq">*</b></th><th class="xp">Uom. <b class="rq">*</b></th><th class="xp">P/R Qty. <b class="rq">*</b></th><th class="xp">Remark</th>
-      <th class="xl">Lot</th><th class="xl">P/R Qty.-Lot</th><th class="xl">Remark-Lot</th><th></th></tr></thead><tbody id="ixb"></tbody></table></div>
-    <button class="btn" style="margin-top:10px" onclick="impAdd()">＋ ${L('เพิ่มสินค้า','Add product')}</button></div></div>
+    <p class="muted" style="margin:-4px 0 10px">${L(`ชื่อรายการพิมพ์เองได้ หรือเลือกจาก ${n('product')} รหัส`,`Product: a name, or one of ${n('product')} codes`)}</p>
+    <div class="tw" style="max-height:none"><table class="items ixt"><thead><tr><th>${L('ลำดับ','No.')}</th><th class="xp">${L('ชื่อรายการ','Product')} <b class="rq">*</b></th><th class="xp">${L('หน่วยนับ','Uom.')} <b class="rq">*</b></th><th class="xp">${L('จำนวน','P/R Qty.')} <b class="rq">*</b></th>
+      <th class="r">${L('ราคา/หน่วย','Unit price')}</th><th class="r">${L('ก่อน VAT','Before VAT')}</th><th class="r">VAT 7%</th><th class="r">${L('รวม VAT','With VAT')}</th><th></th></tr></thead><tbody id="ixb"></tbody></table></div>
+    <button class="btn" style="margin-top:10px" onclick="impAdd()">＋ ${L('เพิ่มสินค้า','Add product')}</button>
+    <div class="ixs"><label class="ck"><input type="checkbox" id="ixvat" ${IMP.vat?'checked':''} onchange="IMP.vat=this.checked;impSum()"><span>${L('คิด VAT 7%','Add 7% VAT')}</span></label>
+      <div><span>${L('ยอดรวมก่อน VAT','Total before VAT')}</span><b id="ixs0"></b></div><div><span>VAT 7%</span><b id="ixs1"></b></div>
+      <div class="net"><span>${L('ยอดรวม VAT','Total with VAT')}</span><b id="ixs2"></b></div>
+      <p class="muted">${L('ราคาและ VAT แสดงในหน้านี้เท่านั้น ไม่อยู่ในไฟล์ Excel','Prices and VAT are shown here only; they are not in the Excel file')}</p></div>
+    <div style="margin-top:14px">${f('remark','Remark',L('หมายเหตุ (ช่องเดียวทั้งใบ)','note, one for the whole request'),{attr:'maxlength="500"'})}</div></div></div>
   <div class="card"><div class="pf-head" style="align-items:center;margin-bottom:10px"><h2 style="margin:0">${L('ตัวอย่างไฟล์ที่จะได้','What the file will hold')}</h2>
     <button class="btn pri" id="ixgo" onclick="impExport()">${L('Export เป็น Excel','Export to Excel')}</button></div>
     <div id="ixerr"></div><div class="tw"><table class="ixv"><thead><tr>${IMPL.columns.map((c,i)=>`<th class="${i<10?'xh':i<15?'xp':'xl'}" ${[0,1,8,10,11,12,16].includes(i)?'style="color:#DC2626"':''}>${esc(c)}</th>`).join('')}</tr></thead><tbody id="ixv"></tbody></table></div></div>`;
@@ -1023,29 +1048,61 @@ async function pgImport(){
   box.addEventListener('focusin',e=>{if(e.target.dataset.kind)ixOpen(e.target);});
   box.addEventListener('focusout',e=>{if(e.target.dataset.kind){ixShut();ixCheck(e.target);}});
   box.addEventListener('keydown',ixKey);
+  scanDrop();
+  impPur(true);
   impLines();
+}
+/* Project and Other ask for more, as on the new PR form; another purpose starts it empty */
+function impPur(keep){
+  const w=$('#ixpo'),i=w.querySelector('input'),p=IMP.purpose,on=p==='Project'||p==='Other';
+  if(!keep)i.value=IMP.purpose_other='';
+  w.querySelector('span').textContent=p==='Project'?L('ระบุโครงการ','Project name'):L('ระบุวัตถุประสงค์','Details');
+  w.classList.toggle('hidden',!on);if(on&&!keep)i.focus();
 }
 function impLines(){
   const c=(x,i,k,a)=>`<td><input class="in" data-i="${i}" data-f="${k}" value="${esc(x[k])}" ${a||''}></td>`,s=k=>`data-kind="${k}" autocomplete="off" placeholder="${L('ค้นหารหัส','Search')}"`,
     q='inputmode="decimal" style="text-align:right"';
-  $('#ixb').innerHTML=IMP.items.map((x,i)=>`<tr><td class="n">${i+1}</td>${c(x,i,'product',s('product'))}${c(x,i,'uom',s('uom'))}${c(x,i,'qty',q)}${c(x,i,'remark','maxlength="500"')}${
-    c(x,i,'lot',s('lot'))}${c(x,i,'lot_qty',q)}${c(x,i,'lot_remark','maxlength="500"')}<td><button class="btn sm badl" onclick="impDrop(${i})" ${IMP.items.length<2?'disabled':''} aria-label="${L('ลบแถว','Remove line')} ${i+1}">✕</button></td></tr>`).join('');
+  $('#ixb').innerHTML=IMP.items.map((x,i)=>`<tr><td class="n">${i+1}</td>${c(x,i,'product',`data-kind="product" autocomplete="off" maxlength="500" title="${esc(x.product)}" placeholder="${L('ค้นหารหัส หรือพิมพ์ชื่อสินค้า','Search a code or type a name')}"`)}${c(x,i,'uom',s('uom'))}${c(x,i,'qty',q)}${c(x,i,'price',q)}<td class="r ixm"></td><td class="r ixm"></td><td class="r ixm"></td><td><button class="btn sm badl" onclick="impDrop(${i})" ${IMP.items.length<2?'disabled':''} aria-label="${L('ลบแถว','Remove line')} ${i+1}">✕</button></td></tr>`).join('');
   impView();
+}
+/* a read quotation: its date, the time of the scan, and its lines (the seller's product names) */
+function impFill(r){
+  if(r.request_date)IMP.pr_date=r.request_date;
+  IMP.pr_time=new Date().toTimeString().slice(0,8);
+  ['pr_date','pr_time'].forEach(k=>{$(`#ixf [data-f=${k}]`).value=IMP[k];});
+  if(r.items.length)IMP.items=r.items.map(x=>Object.assign(impLine(),{product:x.description,qty:String(Number(x.quantity)),price:x.unit_price}));
+  if(r.vat_included==='0'||r.vat_included==='1'){IMP.vat=r.vat_included==='1';$('#ixvat').checked=IMP.vat;}
+  impLines();
+  if(r.items.length)IMP.items.forEach((x,i)=>{if(!x.product)$(`#ixb [data-i="${i}"][data-f=product]`).classList.add('bad');});
+}
+function impWarn(r){
+  const p=r.items.map((x,i)=>x.description?0:i+1).filter(Boolean).join(', '),m=[...(r.warnings||[])];
+  if(!r.request_date)m.push(L('ไม่พบวันที่ในใบเสนอราคา P/R Date ยังเป็นวันที่เดิม','No date found; P/R Date is unchanged'));
+  if(p)m.push(L(`อ่านชื่อสินค้าไม่ได้ในรายการที่ ${p}`,`No product name read on line ${p}`));
+  return m.map(x=>`<div>• ${esc(x)}</div>`).join('');
 }
 function impAdd(){if(IMP.items.length>=IMPL.max_items)return toast(L(`ได้ไม่เกิน ${IMPL.max_items} รายการ`,`${IMPL.max_items} lines at most`));
   IMP.items.push(impLine());impLines();$(`#ixb [data-i="${IMP.items.length-1}"][data-f=product]`).focus();}
+/* money of each line and of the request; VAT of the whole is 7% of the total, as quotations print it */
+function impSum(){
+  let sub=0;const vat=n=>IMP.vat?r2(n*0.07):0;
+  IMP.items.forEach((x,i)=>{const a=r2(num(x.qty)*num(x.price)),v=vat(a),has=String(x.price).trim()!=='';sub+=a;
+    $('#ixb').rows[i].querySelectorAll('.ixm').forEach((td,k)=>{td.textContent=has?money([a,v,a+v][k]):'';});});
+  sub=r2(sub);$('#ixs0').textContent=money(sub);$('#ixs1').textContent=money(vat(sub));$('#ixs2').textContent=money(sub+vat(sub));
+}
 function impDrop(i){IMP.items.splice(i,1);impLines();}
 /* the rows as they will be in the sheet (the server writes the real ones and checks them) */
 function impView(){
+  impSum();
   const q=v=>{v=String(v||'').replace(/,/g,'').trim();return v&&isFinite(v)?Number(v).toFixed(4):v;},d=(v,t)=>v?dmy(v)+' '+t:'';
   const h=[IMP.pr_no,d(IMP.pr_date,IMP.pr_time||'00:00:00'),IMP.confirm,IMP.person,d(IMP.req_date,'00:00:00'),IMP.pr_type,IMP.ref_no,IMP.receive,IMP.department,IMP.remark];
-  $('#ixv').innerHTML=IMP.items.map((x,i)=>`<tr>${h.concat(i+1,x.product,x.uom,q(x.qty),x.remark,x.lot?1:'',x.lot,q(x.lot_qty),x.lot_remark)
+  $('#ixv').innerHTML=IMP.items.map((x,i)=>`<tr>${h.concat(i+1,x.product,x.uom,q(x.qty),'',x.lot?1:'',x.lot,q(x.lot_qty),'')
     .map((v,n)=>`<td class="${n===13||n===17?'r':''}">${esc(v)}</td>`).join('')}</tr>`).join('');
 }
 async function impExport(){
   const b=$('#ixgo');b.disabled=true;$('#ixerr').innerHTML='';
   try{
-    const r=await fetch('/api/pr/import-form/export',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(IMP)});
+    const r=await fetch('/api/pr/import-form/export',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({...IMP,vat:undefined,items:IMP.items.map(x=>({...x,price:undefined}))})});
     if(r.status===401){location.href='/';return;}
     if(!r.ok){let d=null;try{d=(await r.json()).detail;}catch(e){}throw new Error((d&&d.msg)||(typeof d==='string'&&d)||'HTTP '+r.status);}
     const a=document.createElement('a'),u=URL.createObjectURL(await r.blob());a.href=u;
@@ -1071,7 +1128,7 @@ async function ixOpen(el){
   try{rows=await ixFind(el.dataset.kind,el.value);}catch(e){return;}
   if(n!==IXN||document.activeElement!==el)return;
   let p=$('#ixp');if(!p){p=document.createElement('div');p.id='ixp';document.body.appendChild(p);}
-  p.innerHTML=rows.length?rows.map(v=>`<div data-v="${esc(v)}">${esc(ixDep(el.dataset.kind,v))}</div>`).join(''):`<i>${L('ไม่พบรหัสนี้','No match')}</i>`;
+  p.innerHTML=rows.length?rows.map(v=>`<div data-v="${esc(v)}">${esc(ixDep(el.dataset.kind,v))}</div>`).join(''):`<i>${el.dataset.kind==='product'?L('ไม่พบรหัสนี้ · ใช้เป็นชื่อสินค้าได้','No such code · it can stay as a name'):L('ไม่พบรหัสนี้','No match')}</i>`;
   p.onmousedown=e=>{e.preventDefault();const o=e.target.closest('[data-v]');if(o)ixTake(o.dataset.v);};
   ixPlace();
 }
@@ -1088,7 +1145,7 @@ async function ixCheck(el){
   let rows;try{rows=await ixFind(el.dataset.kind,v);}catch(e){return;}
   if(!el.isConnected||el.value!==v)return;
   const hit=rows.includes(v)?v:rows.find(x=>x.trim().toLowerCase()===v.trim().toLowerCase());
-  if(hit)ixPut(el,hit);else el.classList.add('bad');
+  if(hit)ixPut(el,hit);else if(el.dataset.kind!=='product')el.classList.add('bad');   // a product may be a name
 }
 function ixKey(e){
   const p=$('#ixp');if(!p||!e.target.dataset.kind)return;

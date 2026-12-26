@@ -988,7 +988,11 @@ async def scan(req: Request):
     in page order. Photos are read together as one document, and two or more come back joined
     into one PDF ("file": {name, data}) for the page to attach when the request is saved."""
     ctx(req, "create")
-    b = await req.json()
+    return await _scan(await req.json())
+
+
+async def _scan(b, limit=MAX_ITEMS, join=True):
+    """Read the quotation in a /scan body. join: also return several photos as one PDF."""
     from . import pr_scanner
     tess = os.environ.get("TESSERACT_CMD", "")
     files, combined = b.get("files"), None
@@ -996,7 +1000,7 @@ async def scan(req: Request):
         if isinstance(files, list) and files:
             pages = _photo_pages(files)
             text, method, warnings = await asyncio.to_thread(pr_scanner.extract_photos, pages, tess)
-            if len(pages) > 1:
+            if join and len(pages) > 1:
                 try:
                     combined = await _photos_pdf(pages)
                 except HTTPException as e:
@@ -1011,7 +1015,7 @@ async def scan(req: Request):
     with closing(db()) as c:
         sups = [(r["id"], r["company_name"]) for r in c.execute(
             "SELECT id, company_name FROM pr_suppliers WHERE COALESCE(active,1)=1")]
-    res = pr_scanner.parse_quotation(text, sups, MAX_ITEMS)
+    res = pr_scanner.parse_quotation(text, sups, limit)
     res["warnings"] = warnings + res["warnings"]
     out = {"ok": True, "method": method, **res}
     if isinstance(files, list) and files:
@@ -1315,9 +1319,13 @@ def _import_rows(b, index):
     rows = []
     for n, x in enumerate(items, 1):
         at = f"รายการที่ {n} · "
-        row = head + [str(n), pick("product", x.get("product"), at + "Product", True),
-                      pick("uom", x.get("uom"), at + "Uom.", True),
-                      qty(x.get("qty"), at + "P/R Qty.-Product"),
+        # a code of the template, or any other text: quotations only print the seller's product name
+        product = text(x.get("product"), at + "ชื่อรายการ (Product)", True)
+        product = index["product"].get(product) or index["product"].get(product.strip()) \
+            or re.sub(r"\s+", " ", product).strip()
+        row = head + [str(n), product,
+                      pick("uom", x.get("uom"), at + "หน่วยนับ (Uom.)", True),
+                      qty(x.get("qty"), at + "จำนวน (P/R Qty.)"),
                       text(x.get("remark"), at + "Remark-Product")]
         lot = pick("lot", x.get("lot"), at + "Lot")
         lot_remark = text(x.get("lot_remark"), at + "Remark-Lot")
@@ -1413,6 +1421,13 @@ async def import_find(req: Request, kind: str):
         elif at > 0 and len(inside) < 50:
             inside.append(v)
     return {"rows": (start + inside)[:50]}
+
+
+@router.post("/import-form/scan")
+async def import_scan(req: Request):
+    """Read a quotation for the import form: the /scan body and answer, with room for more lines."""
+    ctx(req, "import_test")
+    return await _scan(await req.json(), IMPORT_MAX, join=False)
 
 
 @router.post("/import-form/export")

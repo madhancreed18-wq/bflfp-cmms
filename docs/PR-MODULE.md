@@ -88,6 +88,16 @@ the same workbook with new rows. **Nothing is saved**: no table, no log; a refre
 - Codes come from its hidden sheet `Lookup`. Department and Def.Receive Dep. are the **CMMS
   departments** instead (code in the file, e.g. `ENG`); those codes are not in the template's `Lookup`, so check
   that the target system takes them. P/R Type has no list there, so it is free text.
+- **Quotation scan** (`POST /import-form/scan`, same reader and body as `/scan`): fills P/R Date (the quotation's),
+  the time (of the scan), Product and P/R Qty., and replaces the lines. Uom. is chosen by hand. Quotations have no product codes, so
+  Product gets the seller's product name; any text is accepted there, so check that the target system takes it.
+- Unit price, VAT 7% and the totals are on the page only (the scan fills the price and the VAT box); they are
+  not sent to the export. The total VAT is 7% of the total, so it can differ by satang from the lines' sum.
+- Def.Receive Dep., Oth.Ref.No. and the Lot boxes are not shown on the page; the file keeps their columns, empty.
+  The export endpoint still accepts them.
+- Book no., sheet no., company, payment and purpose (Project / Other ask for details) are as on the new PR form.
+  The template has no columns for them, so they stay on the page.
+- One Remark for the whole request (column Remark). Remark-Product and Remark-Lot stay empty.
 - P/R No. is `PRYYMM-XXXX`, like the PR number (the template's example has `Temp`, which is refused).
 - Every value is text, as in the template: dates `DD/MM/YYYY HH:MM:SS`, quantities with 4 decimals. The
   head (A-J) repeats on every line. One line has at most one lot. Red headers are required (Lot: only

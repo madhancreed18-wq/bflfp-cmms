@@ -62,6 +62,8 @@ def find_openthai(configured=""):
     return ""
 
 
+# PDFium is not thread-safe: two PDFs read at the same time end the whole server process
+_PDF_LOCK = threading.Lock()
 _OPENTHAI = {"tried": False, "engine": None}
 _OPENTHAI_LOCK = threading.Lock()
 
@@ -394,19 +396,20 @@ def extract_text(data, suffix, tesseract_cmd=""):
             import pypdfium2 as pdfium
         except ImportError as error:
             raise ScannerUnavailable("ยังไม่ได้ติดตั้งแพ็กเกจ pypdfium2") from error
-        try:
-            pdf = pdfium.PdfDocument(data)
-        except Exception as error:
-            raise ScanFailed("ไม่สามารถเปิดไฟล์ PDF ได้ ไฟล์อาจเสียหายหรือมีรหัสผ่าน") from error
-        try:
-            pages = [pdf[index] for index in range(min(len(pdf), MAX_OCR_PAGES))]
-            text = fix_thai("\n".join("\n".join(layout_lines(page.get_textpage())) for page in pages))
-            usable = len(re.sub(r"\s", "", text)) >= MIN_TEXT_LAYER_CHARS
-            if usable and garbage_ratio(text) < MAX_GARBAGE_RATIO:
-                return text, "text_layer", []
-            images = [page.render(scale=OCR_DPI / 72).to_pil() for page in pages]
-        finally:
-            pdf.close()
+        with _PDF_LOCK:
+            try:
+                pdf = pdfium.PdfDocument(data)
+            except Exception as error:
+                raise ScanFailed("ไม่สามารถเปิดไฟล์ PDF ได้ ไฟล์อาจเสียหายหรือมีรหัสผ่าน") from error
+            try:
+                pages = [pdf[index] for index in range(min(len(pdf), MAX_OCR_PAGES))]
+                text = fix_thai("\n".join("\n".join(layout_lines(page.get_textpage())) for page in pages))
+                usable = len(re.sub(r"\s", "", text)) >= MIN_TEXT_LAYER_CHARS
+                if usable and garbage_ratio(text) < MAX_GARBAGE_RATIO:
+                    return text, "text_layer", []
+                images = [page.render(scale=OCR_DPI / 72).to_pil() for page in pages]
+            finally:
+                pdf.close()
         if usable:
             # The text layer is unreadable (broken font encoding); OCR the page instead,
             # but keep the text layer when OCR software is missing.
